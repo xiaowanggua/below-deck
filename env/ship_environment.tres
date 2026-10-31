@@ -1,0 +1,60 @@
+[gd_resource type="Environment" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://shaders/storm_sky.gdshader" id="1_sky"]
+[ext_resource type="Texture2D" path="res://assets/generated/noise_rgba.png" id="2_noise"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("1_sky")
+shader_parameter/noise_tex = ExtResource("2_noise")
+
+[sub_resource type="Sky" id="Sky_storm"]
+sky_material = SubResource("ShaderMaterial_sky")
+radiance_size = 2
+
+[resource]
+background_mode = 2
+sky = SubResource("Sky_storm")
+ambient_light_source = 2
+ambient_light_color = Color(0.05, 0.06, 0.07, 1)
+ambient_light_energy = 0.3
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.05
+ssr_enabled = true
+ssr_max_steps = 48
+ssr_fade_in = 0.2
+ssr_fade_out = 1.5
+ssr_depth_tolerance = 0.2
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 2.4
+ssao_power = 1.6
+ssao_detail = 0.6
+ssao_light_affect = 0.15
+ssao_ao_channel_affect = 0.4
+ssil_enabled = true
+ssil_radius = 4.0
+ssil_intensity = 1.1
+sdfgi_enabled = true
+sdfgi_use_occlusion = true
+sdfgi_read_sky_light = false
+sdfgi_bounce_feedback = 0.6
+sdfgi_cascades = 3
+sdfgi_min_cell_size = 0.15
+sdfgi_y_scale = 2
+sdfgi_energy = 1.25
+glow_enabled = true
+glow_intensity = 0.55
+glow_strength = 1.0
+glow_bloom = 0.04
+glow_blend_mode = 1
+glow_hdr_threshold = 0.9
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.024
+volumetric_fog_albedo = Color(0.82, 0.86, 0.86, 1)
+volumetric_fog_anisotropy = 0.5
+volumetric_fog_length = 40.0
+volumetric_fog_detail_spread = 1.6
+volumetric_fog_gi_inject = 0.6
+volumetric_fog_ambient_inject = 0.0
+volumetric_fog_sky_affect = 0.15

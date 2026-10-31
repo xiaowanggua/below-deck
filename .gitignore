@@ -1,0 +1,20 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# tripo CLI scratch output and state
+.tripo_raw/
+/tripo-out/
+/.tripo/
+
+# extracted tripo model textures: the .glb embeds them, Godot re-extracts on import
+assets/models/*_Color_*.jpg
+assets/models/*_NormalGL_*.png
+assets/models/*_ORM_*.jpg
+
+# exports
+/build/
+
+# OS junk
+.DS_Store
+Thumbs.db

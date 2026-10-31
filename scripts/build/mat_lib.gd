@@ -1,0 +1,271 @@
+@tool
+class_name MatLib
+extends RefCounted
+## Material library: PBR texture sets (ambientCG, CC0) on the weathering uber shader, plus
+## special-purpose materials. Materials are created lazily and cached by name.
+
+const TEX := "res://assets/textures/%s/%s.jpg"
+const GEN := "res://assets/generated/%s.png"
+
+const SURFACE_SHADER := preload("res://shaders/ship_surface.gdshader")
+const CUTOUT_SHADER := preload("res://shaders/ship_surface_cutout.gdshader")
+
+## name -> parameters. `tex` = ambientCG id, `s` = tiles per metre, others map to shader uniforms.
+const DEFS := {
+	# --- architecture
+	&"wall_paint": {tex = "PaintedMetal012", s = 0.75, tint = Color(0.86, 0.85, 0.80), contrast = 0.22, grime = 0.7, leaks = 0.7, rough_add = 0.15, nd = 0.35, metal_mul = 0.35, specular = 0.35},
+	&"wall_paint_clean": {tex = "PaintedMetal012", s = 0.75, tint = Color(0.84, 0.82, 0.76), contrast = 0.18, grime = 0.4, leaks = 0.25, nd = 0.3, metal_mul = 0.35, rough_add = 0.15, specular = 0.35},
+	&"wall_mint": {tex = "PaintedMetal010", s = 0.6, tint = Color(0.80, 0.86, 0.82), contrast = 0.28, grime = 0.6, leaks = 0.8, nd = 0.4, metal_mul = 0.35, rough_add = 0.15, specular = 0.35},
+	&"wall_ext": {tex = "PaintedMetal010", s = 0.4, tint = Color(0.82, 0.82, 0.8), contrast = 0.8, grime = 0.4, leaks = 1.0, wet = 0.3, puddles = 0.0},
+	&"wall_hold": {tex = "PaintedMetal010", s = 0.35, tint = Color(0.62, 0.64, 0.62), contrast = 0.5, grime = 0.8, leaks = 0.9, nd = 0.6, metal_mul = 0.4, rough_add = 0.15, specular = 0.35},
+	&"ceiling_hold": {tex = "MetalPlates009", s = 0.3, tint = Color(0.5, 0.52, 0.52), grime = 0.6, leaks = 0.5, rough_add = 0.15, specular = 0.3},
+	&"roof": {tex = "PaintedMetal010", s = 0.4, tint = Color(0.55, 0.56, 0.55), contrast = 0.6, grime = 0.4, leaks = 0.6, wet = 0.3, puddles = 0.0},
+	&"container_red": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.62, 0.2, 0.15), grime = 0.7, leaks = 0.8, rough_add = 0.1, specular = 0.35},
+	&"container_blue": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.18, 0.3, 0.45), grime = 0.7, leaks = 0.8, rough_add = 0.1, specular = 0.35},
+	&"container_grey": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.5, 0.52, 0.5), grime = 0.7, leaks = 0.8, rough_add = 0.1, specular = 0.35},
+	&"container_green": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.22, 0.36, 0.28), grime = 0.7, leaks = 0.8, rough_add = 0.1, specular = 0.35},
+	&"container_white": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.78, 0.78, 0.74), grime = 0.8, leaks = 0.9, rough_add = 0.1, specular = 0.35},
+	&"ceiling_paint": {tex = "PaintedMetal012", s = 0.6, tint = Color(0.74, 0.74, 0.72), contrast = 0.15, grime = 0.0, leaks = 0.3, nd = 0.3, metal_mul = 0.35, rough_add = 0.15, specular = 0.35},
+	&"frame_paint": {tex = "PaintedMetal012", s = 0.9, tint = Color(0.70, 0.70, 0.67), contrast = 0.3, grime = 0.6, leaks = 0.35, nd = 0.5, metal_mul = 0.35, rough_add = 0.15, specular = 0.35},
+	&"floor_paint": {tex = "PaintedMetal006", s = 0.45, tint = Color(0.50, 0.56, 0.52), desat = 0.55, contrast = 0.6, grime = 0.55, wet = 0.0, puddles = 0.18, rough_mul = 0.9, rough_add = 0.12},
+	&"floor_paint_dry": {tex = "PaintedMetal006", s = 0.45, tint = Color(0.50, 0.55, 0.52), desat = 0.55, contrast = 0.6, grime = 0.5, wet = 0.0, puddles = 0.0, rough_add = 0.12},
+	&"floor_red": {tex = "PaintedMetal004", s = 0.4, tint = Color(0.52, 0.36, 0.33), desat = 0.5, contrast = 0.5, grime = 0.6, wet = 0.0, puddles = 0.08, rough_add = 0.12},
+	&"diamond": {tex = "DiamondPlate003", s = 0.9, tint = Color(0.72, 0.72, 0.70), grime = 0.5, wet = 0.0, puddles = 0.12, rough_add = 0.12},
+	&"deck_ext": {tex = "DiamondPlate008A", s = 0.8, tint = Color(0.7, 0.72, 0.72), grime = 0.3, wet = 0.75, puddles = 0.85, leaks = 0.0},
+	&"diamond_dark":{tex = "DiamondPlate008A", s = 0.9, tint = Color(0.85, 0.85, 0.85), grime = 0.4, wet = 0.0, puddles = 0.08},
+	&"grating": {tex = "MetalWalkway004", s = 1.2, tint = Color(0.62, 0.62, 0.6), cutout = true, grime = 0.0},
+	&"grating_rust": {tex = "MetalWalkway002", s = 1.0, tint = Color(0.8, 0.75, 0.7), cutout = true, grime = 0.0},
+	&"mesh_fence": {tex = "Fence008A", s = 1.0, tint = Color(0.7, 0.7, 0.68), cutout = true, grime = 0.0},
+	&"rust": {tex = "Rust007", s = 0.5, metal_mul = 0.0, grime = 0.2},
+	&"rust_plates": {tex = "MetalPlates011", s = 0.4, grime = 0.3},
+	&"plates": {tex = "MetalPlates009", s = 0.5, tint = Color(0.75, 0.75, 0.74), grime = 0.4, leaks = 0.3},
+	&"plates_dark": {tex = "MetalPlates006", s = 0.6, tint = Color(0.8, 0.8, 0.8), grime = 0.4},
+	&"corrugated": {tex = "CorrugatedSteel005", s = 0.5, tint = Color(0.8, 0.8, 0.8), grime = 0.2},
+	&"tiles_white": {tex = "Tiles107", s = 0.55, metal_mul = 0.0, tint = Color(0.86, 0.88, 0.86), grime = 0.7, leaks = 0.5, wet = 0.0, puddles = 0.12, rough_add = 0.12},
+	&"tiles_checker": {tex = "Tiles074", s = 0.45, metal_mul = 0.0, tint = Color(0.8, 0.78, 0.74), contrast = 0.75, grime = 0.5, wet = 0.0, puddles = 0.06, rough_add = 0.12},
+	# --- metals & paints for props
+	&"stainless": {tex = "Metal009", s = 0.8, rough_mul = 1.35, grime = 0.15},
+	&"galv": {tex = "Metal024", s = 0.8, tint = Color(0.85, 0.85, 0.85), grime = 0.2, rough_add = 0.15},
+	&"metal_rusty": {tex = "Metal022", s = 0.7, grime = 0.2},
+	&"pipe_paint": {tex = "PaintedMetal012", s = 1.0, tint = Color(0.9, 0.9, 0.88), grime = 0.0, leaks = 0.2, rough_add = 0.12},
+	&"paint_red": {tex = "PaintedMetal004", s = 0.8, grime = 0.2},
+	&"paint_blue": {tex = "PaintedMetal002", s = 0.8, tint = Color(0.75, 0.8, 0.85), grime = 0.2},
+	&"paint_yellow": {tex = "PaintedMetal001", s = 0.8, tint = Color(0.9, 0.85, 0.75), grime = 0.25},
+	&"paint_green": {tex = "PaintedMetal006", s = 0.6, tint = Color(0.75, 0.82, 0.78), grime = 0.4, leaks = 0.4},
+	&"paint_black": {tex = "PaintedMetal012", s = 0.8, tint = Color(0.09, 0.09, 0.09), grime = 0.3, rough_add = -0.1},
+	&"paint_grey": {tex = "PaintedMetal012", s = 0.6, tint = Color(0.38, 0.39, 0.39), grime = 0.4},
+	# --- other materials
+	&"wood": {tex = "Wood089", s = 0.9, metal_mul = 0.0, grime = 0.2},
+	&"fabric": {tex = "Fabric030", s = 1.6, metal_mul = 0.0, grime = 0.3, specular = 0.3},
+	&"leather": {tex = "Leather026", s = 1.2, metal_mul = 0.0, tint = Color(0.55, 0.32, 0.22), grime = 0.2},
+	&"rubber": {tex = "Rubber004", s = 1.0, metal_mul = 0.0, tint = Color(0.35, 0.35, 0.35), grime = 0.2},
+	&"plastic": {tex = "Plastic010", s = 1.0, metal_mul = 0.0, grime = 0.3, rough_add = 0.1},
+	&"cardboard": {tex = "Plastic010", s = 1.0, metal_mul = 0.0, tint = Color(0.55, 0.42, 0.28), rough_add = 0.5, grime = 0.2, specular = 0.2},
+	# --- frozen hold variants
+	&"wall_frost": {tex = "PaintedMetal012", s = 0.75, contrast = 0.25, nd = 0.4, tint = Color(0.7, 0.75, 0.78), grime = 0.3, leaks = 0.4, frost = 0.85, metal_mul = 0.35, rough_add = 0.15, specular = 0.35},
+	&"floor_frost": {tex = "DiamondPlate003", s = 0.9, tint = Color(0.6, 0.62, 0.64), grime = 0.3, frost = 0.65, wet = 0.0, puddles = 0.0},
+	&"steel_frost": {tex = "MetalPlates009", s = 0.5, tint = Color(0.7, 0.72, 0.75), frost = 0.9},
+	&"cardboard_frost": {tex = "Plastic010", s = 1.0, metal_mul = 0.0, tint = Color(0.5, 0.4, 0.28), rough_add = 0.5, frost = 0.7, specular = 0.2},
+	&"ice": {tex = "Ice002", s = 0.6, metal_mul = 0.0, tint = Color(0.75, 0.85, 0.9), desat = 0.7, rough_mul = 0.6, rough_add = 0.1, grime = 0.0},
+}
+
+var _cache := {}
+var _noise: Texture2D
+var _streaks: Texture2D
+
+
+func _init() -> void:
+	_noise = load(GEN % "noise_rgba")
+	_streaks = load(GEN % "streaks")
+
+
+func get_mat(mat_name: StringName) -> Material:
+	if _cache.has(mat_name):
+		return _cache[mat_name]
+	var m: Material
+	if DEFS.has(mat_name):
+		m = _surface(DEFS[mat_name])
+	else:
+		m = _special(mat_name)
+	if m == null:
+		push_warning("MatLib: unknown material '%s'" % mat_name)
+		m = StandardMaterial3D.new()
+	_cache[mat_name] = m
+	return m
+
+
+## A private copy (e.g. for flickering emissives).
+func unique(mat_name: StringName) -> Material:
+	return get_mat(mat_name).duplicate()
+
+
+static func tex(id: String, map: String) -> Texture2D:
+	var path := TEX % [id, map]
+	if ResourceLoader.exists(path):
+		return load(path)
+	return null
+
+
+func _surface(d: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	var cutout: bool = d.get("cutout", false)
+	m.shader = CUTOUT_SHADER if cutout else SURFACE_SHADER
+	var id: String = d.tex
+	m.set_shader_parameter("albedo_tex", tex(id, "Color"))
+	m.set_shader_parameter("normal_tex", tex(id, "NormalGL"))
+	m.set_shader_parameter("rough_tex", tex(id, "Roughness"))
+	var metal := tex(id, "Metalness")
+	m.set_shader_parameter("metal_tex", metal)
+	m.set_shader_parameter("metallic_mul", d.get("metal_mul", 1.0 if metal else 0.0))
+	var ao := tex(id, "AmbientOcclusion")
+	if ao:
+		m.set_shader_parameter("ao_tex", ao)
+	if cutout:
+		m.set_shader_parameter("opacity_tex", tex(id, "Opacity"))
+	m.set_shader_parameter("noise_tex", _noise)
+	m.set_shader_parameter("streak_tex", _streaks)
+	m.set_shader_parameter("uv_scale", d.get("s", 0.5))
+	m.set_shader_parameter("tint", d.get("tint", Color.WHITE))
+	m.set_shader_parameter("desaturate", d.get("desat", 0.0))
+	m.set_shader_parameter("albedo_contrast", d.get("contrast", 1.0))
+	m.set_shader_parameter("normal_depth", d.get("nd", 1.0))
+	m.set_shader_parameter("roughness_mul", d.get("rough_mul", 1.0))
+	m.set_shader_parameter("roughness_add", d.get("rough_add", 0.0))
+	m.set_shader_parameter("grime", d.get("grime", 0.5))
+	m.set_shader_parameter("leaks", d.get("leaks", 0.0))
+	m.set_shader_parameter("wetness", d.get("wet", 0.0))
+	m.set_shader_parameter("puddles", d.get("puddles", 0.0))
+	m.set_shader_parameter("specular_amt", d.get("specular", 0.5))
+	var frost: float = d.get("frost", 0.0)
+	m.set_shader_parameter("frost", frost)
+	if frost > 0.0:
+		m.set_shader_parameter("frost_albedo", tex("Snow006", "Color"))
+		m.set_shader_parameter("frost_normal", tex("Snow006", "NormalGL"))
+	return m
+
+
+func _std(albedo: Color, rough: float, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = albedo
+	m.roughness = rough
+	m.metallic = metal
+	m.vertex_color_use_as_albedo = true
+	return m
+
+
+func _emissive(col: Color, energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col.darkened(0.2)
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = energy
+	m.roughness = 0.4
+	return m
+
+
+func _special(mat_name: StringName) -> Material:
+	match mat_name:
+		&"black_rubber":
+			return _std(Color(0.03, 0.03, 0.03), 0.65)
+		&"chrome":
+			return _std(Color(0.7, 0.7, 0.7), 0.34, 1.0)
+		&"brass":
+			return _std(Color(0.72, 0.55, 0.3), 0.35, 1.0)
+		&"mirror":
+			var mm := _std(Color(0.75, 0.76, 0.74), 0.12, 1.0)
+			return mm
+		&"glass":
+			var g := StandardMaterial3D.new()
+			g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			g.albedo_color = Color(0.55, 0.62, 0.62, 0.18)
+			g.roughness = 0.08
+			g.metallic_specular = 0.7
+			g.cull_mode = BaseMaterial3D.CULL_DISABLED
+			return g
+		&"glass_dirty":
+			var gd := StandardMaterial3D.new()
+			gd.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gd.albedo_color = Color(0.42, 0.45, 0.4, 0.42)
+			gd.roughness = 0.35
+			gd.cull_mode = BaseMaterial3D.CULL_DISABLED
+			return gd
+		&"porthole_glass":
+			var pg := ShaderMaterial.new()
+			pg.shader = load("res://shaders/porthole_glass.gdshader")
+			pg.set_shader_parameter("noise_tex", _noise)
+			return pg
+		&"window_glass":
+			var wg := ShaderMaterial.new()
+			wg.shader = load("res://shaders/porthole_glass.gdshader")
+			wg.set_shader_parameter("noise_tex", _noise)
+			wg.set_shader_parameter("radius", 1000.0)
+			return wg
+		&"fluoro":
+			return _emissive(ShipBuilder.LIGHT_COL, 7.0)
+		&"fluoro_off":
+			return _std(Color(0.75, 0.77, 0.76), 0.3)
+		&"bulb_warm":
+			return _emissive(ShipBuilder.LIGHT_COL, 8.0)
+		&"bulb_sodium":
+			return _emissive(ShipBuilder.LIGHT_COL, 9.0)
+		&"bulb_cold":
+			return _emissive(ShipBuilder.LIGHT_COL, 8.0)
+		&"screen":
+			var sc := StandardMaterial3D.new()
+			sc.albedo_color = Color(0.02, 0.03, 0.03)
+			sc.emission_enabled = true
+			sc.emission = ShipBuilder.LIGHT_COL
+			sc.emission_energy_multiplier = 0.9
+			sc.roughness = 0.3
+			return sc
+		&"lamp_red":
+			return _emissive(Color(1.0, 0.08, 0.04), 6.0)
+		&"led_red":
+			return _emissive(Color(1.0, 0.1, 0.05), 0.8)
+		&"led_green":
+			return _emissive(Color(0.2, 1.0, 0.3), 0.8)
+		&"led_amber":
+			return _emissive(Color(1.0, 0.6, 0.1), 0.8)
+		&"heater_glow":
+			return _emissive(Color(1.0, 0.25, 0.05), 3.0)
+		&"lamp_glass":
+			var lg := StandardMaterial3D.new()
+			lg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			lg.albedo_color = Color(1.0, 0.95, 0.85, 0.35)
+			lg.emission_enabled = true
+			lg.emission = ShipBuilder.LIGHT_COL
+			lg.emission_energy_multiplier = 1.5
+			lg.roughness = 0.2
+			return lg
+		&"gauge":
+			var gm := StandardMaterial3D.new()
+			gm.albedo_texture = load(GEN % "gauge_face")
+			gm.roughness = 0.25
+			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			return gm
+		&"water":
+			var w := ShaderMaterial.new()
+			w.shader = load("res://shaders/water_surface.gdshader")
+			w.set_shader_parameter("noise_tex", _noise)
+			return w
+		&"bloody_water":
+			var bw := ShaderMaterial.new()
+			bw.shader = load("res://shaders/water_surface.gdshader")
+			bw.set_shader_parameter("noise_tex", _noise)
+			bw.set_shader_parameter("deep_color", Color(0.09, 0.006, 0.004))
+			bw.set_shader_parameter("shallow_color", Color(0.22, 0.02, 0.015))
+			return bw
+		&"screen_static":
+			var ss := ShaderMaterial.new()
+			ss.shader = load("res://shaders/screen_static.gdshader")
+			return ss
+		&"flesh":
+			return _std(Color(0.45, 0.12, 0.1), 0.35)
+		&"black":
+			return _std(Color(0.01, 0.01, 0.01), 0.9)
+		&"invisible":
+			var inv := StandardMaterial3D.new()
+			inv.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			inv.albedo_color = Color(0, 0, 0, 0)
+			return inv
+	return null

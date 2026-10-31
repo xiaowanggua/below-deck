@@ -1,0 +1,69 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Environment" path="res://env/ship_environment.tres" id="2_env"]
+[ext_resource type="Script" path="res://scripts/build/ship_builder.gd" id="3_ship"]
+[ext_resource type="Script" path="res://scripts/fx/weather.gd" id="4_weather"]
+[ext_resource type="Script" path="res://scripts/player/player.gd" id="5_player"]
+[ext_resource type="Script" path="res://scripts/audio/ambience.gd" id="6_amb"]
+[ext_resource type="Shader" path="res://shaders/postfx.gdshader" id="7_post"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="8_hud"]
+[ext_resource type="Script" path="res://scripts/core/director.gd" id="9_dir"]
+
+[sub_resource type="CameraAttributesPractical" id="CameraAttributes_cine"]
+dof_blur_far_enabled = true
+dof_blur_far_distance = 16.0
+dof_blur_far_transition = 14.0
+dof_blur_amount = 0.05
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_post"]
+shader = ExtResource("7_post")
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("2_env")
+camera_attributes = SubResource("CameraAttributes_cine")
+
+[node name="Ship" type="Node3D" parent="."]
+script = ExtResource("3_ship")
+build_in_editor = false
+
+[node name="Director" type="Node" parent="."]
+script = ExtResource("9_dir")
+
+[node name="Weather" type="Node3D" parent="."]
+script = ExtResource("4_weather")
+environment = ExtResource("2_env")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+script = ExtResource("5_player")
+
+[node name="Ambience" type="Node" parent="."]
+script = ExtResource("6_amb")
+
+[node name="PostFX" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="Grade" type="ColorRect" parent="PostFX"]
+material = SubResource("ShaderMaterial_post")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="HUDLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="HUD" type="Control" parent="HUDLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8_hud")
