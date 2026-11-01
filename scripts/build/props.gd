@@ -5,6 +5,9 @@ extends RefCounted
 ## (degrees, about Y). Local frame: +X = width, +Z = depth towards the user/front, origin on the floor.
 
 const M := "res://assets/models/%s.glb"
+const CW := 2.44               ## 20 ft container: width, height, length
+const CH := 2.59
+const CL := 6.06
 
 
 static func _at(b: ShipBuilder, pos: Vector3, yaw: float) -> Kit:
@@ -598,4 +601,51 @@ static func pallet(b: ShipBuilder, pos: Vector3, yaw: float) -> void:
 		k.box(&"wood", Vector3(-0.5 + i * 0.25, 0.13, 0), Vector3(0.1, 0.025, 1.2), Basis.IDENTITY, true)
 	for z: float in [-0.55, 0.0, 0.55]:
 		k.box(&"wood", Vector3(0, 0.06, z), Vector3(1.0, 0.11, 0.1), Basis.IDENTITY, true)
+	k.pop()
+
+
+## Flat screen on a stand, front towards +Z locally.
+static func monitor(b: ShipBuilder, pos: Vector3, yaw: float) -> void:
+	var k := _at(b, pos, yaw)
+	k.box(&"paint_black", Vector3(0, 0.03, 0), Vector3(0.2, 0.02, 0.15), Basis.IDENTITY, false)
+	k.box(&"paint_black", Vector3(0, 0.2, 0), Vector3(0.04, 0.3, 0.04), Basis.IDENTITY, false)
+	k.box(&"paint_black", Vector3(0, 0.36, 0), Vector3(0.52, 0.32, 0.04), Basis.IDENTITY, false)
+	k.box(&"screen", Vector3(0, 0.36, 0.022), Vector3(0.48, 0.28, 0.004), Basis.IDENTITY, false)
+	k.pop()
+
+
+## 20 ft container standing on `pos` (floor centre), long side along local Z.
+## open: doors swung, hollow and walkable inside (the parasite's crate).
+static func container(b: ShipBuilder, pos: Vector3, yaw: float, mat: StringName, open := false) -> void:
+	var k := b.k
+	k.push_at(pos, yaw)
+	k.surface = Kit.SURF_METAL
+	if not open:
+		k.box(mat, Vector3(0, CH * 0.5, 0), Vector3(CW, CH, CL), Basis.IDENTITY, true, 1.0)
+	else:
+		var t := 0.05
+		k.box(mat, Vector3(0, t * 0.5 + 0.1, 0), Vector3(CW, t, CL), Basis.IDENTITY, true)
+		k.box(&"wood", Vector3(0, 0.1 + t + 0.01, 0), Vector3(CW - 0.1, 0.02, CL - 0.1), Basis.IDENTITY, true)
+		k.box(mat, Vector3(0, CH - t * 0.5, 0), Vector3(CW, t, CL), Basis.IDENTITY, true)
+		for s: float in [-1.0, 1.0]:
+			k.box(mat, Vector3(s * (CW * 0.5 - t * 0.5), CH * 0.5, 0), Vector3(t, CH, CL), Basis.IDENTITY, true)
+		k.box(mat, Vector3(0, CH * 0.5, -CL * 0.5 + t * 0.5), Vector3(CW, CH, t), Basis.IDENTITY, true)
+		# the doors, one wrenched open, one hanging
+		k.push(Transform3D(Basis(Vector3.UP, deg_to_rad(-160)), Vector3(CW * 0.5, 0, CL * 0.5)))
+		k.box(mat, Vector3(-CW * 0.25, CH * 0.5, 0.02), Vector3(CW * 0.5, CH - 0.1, 0.04), Basis.IDENTITY, true)
+		k.pop()
+		k.push(Transform3D(Basis(Vector3.UP, deg_to_rad(95)), Vector3(-CW * 0.5, 0, CL * 0.5)))
+		k.box(mat, Vector3(CW * 0.25, CH * 0.5, 0.02), Vector3(CW * 0.5, CH - 0.1, 0.04), Basis(Vector3.BACK, 0.04), true)
+		k.pop()
+	# frame: corner posts, rails, castings, door bars
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			k.box(&"paint_grey", Vector3(sx * (CW * 0.5 - 0.06), CH * 0.5, sz * (CL * 0.5 - 0.06)), Vector3(0.14, CH + 0.01, 0.14), Basis.IDENTITY, false)
+			for yy: float in [0.08, CH - 0.08]:
+				k.box(&"paint_black", Vector3(sx * (CW * 0.5 - 0.08), yy, sz * (CL * 0.5 - 0.09)), Vector3(0.18, 0.12, 0.2), Basis.IDENTITY, false)
+	if not open:
+		for i in 4:
+			var x := -CW * 0.5 + 0.35 + i * 0.58
+			k.cyl(&"galv", Vector3(x, 0.15, CL * 0.5 + 0.03), Vector3(x, CH - 0.15, CL * 0.5 + 0.03), 0.018, 6)
+			k.box(&"galv", Vector3(x + 0.08, 1.2, CL * 0.5 + 0.05), Vector3(0.18, 0.04, 0.03), Basis.IDENTITY, false)
 	k.pop()

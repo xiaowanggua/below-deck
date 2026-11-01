@@ -51,8 +51,8 @@ func build() -> void:
 	clear()
 	begin()
 	build_exterior()
-	for zi in mini(editor_zones, ZoneDefs.PLAYABLE):
-		build_zone(zi)
+	for i in mini(editor_zones, ZoneDefs.campaign.size()):
+		build_zone(ZoneDefs.campaign[i])
 
 
 func clear() -> void:
@@ -104,7 +104,7 @@ func build_zone(zi: int) -> void:
 	zones[zi] = {root = root, layout = lay, nav = nav}
 	_building.erase(zi)
 	print("Zone %d (%s) built in %d ms: %d tris so far, %d lights (%d shadowed)" % [
-		zi, ZoneDefs.ZONES[zi].name, Time.get_ticks_msec() - t0, k.tri_count, root.get_node("Lights").get_child_count(), shadow_budget])
+		zi, ZoneDefs.zone(zi).get("id", ""), Time.get_ticks_msec() - t0, k.tri_count, root.get_node("Lights").get_child_count(), shadow_budget])
 	zone_built.emit(zi)
 
 

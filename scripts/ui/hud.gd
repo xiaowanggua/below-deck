@@ -480,8 +480,8 @@ func _draw_status(sz: Vector2) -> void:
 	var pos := Vector2(sz.x - 120, 44)
 	_figure(pos, 9.0, Color(COL, 0.75))
 	_digits(pos + Vector2(18, 8), str(left), 24, Color(COL, 0.85))
-	var cur: int = Game.director.get(&"cur")
-	for i in ZoneDefs.PLAYABLE:
+	var cur := ZoneDefs.campaign.find(int(Game.director.get(&"cur")))
+	for i in ZoneDefs.campaign.size():
 		var r := Rect2(Vector2(sz.x - 120 + i * 18, 66), Vector2(12, 4))
 		var col := COL if i == cur else Color(COL, 0.25 if i > cur else 0.55)
 		if i == cur and _flash_zone > 0.0:

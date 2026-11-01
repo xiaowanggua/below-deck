@@ -1,6 +1,6 @@
 class_name Director
 extends Node
-## Game flow. Starts on the training deck (ZoneDefs.TUTORIAL: room tips, an exit that opens once
+## Game flow. Starts on the training deck (ZoneDefs.tutorial: room tips, an exit that opens once
 ## its last room is clear, then a fade into the hold as the parasite). Streams zones (the current
 ## one plus the next, built over several frames while the player is still behind the locked
 ## bulkhead; the one behind is freed once its door seals), spawns crew, routes noise and witness
@@ -39,8 +39,8 @@ var _glow_mat: ShaderMaterial
 
 func _ready() -> void:
 	Game.director = self
-	for zi in ZoneDefs.PLAYABLE:
-		total_crew += (ZoneDefs.ZONES[zi].crew as Array).size()
+	for zi in ZoneDefs.campaign:
+		total_crew += (ZoneDefs.zone(zi).crew as Array).size()
 
 
 func start(p_ship: ShipBuilder, p_player: CharacterBody3D) -> void:
@@ -55,27 +55,40 @@ func start(p_ship: ShipBuilder, p_player: CharacterBody3D) -> void:
 	if not ship.has_meta(&"begun"):          # the title screen may have built the hold already
 		ship.begin()
 		ship.build_exterior()
-	if Game.tutorial:
+	if Game.tutorial and ZoneDefs.tutorial >= 0:
 		await _start_tutorial()
 		return
-	await ship.build_zone(0)
-	await _wait_nav(0)
-	_spawn_zone(0, 0)
+	var first := _first_zone()
+	await ship.build_zone(first)
+	await _wait_nav(first)
+	_spawn_zone(first, 0)
 	if Game.all_zones:
-		for zi in range(1, ZoneDefs.PLAYABLE):
+		for zi in ZoneDefs.campaign:
+			if zi == first:
+				continue
 			await ship.build_zone(zi)
 			await _wait_nav(zi)
 			_spawn_zone(zi, 0)
-	var sp := spawn_point(0)
+	cur = first
+	var sp := spawn_point(first)
+	if Game.start_at != Vector4.INF:
+		sp = Transform3D(Basis(Vector3.UP, deg_to_rad(Game.start_at.w)), Vector3(Game.start_at.x, Game.start_at.y, Game.start_at.z))
 	player.call(&"teleport", sp.origin, rad_to_deg(sp.basis.get_euler().y))
-	checkpoint = {zone = 0, snap = player.call(&"snapshot"), carried = 0, killed = 0}
+	checkpoint = {zone = first, snap = player.call(&"snapshot"), carried = 0, killed = 0}
 	_set_state("play")
 	ship.async_build = true
-	_prepare(1)
+	_prepare(next_zone(first))
+
+
+## The zone a run starts in: the first campaign zone, or the one the editor asked to play.
+func _first_zone() -> int:
+	if Game.start_zone != "" and ZoneDefs.index_of(Game.start_zone) >= 0:
+		return ZoneDefs.index_of(Game.start_zone)
+	return ZoneDefs.campaign[0]
 
 
 func _start_tutorial() -> void:
-	var tz := ZoneDefs.TUTORIAL
+	var tz := ZoneDefs.tutorial
 	if not player.is_connected(&"denied", _on_denied):
 		player.connect(&"denied", _on_denied)
 		player.connect(&"form_changed", func(f: String) -> void:
@@ -90,20 +103,26 @@ func _start_tutorial() -> void:
 	checkpoint = {zone = tz, snap = player.call(&"snapshot"), carried = 0, killed = 0}
 	_set_state("play")
 	ship.async_build = true
-	_prepare(0)
+	_prepare(next_zone(tz))
 
 
 func in_tutorial() -> bool:
-	return cur == ZoneDefs.TUTORIAL
+	return cur == ZoneDefs.tutorial
 
 
-## The zone that follows zi in play order.
+## The zone that follows zi in play order, -1 after the last.
 func next_zone(zi: int) -> int:
-	return 0 if zi == ZoneDefs.TUTORIAL else zi + 1
+	return ZoneDefs.next_zone(zi)
+
+
+## The zone played before zi, -1 for the first.
+func prev_zone(zi: int) -> int:
+	var i := ZoneDefs.campaign.find(zi)
+	return ZoneDefs.campaign[i - 1] if i > 0 else -1
 
 
 func _tutorial_tick() -> void:
-	var z: Dictionary = ZoneDefs.ZONES[cur]
+	var z: Dictionary = ZoneDefs.zone(cur)
 	var p := player.global_position
 	var gx := int(floor((p.x - ZoneDefs.X0) / ZoneDefs.S))
 	var gz := int(floor((p.z - ZoneDefs.Z0) / ZoneDefs.S)) - int(z.row0)
@@ -130,8 +149,8 @@ func _tutorial_tick() -> void:
 				Sfx.play_at("bulkhead_open", (d as Node3D).global_position + Vector3(0, 1.2, 0), 2.0)
 				_set_objective(_door_mid(d as Node3D), true, true, d)
 			tip.emit(["舱门已开启，穿过高亮的舱门"])
-	var ex: Array = z.exit
-	var ep := ZoneDefs.cell_center(z, ex[0], ex[1])
+	var ex: Dictionary = z.exit
+	var ep := ZoneDefs.cell_center(z, ex.l, ex.cell)
 	if _exit_open and not _leaving and Vector2(p.x - ep.x, p.z - ep.z).length() < 1.6 and absf(p.y - ep.y) < 1.5:
 		_finish_tutorial()
 
@@ -143,11 +162,12 @@ func _finish_tutorial() -> void:
 	_set_state("loading")
 	var t0 := Time.get_ticks_msec()
 	await get_tree().create_timer(1.8).timeout
-	while not ship.zone_ready(0) and Time.get_ticks_msec() - t0 < 30000:
+	var first := next_zone(ZoneDefs.tutorial)
+	while not ship.zone_ready(first) and Time.get_ticks_msec() - t0 < 30000:
 		await get_tree().process_frame
-	if not _crew.has(0):
-		_spawn_zone(0, 0)
-	var tz := ZoneDefs.TUTORIAL
+	if not _crew.has(first):
+		_spawn_zone(first, 0)
+	var tz := ZoneDefs.tutorial
 	for c in _crew.get(tz, []):
 		if is_instance_valid(c):
 			(c as Node).queue_free()
@@ -155,15 +175,15 @@ func _finish_tutorial() -> void:
 	for f in fx_root.get_children():
 		f.queue_free()
 	ship.unload_zone(tz)
-	cur = 0
+	cur = first
 	killed = 0
-	var sp := spawn_point(0)
+	var sp := spawn_point(first)
 	player.call(&"restore", {form = "monster"}, sp.origin, rad_to_deg(sp.basis.get_euler().y))
-	checkpoint = {zone = 0, snap = player.call(&"snapshot"), carried = 0, killed = 0}
+	checkpoint = {zone = first, snap = player.call(&"snapshot"), carried = 0, killed = 0}
 	_leaving = false
 	_set_state("play")
-	zone_entered.emit(0)
-	_prepare(1)
+	zone_entered.emit(first)
+	_prepare(next_zone(first))
 
 
 func _set_state(s: String) -> void:
@@ -179,28 +199,26 @@ func _wait_nav(zi: int) -> void:
 
 ## Build zone zi in the background and populate it (its crew idle until the player is near).
 func _prepare(zi: int) -> void:
-	if zi >= ZoneDefs.PLAYABLE or ship.zones.has(zi):
+	if zi < 0 or not ZoneDefs.is_playable(zi) or ship.zones.has(zi):
 		return
 	await ship.build_zone(zi)
 	await _wait_nav(zi)
 	if not _crew.has(zi):
 		_spawn_zone(zi, 0)
-	if unlocked.get(zi - 1, false):
+	if unlocked.get(prev_zone(zi), false):
 		_open_bulkhead(zi)
 
 
 func spawn_point(zi: int) -> Transform3D:
-	var z: Dictionary = ZoneDefs.ZONES[zi]
-	var s: Array = z.spawn
-	var p := ZoneDefs.cell_center(z, s[0], s[1])
-	if s.size() > 3:
-		p += Vector3(s[3].x, 0, s[3].y)
-	return Transform3D(Basis(Vector3.UP, deg_to_rad(s[2])), p + Vector3(0, 0.05, 0))
+	var z: Dictionary = ZoneDefs.zone(zi)
+	var s: Dictionary = z.spawn
+	var p := ZoneDefs.cell_center(z, s.l, s.cell) + Vector3(s.off.x, 0, s.off.y)
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(s.yaw)), p + Vector3(0, 0.05, 0))
 
 
 func _spawn_zone(zi: int, extra: int) -> void:
 	var list: Array = []
-	var z: Dictionary = ZoneDefs.ZONES[zi]
+	var z: Dictionary = ZoneDefs.zone(zi)
 	for d: Dictionary in z.crew:
 		list.append(_spawn_crew(zi, d))
 	# survivors of the zone behind: they fell back here and walk the corridors on edge
@@ -219,7 +237,7 @@ func _spawn_zone(zi: int, extra: int) -> void:
 
 
 func _spawn_crew(zi: int, d: Dictionary) -> Crew:
-	var z: Dictionary = ZoneDefs.ZONES[zi]
+	var z: Dictionary = ZoneDefs.zone(zi)
 	var l: int = d.get("l", 0)
 	var c: Vector2i = d.c
 	var off: Vector2 = d.get("off", Vector2.ZERO)
@@ -242,7 +260,7 @@ func _spawn_crew(zi: int, d: Dictionary) -> Crew:
 
 func _corridor_cells(zi: int) -> Array:
 	var out := []
-	var z: Dictionary = ZoneDefs.ZONES[zi]
+	var z: Dictionary = ZoneDefs.zone(zi)
 	for l in (z.layers as Array).size():
 		var m: Array = z.layers[l].map
 		for j in m.size():
@@ -262,7 +280,7 @@ func spawn_host_body(model: String, pos: Vector3, yaw_deg: float) -> Crew:
 
 
 func _on_crew_died(c: Crew) -> void:
-	if c.zone == ZoneDefs.TUTORIAL:
+	if c.zone == ZoneDefs.tutorial:
 		return
 	killed += 1
 	crew_killed.emit(total_crew - killed)
@@ -282,8 +300,8 @@ func zone_at(p: Vector3) -> int:
 	var gz := int(floor((p.z - ZoneDefs.Z0) / ZoneDefs.S))
 	var best := -1
 	var best_dy := 99.0
-	for zi in ZoneDefs.PLAYABLE:
-		var z: Dictionary = ZoneDefs.ZONES[zi]
+	for zi in ZoneDefs.campaign:
+		var z: Dictionary = ZoneDefs.zone(zi)
 		for ly: Dictionary in z.layers:
 			var y: float = ly.y
 			var dy := p.y - y
@@ -299,8 +317,9 @@ func zone_at(p: Vector3) -> int:
 func console_unlocked(zi: int) -> void:
 	unlocked[zi] = true
 	Sfx.play_2d("alarm_short", -14.0)
-	if ship.zones.has(zi + 1):
-		_open_bulkhead(zi + 1)
+	var nz := next_zone(zi)
+	if ship.zones.has(nz):
+		_open_bulkhead(nz)
 
 
 func _console_of(zi: int) -> Node3D:
@@ -331,7 +350,7 @@ func _tip_set(z: Dictionary, key: String) -> Dictionary:
 func _event_tip(key: String) -> void:
 	if not in_tutorial():
 		return
-	var ev := _tip_set(ZoneDefs.ZONES[cur] as Dictionary, "event_tips")
+	var ev := _tip_set(ZoneDefs.zone(cur), "event_tips")
 	if ev.has(key) and not _tips_shown.has("ev_" + key):
 		_tips_shown["ev_" + key] = true
 		tip.emit(ev[key])
@@ -407,7 +426,7 @@ func _enter_zone(zi: int) -> void:
 func _spawn_zone_extra(zi: int, n: int, list: Array) -> void:
 	# they arrive somewhere the player can't see them appear: far off and out of sight
 	var routes: Array = []
-	var z: Dictionary = ZoneDefs.ZONES[zi]
+	var z: Dictionary = ZoneDefs.zone(zi)
 	var eye := player.global_position + Vector3(0, 1.6, 0)
 	var space := get_viewport().world_3d.direct_space_state
 	for r: Array in _corridor_cells(zi):
@@ -457,7 +476,7 @@ func _seal_behind() -> void:
 	checkpoint.carried = carried
 	checkpoint.killed = killed
 	ship.unload_zone(old)
-	_prepare(cur + 1)
+	_prepare(next_zone(cur))
 
 
 # ------------------------------------------------------------------ frame
@@ -470,7 +489,7 @@ func _process(delta: float) -> void:
 		_tutorial_tick()
 	elif state == "play":
 		var z := zone_at(player.global_position)
-		if z == cur + 1 and ship.zones.has(z):
+		if z >= 0 and z == next_zone(cur) and ship.zones.has(z):
 			_enter_zone(z)
 		if _sealing >= 0:
 			_seal_behind()

@@ -161,7 +161,7 @@ func _run() -> void:
 	var patrol: Crew = null
 	for c in get_tree().get_nodes_in_group(&"crew"):
 		var cr := c as Crew
-		if cr.zone == ZoneDefs.TUTORIAL and cr.global_position.z < -72.0 and cr.global_position.z > -86.0:
+		if cr.zone == ZoneDefs.tutorial and cr.global_position.z < -72.0 and cr.global_position.z > -86.0:
 			patrol = cr
 	_check("room b patrol exists", patrol != null)
 	if patrol == null:

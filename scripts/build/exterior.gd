@@ -72,7 +72,7 @@ func _main_deck() -> void:
 					hgt = 0
 				for lvl in hgt:
 					var mats := [&"container_red", &"container_blue", &"container_grey", &"container_green", &"container_white"]
-					Spaces.container(b, Vector3(x, 0.7 + lvl * 2.6, zc), b.rf(-0.3, 0.3), mats[b.rng.randi() % mats.size()])
+					Props.container(b, Vector3(x, 0.7 + lvl * 2.6, zc), b.rf(-0.3, 0.3), mats[b.rng.randi() % mats.size()])
 		# lashing bridge between hatches
 		if h < 2:
 			var zl := z1 + 1.0

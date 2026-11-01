@@ -32,23 +32,30 @@ var duct_net := {}           ## Vector3i(l, x, y) -> network id
 var vents: Array = []        ## vent nodes built for this zone
 var no_rail := {}            ## edge keys where a stair arrives
 var door_edges := {}         ## edge key -> true
-var hull_ports := {}         ## room key -> true once a porthole was cut
 var lower := false           ## below-decks finish (hold, engine room, training deck)
 
+# editor options
+var editor := false          ## build fittings the game would leave out (the console of the last zone)
+var cut_layer := -1          ## this layer's walls stop at cut_h and its deckhead is left off
+var cut_h := -1.0
+var max_layer := 99          ## layers above this one are not built
+var with_items := true       ## build the zone's placed items (the editor builds them one by one)
+var layer_root := Callable() ## func(l) -> Node3D: where a layer's shell chunks go (else k.root)
 
-func _init(builder: ShipBuilder, zone_index: int) -> void:
+
+func _init(builder: ShipBuilder, zone_index: int, zone_data := {}) -> void:
 	b = builder
-	k = b.k
+	k = b.k if b else null
 	zi = zone_index
-	Z = ZoneDefs.ZONES[zi]
-	lower = zi < 2 or Z.get("style", "") == "lower"
+	Z = zone_data if not zone_data.is_empty() else ZoneDefs.zone(zi)
+	lower = Z.get("style", "upper") == "lower"
 	var layers: Array = Z.layers
 	for i in layers.size():
 		var ly: Dictionary = layers[i]
 		var y: float = ly.y
 		var e := {y = y, map = ly.map, top = i == layers.size() - 1}
 		if e.top:
-			e.ceil = y + float(ly.get("h", 2.8))
+			e.ceil = y + (float(ly.h) if float(ly.get("h", 0.0)) > 0.0 else 2.8)
 			e.wall_top = e.ceil + 0.06
 		else:
 			var ny: float = (layers[i + 1] as Dictionary).y
@@ -63,7 +70,7 @@ func ch(l: int, c: Vector2i) -> String:
 	if l < 0 or l >= L.size():
 		return "#"
 	var m: Array = L[l].map
-	if c.x < 0 or c.y < 0 or c.y >= m.size() or c.x >= 16:
+	if c.x < 0 or c.y < 0 or c.y >= m.size() or c.x >= (m[c.y] as String).length():
 		return "#"
 	return (m[c.y] as String)[c.x]
 
@@ -97,10 +104,12 @@ func room_key(l: int, t: String) -> String:
 
 
 func room_type(l: int, t: String) -> String:
-	var lr: Dictionary = Z.get("layer_rooms", {})
-	if lr.has(l) and (lr[l] as Dictionary).has(t):
-		return lr[l][t]
-	return (Z.rooms as Dictionary).get(t, "store")
+	var r: Dictionary = (Z.get("rooms", {}) as Dictionary).get(room_key(l, t), {})
+	return r.get("type", RoomTypes.FALLBACK)
+
+
+func room_def(l: int, t: String) -> RoomType:
+	return RoomTypes.get_type(room_type(l, t))
 
 
 static func edge_key(l: int, a: Vector2i, c: Vector2i) -> String:
@@ -114,41 +123,70 @@ static func edge_key(l: int, a: Vector2i, c: Vector2i) -> String:
 ## Exterior faces only exist above the main deck.
 func outside_edge(l: int, c: Vector2i, d: Vector2i) -> bool:
 	var n := c + d
-	return float(L[l].y) >= -0.1 and (n.x < 0 or n.x > 15 or int(Z.row0) + n.y < ZoneDefs.ZONES[2].row0) and not foreign(l, n)
+	return float(L[l].y) >= -0.1 and (n.x < 0 or n.x > 15 or int(Z.row0) + n.y < ZoneDefs.superstructure_row) and not foreign(l, n)
 
 
 # ------------------------------------------------------------------ build
 
 func build() -> void:
-	_collect_rooms()
-	_collect_stairs()
-	_register_openings()
+	prepare()
 	for l in L.size():
+		if l > max_layer:
+			continue
 		_slabs(l)
 		_walls(l)
-		k.flush("Z%d_Shell%d" % [zi, l])
+		_flush_layer(l, "Z%d_Shell%d" % [zi, l])
 		await b.step()
 	for st: Dictionary in stairs:
-		b.stairs(st.bottom, st.dir3, st.rise, 1.2, 0.22, "both", &"diamond", st.run)
+		if int(st.l) > max_layer:
+			continue
+		b.stairs(st.bottom, st.dir3, st.rise, st.w, 0.22, "both", &"diamond", st.run)
 	k.flush("Z%d_Stairs" % zi)        # before nav collection pauses for the ducts: crew use stairs
 	k.collect_nav = false
 	_ducts()
 	k.flush("Z%d_Ducts" % zi)
 	k.collect_nav = true
-	_services()
-	k.flush("Z%d_Services" % zi)
 	await b.step()
-	var dresser := Rooms.new(b, self)
-	for key in rooms:
-		dresser.dress(rooms[key])
-		k.flush("Z%d_Room_%s" % [zi, key.replace(":", "_")])
-		await b.step()
-	dresser.big_spaces()
-	k.flush("Z%d_Spaces" % zi)
-	await b.step()
+	if with_items:
+		await build_items()
 	_doors()
 	_console()
 	k.flush("Z%d_Fittings" % zi)
+
+
+## Rooms, stairs, openings and duct mouths: everything the builders and the editor need to know
+## about the zone before any geometry exists.
+func prepare() -> void:
+	if not rooms.is_empty() or not mouths.is_empty():
+		return
+	_collect_rooms()
+	_collect_stairs()
+	_register_openings()
+
+
+## Every placed item, a chunk at a time so streaming zones stay smooth.
+func build_items() -> void:
+	var n := 0
+	for it: Dictionary in Z.get("items", []):
+		if int(it.get("layer", 0)) > max_layer:
+			continue
+		ItemTypes.build(b, it)
+		n += 1
+		if n % 48 == 0:
+			k.flush("Z%d_Items%d" % [zi, n / 48])
+			b._flush_batches()
+			await b.step()
+	k.flush("Z%d_Items" % zi)
+
+
+func _flush_layer(l: int, chunk: String) -> void:
+	if layer_root.is_valid():
+		var old := k.root
+		k.root = layer_root.call(l)
+		k.flush(chunk)
+		k.root = old
+	else:
+		k.flush(chunk)
 
 
 func _collect_rooms() -> void:
@@ -178,45 +216,39 @@ func _collect_rooms() -> void:
 		r.y = y
 		r.ceil = top
 		r.aabb = AABB(Vector3(mn.x + T * 0.5, y, mn.z + T * 0.5), Vector3(mx.x - mn.x - T, top - y, mx.z - mn.z - T))
-		# explicit doors, else one door onto the middle candidate corridor edge
-		var explicit: Array = (Z.get("doors", {}) as Dictionary).get(r.letter, [])
-		var picks := []
-		for e: Array in explicit:
-			if int(e[0]) == l:
-				picks.append([e[1], e[1] + e[2], e[3] if e.size() > 3 else ""])
-		if picks.is_empty():
-			var cands := []
-			var best := []
-			for c: Vector2i in r.cells:
-				for d: Vector2i in DIRS:
-					var u := ch(l, c + d)
-					if is_open_space(u):
-						cands.append([c, c + d])
-						if u == "C":
-							best.append([c, c + d])
-			var pool := best if not best.is_empty() else cands
-			if not pool.is_empty():
-				picks.append((pool[pool.size() / 2] as Array) + [""])
-		for pk: Array in picks:
-			var rc: Vector2i = pk[0]
-			var oc: Vector2i = pk[1]
+		for dd: Dictionary in Z.get("doors", []):
+			if int(dd.l) != l:
+				continue
+			var rc: Vector2i = dd.cell
+			var oc: Vector2i = rc + (dd.dir as Vector2i)
+			if not rc in (r.cells as Array):
+				if oc in (r.cells as Array):
+					var tmp := rc
+					rc = oc
+					oc = tmp
+				else:
+					continue
 			var pos := (center(l, rc) + center(l, oc)) * 0.5
 			var n := (center(l, rc) - center(l, oc)).normalized()
-			(r.doors as Array).append({pos = pos, n = n, cell = rc, kind = pk[2]})
+			(r.doors as Array).append({pos = pos, n = n, cell = rc, kind = dd.get("kind", ""), state = dd.get("state", ""),
+				leaf = dd.get("leaf", ""), w = float(dd.get("w", DOOR_W)), id = dd.get("id", "")})
 			door_edges[edge_key(l, rc, oc)] = true
 
 
 func _collect_stairs() -> void:
-	for s: Array in Z.get("stairs", []):
-		var l: int = s[0]
-		var c: Vector2i = s[1]
-		var d: Vector2i = s[2]
-		var cells: int = s[3]
+	for s: Dictionary in Z.get("stairs", []):
+		var l: int = s.l
+		if l + 1 >= L.size():
+			continue
+		var c: Vector2i = s.cell
+		var d: Vector2i = s.dir
+		var cells: int = int(s.get("len", 3))
 		var d3 := Vector3(d.x, 0, d.y)
 		var rise: float = float(L[l + 1].y) - float(L[l].y)
 		var bottom := center(l, c) - d3 * S * 0.5
 		var top_cell := c + d * cells
-		stairs.append({l = l, bottom = bottom, dir3 = d3, rise = rise, run = cells * S, cells = cells, cell = c, d = d})
+		stairs.append({l = l, bottom = bottom, dir3 = d3, rise = rise, run = cells * S, cells = cells, cell = c, d = d,
+			w = float(s.get("w", 1.2)), id = s.get("id", "")})
 		no_rail[edge_key(l + 1, top_cell, top_cell - d)] = true
 
 
@@ -225,16 +257,16 @@ func _register_openings() -> void:
 		for dr: Dictionary in rooms[key].doors:
 			var dp: Vector3 = dr.pos
 			var dn: Vector3 = dr.n
-			b.door_hole("x" if absf(dn.x) > 0.5 else "z", dp, DOOR_W + 0.02, DOOR_H, 0.6)
+			b.door_hole("x" if absf(dn.x) > 0.5 else "z", dp, float(dr.w) + 0.02, DOOR_H, 0.6)
 	# zone bulkhead doors: ours and the next zone's (both sides cut the shared skin)
-	for oz in [zi, zi + 1]:
-		if oz >= ZoneDefs.ZONES.size():
+	for oz in [zi, ZoneDefs.next_physical(zi)]:
+		if oz < 0:
 			continue
-		var e = (ZoneDefs.ZONES[oz] as Dictionary).get("entry")
+		var e = (Z if oz == zi else ZoneDefs.zone(oz)).get("entry")
 		if e == null:
 			continue
 		var p := _entry_pos(oz)
-		var dn: Vector2i = e[2]
+		var dn: Vector2i = e.dir
 		b.door_hole("x" if dn.x != 0 else "z", p, DOOR_W + 0.02, DOOR_H, 0.6)
 	# duct mouths
 	for l in L.size():
@@ -254,26 +286,18 @@ func _register_openings() -> void:
 				var size := Vector3(0.6, DUCT_H + 0.02, DUCT_W + 0.02) if d.x != 0 else Vector3(DUCT_W + 0.02, DUCT_H + 0.02, 0.6)
 				b.opening(p + Vector3(0, (DUCT_H + 0.02) * 0.5 - 0.01, 0), size)
 	# windows and portholes
-	for w: Array in Z.get("windows", []):
-		var l: int = w[0]
-		var c: Vector2i = w[1]
-		var d: Vector2i = w[2]
-		var p := center(l, c) + Vector3(d.x, 0, d.y) * S * 0.5 + Vector3(0, 1.45, 0)
-		var big := float(L[l].y) > 6.0
-		b.window_rect(p, Vector3(d.x, 0, d.y), 1.5 if big else 1.2, 1.1 if big else 0.7, T + 0.1)
-	for key in rooms:
-		var r: Dictionary = rooms[key]
-		if r.type in ["washroom", "coldstore", "provisions", "store", "gym"] or float(r.y) < -0.1:
+	for w: Dictionary in Z.get("windows", []):
+		var l: int = w.l
+		if l >= L.size():
 			continue
-		for c: Vector2i in r.cells:
-			for d: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0)]:
-				if hull_ports.has(key) or not outside_edge(int(r.layer), c, d):
-					continue
-				if (r.cells as Array).size() > 2 and c == (r.cells as Array)[0]:
-					continue
-				hull_ports[key] = true
-				var p := center(int(r.layer), c) + Vector3(d.x, 0, 0) * S * 0.5 + Vector3(0, 1.5, 0)
-				b.porthole(p, Vector3(d.x, 0, 0), 0.2, T + 0.1)
+		var c: Vector2i = w.cell
+		var d: Vector2i = w.dir
+		var d3 := Vector3(d.x, 0, d.y)
+		if w.get("kind", "rect") == "porthole":
+			b.porthole(center(l, c) + d3 * S * 0.5 + Vector3(0, 1.5, 0), d3, 0.2, T + 0.1)
+		else:
+			var big := float(L[l].y) > 6.0
+			b.window_rect(center(l, c) + d3 * S * 0.5 + Vector3(0, 1.45, 0), d3, 1.5 if big else 1.2, 1.1 if big else 0.7, T + 0.1)
 
 
 func _mouth_dir(l: int, c: Vector2i) -> Vector2i:
@@ -291,11 +315,11 @@ func _mouth_dir(l: int, c: Vector2i) -> Vector2i:
 
 
 func _entry_pos(oz: int) -> Vector3:
-	var z: Dictionary = ZoneDefs.ZONES[oz]
-	var e: Array = z.entry
-	var c: Vector2i = e[1]
-	var d: Vector2i = e[2]
-	return ZoneDefs.cell_center(z, e[0], c) + Vector3(d.x, 0, d.y) * S * 0.5
+	var z: Dictionary = Z if oz == zi else ZoneDefs.zone(oz)
+	var e: Dictionary = z.entry
+	var c: Vector2i = e.cell
+	var d: Vector2i = e.dir
+	return ZoneDefs.cell_center(z, e.l, c) + Vector3(d.x, 0, d.y) * S * 0.5
 
 
 # ------------------------------------------------------------------ slabs
@@ -303,30 +327,17 @@ func _entry_pos(oz: int) -> Vector3:
 func _floor_mat(l: int, t: String) -> StringName:
 	match t:
 		"C", "X": return &"diamond" if lower else &"floor_paint"
-		"K": return &"plates_dark" if zi == 0 else &"diamond_dark"
+		"K": return StringName((Z.get("flags", {}) as Dictionary).get("open_floor", "diamond_dark"))
 		".": return &"grating"
-	match room_type(l, t):
-		"washroom", "sickbay", "laundry": return &"tiles_white"
-		"cabin", "cabin_trashed", "cabin_officer", "captain", "conference", "lounge", "office": return &"floor_paint_dry"
-		"galley", "mess": return &"tiles_checker"
-		"coldstore", "provisions": return &"floor_frost"
-		"gym", "changing": return &"rubber"
-		"workshop", "store", "paintstore", "purifier", "steering", "pumproom": return &"diamond"
-		"training": return &"diamond"
-	return &"floor_paint"
+	return room_def(l, t).floor
 
 
 func wall_mat(l: int, t: String) -> StringName:
 	if t == "K" or t == ".":
-		return &"wall_hold" if zi == 0 else &"wall_paint"
-	match room_type(l, t):
-		"training": return &"wall_paint"
-		"washroom", "laundry": return &"tiles_white"
-		"sickbay": return &"wall_mint"
-		"coldstore", "provisions": return &"wall_frost"
-		"cabin", "cabin_trashed", "galley", "mess", "cabin_officer", "captain", "conference", "lounge", "office", "chartroom", "radio":
-			return &"wall_paint_clean"
-	if not is_room(t) and not lower:
+		return StringName((Z.get("flags", {}) as Dictionary).get("open_wall", "wall_paint"))
+	if is_room(t):
+		return room_def(l, t).wall
+	if not lower:
 		return &"wall_paint_clean"
 	return &"wall_paint"
 
@@ -355,7 +366,9 @@ func _slabs(l: int) -> void:
 				k.surface = _surface_of(l, t)
 				k.aabb(_floor_mat(l, t), Vector3(x0, y - SLAB, z0), Vector3(x1, y, z1), true)
 				k.surface = Kit.SURF_METAL
-			# ceiling: only when the space doesn't continue upward
+			# ceiling: only when the space doesn't continue upward (and not on the editor's cut layer)
+			if l == cut_layer and cut_h > 0.0:
+				continue
 			var above := ch(l + 1, c) if not e.top else "#"
 			if above == "O" or above == ".":
 				continue
@@ -372,15 +385,11 @@ func _slabs(l: int) -> void:
 
 ## The hold roof is the exterior main deck, which the exterior builds.
 func _deck_above(top_y: float, _i: int, _j: int) -> bool:
-	return zi == 0 and top_y > -1.0
+	return bool((Z.get("flags", {}) as Dictionary).get("deck_roof", false)) and top_y > -1.0
 
 
 func _surface_of(l: int, t: String) -> StringName:
-	match room_type(l, t) if is_room(t) else "":
-		"washroom", "sickbay", "galley", "mess", "laundry": return Kit.SURF_TILE
-		"cabin", "cabin_officer", "captain": return Kit.SURF_WOOD
-		"gym", "changing": return Kit.SURF_SOFT
-	return Kit.SURF_METAL
+	return room_def(l, t).surface if is_room(t) else Kit.SURF_METAL
 
 
 # ------------------------------------------------------------------ walls
@@ -400,6 +409,8 @@ func _walls(l: int) -> void:
 	var y: float = e.y
 	var y0 := y - SLAB
 	var y1: float = e.wall_top
+	if l == cut_layer and cut_h > 0.0:
+		y1 = minf(y1, y + cut_h)
 	var m: Array = e.map
 	var posts := {}       # Vector2i vertex -> material
 	for j in m.size():
@@ -530,6 +541,8 @@ func _ducts() -> void:
 		mouth_at[Vector3i(mo.l, mo.c.x, mo.c.y)] = mo.dir
 	for key: Vector3i in duct_net:
 		var l := key.x
+		if l > max_layer:
+			continue
 		var c := Vector2i(key.y, key.z)
 		var p := center(l, c)
 		var open := []
@@ -555,6 +568,8 @@ func _ducts() -> void:
 		area.position = p + Vector3(0, DUCT_H * 0.5, 0)
 		b.zone_root.add_child(area)
 	for mo: Dictionary in mouths:
+		if int(mo.l) > max_layer:
+			continue
 		var v: Node3D = b.vent(mo.pos, mo.n, "%d:%d" % [zi, duct_net.get(Vector3i(mo.l, mo.c.x, mo.c.y), -1)])
 		vents.append(v)
 		# room light bleeding in through the grille
@@ -592,8 +607,9 @@ func _duct_cell(p: Vector3, open: Array, mouth: Vector2i) -> void:
 			k.box(&"galv", wc2 + Vector3(0, h * 0.5, 0), d3.abs() * th + side * (w + th * 2.0) + Vector3(0, h, 0), Basis.IDENTITY, true)
 	k.pop_tint()
 	# a little grime and a dead moth's worth of dust
-	if b.chance(0.15):
-		b.decal("decal_grime", p, Vector3(w, 0.2, w), b.rf(0, 180), Vector3.UP, Color(1, 1, 1, 0.8))
+	var roll := hash(Vector3i(roundi(p.x * 2.0), roundi(p.y * 2.0), roundi(p.z * 2.0)))
+	if roll % 100 < 15:
+		b.decal("decal_grime", p, Vector3(w, 0.2, w), float(roll % 180), Vector3.UP, Color(1, 1, 1, 0.8))
 
 
 # ------------------------------------------------------------------ doors / console
@@ -601,41 +617,41 @@ func _duct_cell(p: Vector3, open: Array, mouth: Vector2i) -> void:
 func _doors() -> void:
 	for key in rooms:
 		var r: Dictionary = rooms[key]
+		if int(r.layer) > max_layer:
+			continue
+		var rt := RoomTypes.get_type(r.type)
 		for dr: Dictionary in r.doors:
 			if dr.kind != "":
 				_hatch(dr)
 				continue
-			var state := "closed"
-			match r.type:
-				"cabin_trashed": state = "ajar"
-				"washroom", "galley", "mess", "workshop", "gym", "laundry", "store", "ecr", "control", "lounge", "conference":
-					state = "open"
-			var leaf: StringName = &"wall_frost" if r.type in ["coldstore", "provisions"] else &"wall_paint_clean"
-			b.plain_door(dr.pos, dr.n, {state = state, leaf = leaf, w = DOOR_W})
+			var state: String = dr.state if dr.state != "" else rt.door
+			var leaf := StringName(dr.leaf) if dr.leaf != "" else rt.leaf
+			b.plain_door(dr.pos, dr.n, {state = state, leaf = leaf, w = dr.w})
 	var e = Z.get("entry")
 	if e != null:
-		var d: Vector2i = e[2]
+		var d: Vector2i = e.dir
 		var door := b.ship_door(_entry_pos(zi), -Vector3(d.x, 0, d.y), {w = DOOR_W, h = DOOR_H + 0.05, sill = 0.1, state = "locked", leaf = &"paint_grey", frame = &"frame_paint"})
 		if door:
 			door.add_to_group(&"bulkhead")
 			door.set_meta(&"zone", zi)
 	# the way on into a zone that isn't played: a bulkhead that stays sealed
-	if zi + 1 >= ZoneDefs.PLAYABLE and zi + 1 < ZoneDefs.ZONES.size():
-		var ne = (ZoneDefs.ZONES[zi + 1] as Dictionary).get("entry")
+	var nz := ZoneDefs.next_physical(zi)
+	if nz >= 0 and not ZoneDefs.is_playable(nz):
+		var ne = ZoneDefs.zone(nz).get("entry")
 		if ne != null:
-			var nd: Vector2i = ne[2]
-			var sealed := b.ship_door(_entry_pos(zi + 1), -Vector3(nd.x, 0, nd.y), {w = DOOR_W, h = DOOR_H + 0.05, sill = 0.1, state = "locked", leaf = &"paint_grey", frame = &"frame_paint"})
+			var nd: Vector2i = ne.dir
+			var sealed := b.ship_door(_entry_pos(nz), -Vector3(nd.x, 0, nd.y), {w = DOOR_W, h = DOOR_H + 0.05, sill = 0.1, state = "locked", leaf = &"paint_grey", frame = &"frame_paint"})
 			if sealed:
 				sealed.add_to_group(&"sealed")
 			var into := Vector3(nd.x, 0, nd.y)          # from the sealed side back towards us
-			b.cage_lamp(_entry_pos(zi + 1) + into * 0.16 + Vector3(0, 2.35, 0), into, LIGHT, 1.4, 6.0, true, "dying")
+			b.cage_lamp(_entry_pos(nz) + into * 0.16 + Vector3(0, 2.35, 0), into, LIGHT, 1.4, 6.0, true, "dying")
 
 
 ## Watertight door named in the zone's `doors` list: hatch_open, hatch (needs hands), frame (no leaf),
 ## exit (locked until the Director opens it).
 func _hatch(dr: Dictionary) -> void:
 	var state: String = {"hatch_open": "open", "hatch": "closed", "frame": "", "exit": "locked"}.get(dr.kind, "closed")
-	var o := {w = DOOR_W, h = DOOR_H + 0.05, sill = 0.1, state = state, leaf = &"paint_grey", frame = &"frame_paint", no_leaf = state == ""}
+	var o := {w = float(dr.get("w", DOOR_W)), h = DOOR_H + 0.05, sill = 0.1, state = state, leaf = &"paint_grey", frame = &"frame_paint", no_leaf = state == ""}
 	var door := b.ship_door(dr.pos, dr.n, o)
 	if door and dr.kind == "exit":
 		door.add_to_group(&"zone_exit")
@@ -648,17 +664,19 @@ func _hatch(dr: Dictionary) -> void:
 
 func _console() -> void:
 	var cdef = Z.get("console")
-	if cdef == null or (zi + 1 >= ZoneDefs.PLAYABLE and zi != ZoneDefs.TUTORIAL):
+	if cdef == null or int(cdef.l) > max_layer:
 		return
-	var l: int = cdef[0]
-	var c: Vector2i = cdef[1]
-	var d: Vector2i = cdef[2]
+	if not editor and zi != ZoneDefs.tutorial and ZoneDefs.next_zone(zi) < 0:
+		return
+	var l: int = cdef.l
+	var c: Vector2i = cdef.cell
+	var d: Vector2i = cdef.dir
 	var d3 := Vector3(d.x, 0, d.y)
 	var p := center(l, c) + d3 * (S * 0.5 - T * 0.5 - 0.35)
 	b.console(p, -d3, zi)
 
 
-# ------------------------------------------------------------------ corridor services
+# ------------------------------------------------------------------ corridor runs
 
 ## Maximal straight runs of corridor cells (>= 2) as [layer, start, end, axis].
 func _runs() -> Array:
@@ -680,92 +698,6 @@ func _runs() -> Array:
 					if e != c:
 						out.append([l, c, e, axis])
 	return out
-
-
-func _services() -> void:
-	for run: Array in _runs():
-		var l: int = run[0]
-		var a: Vector2i = run[1]
-		var e: Vector2i = run[2]
-		var axis: int = run[3]
-		var y: float = L[l].y
-		var top: float = L[l].ceil
-		var dir := Vector3(1, 0, 0) if axis == 0 else Vector3(0, 0, 1)
-		var lat := Vector3(0, 0, 1) if axis == 0 else Vector3(1, 0, 0)
-		var step := Vector2i(1, 0) if axis == 0 else Vector2i(0, 1)
-		var p0 := center(l, a) - dir * S * 0.5 + dir * T * 0.5
-		var p1 := center(l, e) + dir * S * 0.5 - dir * T * 0.5
-		# services ride tight under the deckhead: short hangers, nothing dangling into the corridor.
-		# hy is an offset above the floor (p0 / p1 already sit at floor height y)
-		var hy := top - y - 0.24 - (0.0 if axis == 1 else 0.12)
-		k.push_tint(Color(0.88, 0.87, 0.82))
-		Props.pipe_run(b, PackedVector3Array([p0 + lat * -0.35 + Vector3(0, hy, 0), p1 + lat * -0.35 + Vector3(0, hy, 0)]), 0.075, &"fabric", top, 1.5, false)
-		k.pop_tint()
-		Props.pipe_run(b, PackedVector3Array([p0 + lat * -0.05 + Vector3(0, hy + 0.04, 0), p1 + lat * -0.05 + Vector3(0, hy + 0.04, 0)]), 0.035, &"pipe_paint", top, 2.0)
-		Props.pipe_run(b, PackedVector3Array([p0 + lat * 0.12 + Vector3(0, hy + 0.06, 0), p1 + lat * 0.12 + Vector3(0, hy + 0.06, 0)]), 0.028, &"galv", top, 2.0)
-		Props.cable_tray(b, p0 + lat * 0.45 + Vector3(0, hy - 0.02, 0), p1 + lat * 0.45 + Vector3(0, hy - 0.02, 0), 0.28, 6)
-		# tray straps up to the deckhead
-		var nb_count := maxi(int(p0.distance_to(p1) / 1.8), 1)
-		for bi in nb_count:
-			var bp := p0.lerp(p1, (bi + 0.5) / nb_count) + lat * 0.45
-			var ty := y + hy - 0.02
-			k.box(&"galv", Vector3(bp.x, (top + ty) * 0.5, bp.z), Vector3(0.03, top - ty, 0.03), Basis.IDENTITY, false)
-			k.box(&"galv", Vector3(bp.x, ty - 0.015, bp.z), (lat * 0.32 + dir * 0.03).abs() + Vector3(0, 0.02, 0), Basis.IDENTITY, false)
-		var n_cells := (e - a).x + (e - a).y + 1
-		var rail_from := {}           # side -> start / end of the open handrail stretch
-		var rail_to := {}
-		for ci in n_cells:
-			var cell := a + step * ci
-			var cc := center(l, cell)
-			if ci % 2 == 1 or (n_cells <= 2 and ci == 0):
-				var roll := hash(Vector3i(zi * 31 + cell.x * 7, l, cell.y * 13)) % 100
-				var mode := "on"
-				if roll < 22:
-					mode = "dead"
-				elif roll < 36:
-					mode = "flicker"
-				elif roll < 42:
-					mode = "buzz"
-				b.fluoro(Vector3(cc.x, top - 0.02, cc.z) + lat * -0.64, axis == 1, mode, roll % 3 == 0, 1.8, 1.25, roll % 4 == 0)
-			for s: float in [-1.0, 1.0]:
-				var nb := cell + Vector2i(int(lat.x * s), int(lat.z * s))
-				var hp := cc + lat * s * (S * 0.5 - T * 0.5 - 0.07) + Vector3(0, 0.95, 0)
-				var solid := ch(l, nb) == "#" and not foreign(l, nb) and ci > 0 and ci < n_cells - 1
-				# one continuous handrail per unbroken stretch of wall
-				if solid:
-					if not rail_from.has(s):
-						rail_from[s] = hp - dir * (S * 0.5 - 0.25)
-					rail_to[s] = hp + dir * (S * 0.5 - 0.25)
-				elif rail_from.has(s):
-					_handrail(rail_from[s], rail_to[s], lat * s)
-					rail_from.erase(s)
-				if solid:
-					var roll2 := hash(Vector3i(cell.x, cell.y, zi + l * 5)) % 23
-					var wp := cc + lat * s * (S * 0.5 - T * 0.5)
-					var yaw := rad_to_deg(atan2(-lat.x * s, -lat.z * s))
-					match roll2:
-						0, 1: Props.extinguisher(b, wp + dir * 0.4, yaw)
-						2: Props.fire_point(b, wp - dir * 0.3, yaw)
-						3: Props.notices(b, wp + Vector3(0, 1.5, 0), yaw, 4)
-						4: Props.clock(b, wp + Vector3(0, 2.0, 0), yaw)
-					if roll2 in [5, 6, 7]:
-						b.decal("decal_rust_leak", wp + Vector3(0, 1.4, 0), Vector3(0.5, 0.2, 1.8), 0.0, -lat * s, Color(1, 1, 1, 0.6))
-			var roll3 := hash(Vector2i(cell.x * 3 + zi, cell.y * 5 + l)) % 17
-			if roll3 == 0:
-				b.puddle(cc, b.rf(0.8, 1.3), b.rf(0, 180))
-			elif roll3 < 3:
-				b.decal("decal_grime", cc, Vector3(1.6, 0.3, 1.6), b.rf(0, 180), Vector3.UP, Color(1, 1, 1, 0.7))
-
-
-## Wall handrail from a to e with brackets back to the wall (towards `out`).
-func _handrail(a: Vector3, e: Vector3, out: Vector3) -> void:
-	if a.distance_to(e) < 0.6:
-		return
-	k.pipe(&"galv", PackedVector3Array([a, e]), 0.02, 8)
-	var n := maxi(int(a.distance_to(e) / 1.4), 1)
-	for i in n + 1:
-		var p := a.lerp(e, float(i) / n)
-		k.box(&"galv", p + out * 0.045, (out * 0.07).abs() + Vector3(0.025, 0.025, 0.025) - (out * 0.025).abs(), Basis.IDENTITY, false)
 
 
 ## Floor point for a crew / spawn spec [layer, cell, ...] plus optional offset.

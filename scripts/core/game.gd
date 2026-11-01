@@ -18,6 +18,8 @@ var touch := false                     ## on-screen controls (phones; --touch fo
 var shot_eye := -1.0                   ## debug: camera height override for screenshots
 var quality_set := false               ## --quality=N was given (wins over the phone default)
 var show_fps := false                  ## --fps / F3: frame counter in the corner
+var start_zone := ""                   ## --zone=<id>: start in this zone (the map editor's play-test)
+var start_at := Vector4.INF            ## --at=x,y,z,yaw: and here instead of its spawn point
 var _shots: Array = []
 var _shot_dir := "user://screenshots"
 var _settle := 150
@@ -32,6 +34,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	_parse_args()
+	ZoneDefs.ensure()
 	if mobile:
 		# a phone gets the fast preset and half the physics ticks; the pause menu can raise the
 		# quality again if the device can take more
@@ -124,6 +127,16 @@ func _parse_args() -> void:
 			tutorial = false
 		elif a == "--notutorial":
 			tutorial = false
+		elif a.begins_with("--maps="):
+			ZoneDefs.load_all(a.trim_prefix("--maps="))
+		elif a.begins_with("--zone="):
+			start_zone = a.trim_prefix("--zone=")
+			tutorial = false
+			menu = false
+		elif a.begins_with("--at="):
+			var v := a.trim_prefix("--at=").split(",")
+			if v.size() >= 4:
+				start_at = Vector4(float(v[0]), float(v[1]), float(v[2]), float(v[3]))
 		elif a == "--fps":
 			show_fps = true
 		elif a == "--touch":

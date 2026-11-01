@@ -48,7 +48,7 @@ func _show_menu() -> void:
 	ship.begin()
 	ship.build_exterior()
 	ship.set_meta(&"begun", true)
-	await ship.build_zone(0)
+	await ship.build_zone(ZoneDefs.campaign[0])
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)

@@ -1,0 +1,8 @@
+{
+	"format": 1,
+	"zones": ["hold", "engine", "accommodation", "bridge", "training"],
+	"campaign": ["hold", "engine"],
+	"tutorial": "training",
+	"superstructure_row": 25,
+	"grid": {"cell": 2, "x0": -16, "z0": -100, "wall": 0.24}
+}

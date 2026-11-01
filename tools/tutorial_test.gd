@@ -55,13 +55,13 @@ func _press(action: String, t: float) -> void:
 func _crew() -> Array:
 	var out := []
 	for c in get_tree().get_nodes_in_group(&"crew"):
-		if (c as Crew).zone == ZoneDefs.TUTORIAL:
+		if (c as Crew).zone == ZoneDefs.tutorial:
 			out.append(c)
 	return out
 
 
 func _run() -> void:
-	_check("starts on the training deck", d.in_tutorial() and int(d.cur) == ZoneDefs.TUTORIAL, "cur=%d" % d.cur)
+	_check("starts on the training deck", d.in_tutorial() and int(d.cur) == ZoneDefs.tutorial, "cur=%d" % d.cur)
 	_check("tutorial crew spawned", _crew().size() == 3, "n=%d" % _crew().size())
 	_check("room a tip shown", tips.size() >= 1 and String(tips[0]).begins_with("WASD"), str(tips))
 	_shot("start")
@@ -121,7 +121,7 @@ func _run() -> void:
 	_check("two gate crew", gates.size() == 2)
 	p.call(&"teleport", Vector3(-1.0, -29.95, -71.0), 180.0, 0.0)
 	await _wait(0.6)
-	_check("room c tips shown", tips.has("每次攻击都会消耗宿主的血量"), str(tips))
+	_check("room c tips shown", tips.any(func(t: String) -> bool: return "每次攻击都会消耗宿主的血量" in t), str(tips))
 	for g: Crew in gates:
 		if not bool(p.get(&"alive")) or p.get(&"form") != "host":
 			break
@@ -142,7 +142,7 @@ func _run() -> void:
 		_shot("kill_%s" % g.name)
 	await _wait(0.5)
 	_check("still a host after four swings", p.get(&"form") == "host" and float(p.get(&"host_hp")) > 0.0, "form=%s hp=%.0f" % [p.get(&"form"), float(p.get(&"host_hp"))])
-	var con: Node3D = d.call(&"_console_of", ZoneDefs.TUTORIAL)
+	var con: Node3D = d.call(&"_console_of", ZoneDefs.tutorial)
 	_check("training console exists", con != null)
 	if con and p.get(&"form") == "host":
 		_check("objective points at the console", bool(d.get(&"objective_on")))
@@ -154,8 +154,8 @@ func _run() -> void:
 		await _wait(0.6)
 	_check("exit opened", bool(d.get(&"_exit_open")))
 	_check("exit highlighted", bool(d.get(&"objective_on")))
-	var ex: Array = ZoneDefs.ZONES[ZoneDefs.TUTORIAL].exit
-	var ep := ZoneDefs.cell_center(ZoneDefs.ZONES[ZoneDefs.TUTORIAL], ex[0], ex[1])
+	var ex: Dictionary = ZoneDefs.zone(ZoneDefs.tutorial).exit
+	var ep := ZoneDefs.cell_center(ZoneDefs.zone(ZoneDefs.tutorial), ex.l, ex.cell)
 	p.call(&"teleport", Vector3(-1.0, -29.95, -53.0), 180.0, 0.0)
 	await _wait(0.3)
 	_shot("exit")
@@ -167,7 +167,7 @@ func _run() -> void:
 	await _wait(1.0)
 	_check("entered the hold", int(d.cur) == 0 and d.state == "play", "cur=%d state=%s t=%.1f" % [d.cur, d.state, t])
 	_check("as the parasite at full health", p.get(&"form") == "monster" and is_equal_approx(float(p.get(&"monster_hp")), 100.0), "form=%s" % p.get(&"form"))
-	_check("training deck unloaded", not d.ship.zones.has(ZoneDefs.TUTORIAL))
+	_check("training deck unloaded", not d.ship.zones.has(ZoneDefs.tutorial))
 	_check("highlight cleared after passing", not bool(d.get(&"objective_on")))
 	_check("crew count is the hold+engine total", int(d.crew_left()) == d.total_crew, "%d/%d" % [d.crew_left(), d.total_crew])
 	await _wait(2.0)

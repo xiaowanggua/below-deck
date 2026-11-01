@@ -1,0 +1,822 @@
+<title>深舱地图编辑器</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Share+Tech+Mono&display=swap">
+<style>
+/* Layout: editor window — slim title + tool rows, then [sidebar tabs | big viewport | inspector], status bar with pop-up drawers.
+   Single dark look on purpose: a dark ship interior lit by one cold-white light; deck safety yellow marks selection and handles. */
+:root{
+  color-scheme: dark;
+  --hull:#0b1114;
+  --panel:#11191d;
+  --panel-2:#162026;
+  --raise:#1d2930;
+  --line:#243238;
+  --ink:#d7e6e2;
+  --ink-2:#8fa3a1;
+  --ink-3:#5c706f;
+  --safety:#e8b52e;
+  --safety-ink:#1b1504;
+  --cold:#93d3c9;
+  --err:#e5584f;
+  --warn:#e3913d;
+  --ui:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"Share Tech Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{height:100%;box-sizing:border-box}
+body{height:100%;background:var(--hull);color:var(--ink);font-family:var(--ui);font-size:13px;line-height:1.5;
+  padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--safety);outline-offset:1px}
+.mono{font-family:var(--mono)}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.app{height:100%;display:grid;grid-template-rows:44px 40px minmax(0,1fr) 30px;background:var(--panel);
+  border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+
+/* title bar */
+.titlebar{display:flex;align-items:center;gap:18px;padding:0 10px 0 14px;background:var(--hull);border-bottom:1px solid var(--line);min-width:0}
+.brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.brand b{font-size:14px;letter-spacing:.14em}
+.brand span{color:var(--ink-3);font-size:12px}
+.menus{display:flex;gap:14px;color:var(--ink-3);font-size:12.5px}
+.crumb{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:6px;background:var(--panel-2);white-space:nowrap}
+.crumb span{display:inline-flex;align-items:center;gap:5px}
+.crumb .sep{color:var(--ink-3)}
+.caret{width:6px;height:6px;border-right:1.5px solid var(--ink-3);border-bottom:1.5px solid var(--ink-3);transform:rotate(45deg) translateY(-2px);display:inline-block}
+.tright{margin-left:auto;display:flex;align-items:center;gap:10px}
+.ib{width:30px;height:30px;display:grid;place-items:center;border-radius:6px;color:var(--ink-2)}
+.ib:hover{background:var(--raise);color:var(--ink)}
+.saved{font-size:12px;color:var(--ink-3);white-space:nowrap}
+.saved i{font-style:normal;color:var(--warn)}
+.play{height:30px;padding:0 14px;border-radius:6px;background:var(--safety);color:var(--safety-ink);font-weight:700;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.play svg{fill:currentColor;stroke:none}
+
+/* tool row */
+.tools{display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
+.sp{width:1px;height:20px;background:var(--line);margin:0 6px}
+.tb{position:relative;width:32px;height:30px;display:grid;place-items:center;border-radius:6px;color:var(--ink-2)}
+.tb:hover{background:var(--raise);color:var(--ink)}
+.tb.on{background:var(--raise);color:var(--safety)}
+.tb.on::before{content:"";position:absolute;left:8px;right:8px;bottom:2px;height:2px;border-radius:1px;background:var(--safety)}
+[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;z-index:40;
+  font-size:12px;color:var(--ink);background:#26343b;border:1px solid var(--line);border-radius:5px;padding:3px 8px;pointer-events:none}
+.pill{position:relative;height:30px;padding:0 10px;border-radius:6px;display:inline-flex;align-items:center;gap:7px;color:var(--ink-2);white-space:nowrap}
+.pill:hover,.pill[aria-expanded="true"]{background:var(--raise);color:var(--ink)}
+.pill .dots{display:inline-flex;gap:3px}
+.pill .dots i{width:5px;height:5px;border-radius:50%;background:var(--safety)}
+.pill .dots i.off{background:var(--ink-3)}
+.tools .right{margin-left:auto;display:flex;align-items:center;gap:6px}
+.seg{display:inline-flex;padding:2px;border-radius:7px;background:var(--hull);gap:2px}
+.seg button{height:24px;padding:0 11px;border-radius:5px;color:var(--ink-2);font-size:12.5px}
+.seg button.on{background:var(--raise);color:var(--ink);box-shadow:inset 0 -2px 0 var(--safety)}
+.pop{position:absolute;top:calc(100% + 6px);z-index:30;width:268px;background:#1a252b;border:1px solid var(--line);border-radius:8px;padding:10px 12px;box-shadow:0 14px 34px rgba(0,0,0,.45);color:var(--ink)}
+.pop h5{margin:0 0 8px;font-size:11.5px;font-weight:500;color:var(--ink-3);letter-spacing:.06em}
+.prow{display:grid;grid-template-columns:18px 44px 1fr;gap:8px;align-items:center;padding:5px 0}
+.prow small{color:var(--ink-3);font-size:11.5px}
+.ck{width:14px;height:14px;border-radius:3px;border:1px solid var(--line);background:var(--hull);display:inline-block}
+.ck.y{background:var(--safety);border-color:var(--safety);position:relative}
+.ck.y::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border-right:2px solid var(--safety-ink);border-bottom:2px solid var(--safety-ink);transform:rotate(45deg)}
+.steps{display:flex;gap:2px;margin:4px 0 2px 26px}
+.steps span{font-family:var(--mono);font-size:11.5px;padding:1px 6px;border-radius:4px;color:var(--ink-2)}
+.steps span.on{background:var(--safety);color:var(--safety-ink)}
+.pfoot{margin-top:6px;padding-top:8px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink-3)}
+.vrow{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;padding:5px 0}
+.vrow>span{color:var(--ink-2)}
+.vrow .seg button{padding:0 8px}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink-2)}
+.chk span{display:inline-flex;align-items:center;gap:6px}
+
+/* main */
+.main{position:relative;display:grid;grid-template-columns:264px minmax(0,1fr) 300px;min-height:0}
+.side,.insp{background:var(--panel);min-height:0;min-width:0;display:flex;flex-direction:column}
+.side{border-right:1px solid var(--line)}
+.insp{border-left:1px solid var(--line);overflow:auto}
+.stabs{display:flex;gap:2px;padding:8px 8px 0;border-bottom:1px solid var(--line)}
+.stab{flex:1;height:30px;border-radius:6px 6px 0 0;color:var(--ink-3);font-size:12.5px}
+.stab[aria-selected="true"]{color:var(--ink);background:var(--panel-2);box-shadow:inset 0 2px 0 var(--safety)}
+.sbody{flex:1;overflow:auto;min-height:0;background:var(--panel-2)}
+.search{margin:10px 10px 6px;height:30px;border-radius:6px;background:var(--hull);display:flex;align-items:center;gap:7px;padding:0 9px;color:var(--ink-3);font-size:12.5px}
+
+.tree{padding:2px 6px 16px}
+.tr{display:flex;align-items:center;gap:7px;height:28px;padding:0 8px;border-radius:5px;color:var(--ink-2);white-space:nowrap;overflow:hidden}
+.tr:hover{background:var(--raise)}
+.tr .tw{width:10px;display:inline-grid;place-items:center;flex:none}
+.tr .tw::before{content:"";width:5px;height:5px;border-right:1.5px solid var(--ink-3);border-bottom:1.5px solid var(--ink-3);transform:rotate(-45deg)}
+.tr.open .tw::before{transform:rotate(45deg)}
+.tr .tw.none::before{display:none}
+.tr .n{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--ink-3)}
+.tr.h{color:var(--ink);font-weight:500}
+.tr.sel{background:rgba(232,181,46,.13);color:var(--ink);box-shadow:inset 2px 0 0 var(--safety)}
+.sw{width:8px;height:8px;border-radius:2px;flex:none}
+.d1{padding-left:24px}.d2{padding-left:40px}.d3{padding-left:56px}
+.anc{font-size:10.5px;color:var(--ink-3);margin-left:4px}
+
+.agrp{padding:8px 10px 2px;font-size:11.5px;color:var(--ink-3);letter-spacing:.06em}
+.agrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px 10px 8px}
+.ac{display:flex;align-items:center;gap:8px;height:40px;padding:0 8px;border-radius:6px;background:var(--panel);color:var(--ink-2);font-size:12.5px;white-space:nowrap;overflow:hidden}
+.ac svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.4;flex:none}
+.ac:hover{background:var(--raise);color:var(--ink)}
+.pf{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;margin:0 10px 6px;padding:8px;border-radius:7px;background:var(--panel)}
+.pf .th{height:40px;border-radius:5px;background:#0d1417;display:grid;place-items:center}
+.pf .th svg{width:40px;height:30px}
+.pf b{font-weight:500;display:block}
+.pf small{color:var(--ink-3);font-size:11.5px}
+.sfoot{padding:10px;border-top:1px solid var(--line);background:var(--panel)}
+.btn{height:30px;padding:0 12px;border-radius:6px;background:var(--raise);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn.w{width:100%}
+.btn.pri{background:rgba(232,181,46,.14);color:var(--safety)}
+.btn.dis{opacity:.4}
+.btn.ghost{background:transparent;color:var(--ink-2)}
+
+/* viewport */
+.vp{position:relative;min-height:0;min-width:0;background:#0d1417;overflow:hidden}
+#cv{position:absolute;inset:0;display:block}
+.ov{position:absolute}
+.demo{left:12px;top:12px;display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;border-radius:8px;background:rgba(11,17,20,.86);border:1px dashed rgba(232,181,46,.45);font-size:11.5px;color:var(--ink-3)}
+.demo .seg{background:transparent}
+.demo .seg button{height:24px;padding:0 9px;font-size:12px}
+.modechip{right:12px;top:12px;font-family:var(--mono);font-size:11.5px;color:var(--ink-3);pointer-events:none}
+.nav{right:12px;bottom:12px;display:flex;flex-direction:column;gap:4px}
+.nav span{width:30px;height:30px;display:grid;place-items:center;border-radius:6px;background:rgba(11,17,20,.82);color:var(--ink-2);font-family:var(--mono)}
+.drawer{left:12px;right:12px;bottom:12px;max-width:640px;background:#162026;border:1px solid var(--line);border-radius:10px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.dh{display:flex;align-items:center;gap:4px;padding:6px 6px 0 10px;border-bottom:1px solid var(--line)}
+.dtab{height:30px;padding:0 10px;color:var(--ink-3)}
+.dtab[aria-selected="true"]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--safety)}
+.dh .x{margin-left:auto}
+.db{padding:6px;max-height:180px;overflow:auto}
+.iss{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px;border-radius:6px}
+.iss:hover{background:var(--raise)}
+.sev{font-size:11px;padding:1px 7px;border-radius:4px;white-space:nowrap}
+.sev.err{background:rgba(229,88,79,.16);color:var(--err)}
+.sev.warn{background:rgba(227,145,61,.16);color:var(--warn)}
+.iss small{display:block;color:var(--ink-3);font-size:11.5px}
+.iss .go{font-size:12px;color:var(--ink-3)}
+.hrow{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px;padding:6px 8px;border-radius:6px;color:var(--ink-2);font-size:12.5px}
+.hrow .t{font-family:var(--mono);color:var(--ink-3)}
+.hrow.now{background:var(--raise);color:var(--ink)}
+
+/* inspector */
+.ihead{display:flex;align-items:flex-start;gap:10px;padding:14px 14px 12px}
+.ico{width:36px;height:36px;border-radius:8px;background:var(--panel-2);display:grid;place-items:center;color:var(--ink-2);flex:none}
+.ico svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.4}
+.ihead b{display:block;font-size:16px;line-height:1.25}
+.ihead small{color:var(--ink-3);font-size:12px}
+.ihead .ib{margin-left:auto}
+.isec{padding:12px 14px;border-top:1px solid var(--line)}
+.isec h4{margin:0 0 10px;font-size:11.5px;font-weight:500;color:var(--ink-3);letter-spacing:.06em;display:flex;align-items:center;justify-content:space-between}
+.isec h4 em{font-style:normal;font-weight:400;letter-spacing:0}
+.link{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:7px;background:var(--panel-2);margin-bottom:6px}
+.link svg{width:16px;height:16px;stroke:var(--safety);fill:none;stroke-width:1.6}
+.link b{font-weight:500}
+.link small{display:block;color:var(--ink-3);font-size:11.5px}
+.num{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 7px;border-radius:5px;background:var(--hull);font-family:var(--mono);font-size:12.5px;color:var(--ink)}
+.num em{font-style:normal;color:var(--ink-3);font-size:11px}
+.num.hd{box-shadow:inset 0 0 0 1px rgba(232,181,46,.55)}
+.fine{font-size:11.5px;color:var(--ink-3);margin-top:4px}
+.dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dim{display:grid;gap:3px}
+.dim span{font-size:11.5px;color:var(--ink-3)}
+.dim .num{justify-content:space-between}
+.fr{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;min-height:32px}
+.fr>span{color:var(--ink-2)}
+.dd{height:28px;padding:0 9px;border-radius:5px;background:var(--hull);display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.dd::after{content:"";width:6px;height:6px;border-right:1.5px solid var(--ink-3);border-bottom:1.5px solid var(--ink-3);transform:rotate(45deg) translateY(-2px);flex:none}
+.fold{display:flex;align-items:center;gap:8px;color:var(--ink-2);font-size:12.5px}
+.fold .tw{width:10px;display:inline-grid;place-items:center}
+.fold .tw::before{content:"";width:5px;height:5px;border-right:1.5px solid var(--ink-3);border-bottom:1.5px solid var(--ink-3);transform:rotate(-45deg)}
+.fold .v{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--ink-3)}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.legend{display:grid;gap:5px;font-size:12px;color:var(--ink-2)}
+.legend i{display:inline-block;width:16px;height:8px;border-radius:2px;margin-right:7px;vertical-align:1px}
+.tagc{font-size:11px;padding:0 6px;border-radius:4px;background:var(--panel-2);color:var(--ink-3);margin-left:6px}
+
+/* status */
+.status{display:flex;align-items:center;gap:18px;padding:0 6px 0 12px;background:var(--hull);border-top:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;min-width:0}
+.status b{font-weight:400;color:var(--ink-2)}
+.status .right{margin-left:auto;display:flex;gap:4px}
+.sb{height:24px;padding:0 9px;border-radius:5px;display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-family:var(--ui);font-size:12px}
+.sb:hover,.sb[aria-expanded="true"]{background:var(--raise);color:var(--ink)}
+.sb .badge{font-family:var(--mono);font-size:11px;padding:0 5px;border-radius:3px;background:rgba(229,88,79,.2);color:var(--err)}
+
+@media (max-width:1180px){.main{grid-template-columns:232px minmax(0,1fr) 272px}.menus{display:none}}
+@media (max-width:860px){
+  html,body{height:auto}
+  .app{height:auto;grid-template-rows:auto auto auto auto}
+  .titlebar{flex-wrap:wrap;padding-block:6px;gap:10px}
+  .tools{flex-wrap:wrap;padding-block:4px}
+  .main{grid-template-columns:minmax(0,1fr);grid-template-areas:"vp" "insp" "side"}
+  .vp{grid-area:vp;height:58vh;min-height:330px}
+  .insp{grid-area:insp;border-left:0;border-top:1px solid var(--line)}
+  .side{grid-area:side;border-right:0;border-top:1px solid var(--line)}
+  .sbody{max-height:420px}
+  .status{flex-wrap:wrap;white-space:normal;padding-block:4px}
+  .saved{display:none}
+  .modechip{display:none}
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sel" viewBox="0 0 16 16"><path d="M3 2l9 6-4 1-2 4z"/></symbol>
+  <symbol id="i-rot" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-2-4"/><path d="M11 1v3h3"/></symbol>
+  <symbol id="i-room" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z" stroke-dasharray="2 1.6"/></symbol>
+  <symbol id="i-path" viewBox="0 0 16 16"><path d="M2 13l4-6 4 3 4-7"/></symbol>
+  <symbol id="i-scat" viewBox="0 0 16 16"><circle cx="4" cy="5" r="1.4"/><circle cx="10" cy="3.5" r="1.4"/><circle cx="7" cy="9" r="1.4"/><circle cx="12.5" cy="10" r="1.4"/><circle cx="4.5" cy="13" r="1.4"/></symbol>
+  <symbol id="i-arr" viewBox="0 0 16 16"><rect x="1.5" y="5" width="3.5" height="6"/><rect x="6.3" y="5" width="3.5" height="6"/><rect x="11" y="5" width="3.5" height="6" stroke-dasharray="1.5 1.2"/></symbol>
+  <symbol id="i-mag" viewBox="0 0 16 16"><path d="M4 2v6a4 4 0 0 0 8 0V2"/><path d="M4 5h3M9 5h3"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5 3L2 6l3 3"/><path d="M2 6h7a4 4 0 0 1 0 8H6"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 16 16"><path d="M11 3l3 3-3 3"/><path d="M14 6H7a4 4 0 0 0 0 8h3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/></symbol>
+  <symbol id="i-srch" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+  <symbol id="i-anchor" viewBox="0 0 16 16"><circle cx="8" cy="3.5" r="1.8"/><path d="M8 5.3V14M3 9a5 5 0 0 0 10 0M5.5 7.5h5"/></symbol>
+  <symbol id="i-child" viewBox="0 0 16 16"><path d="M4 2v7a3 3 0 0 0 3 3h6"/><path d="M10 9l3 3-3 3"/></symbol>
+  <symbol id="i-top" viewBox="0 0 16 16"><path d="M2 12h12"/><rect x="5" y="6" width="6" height="6"/><path d="M8 2v2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.5M8 12v.2"/></symbol>
+  <symbol id="i-hist" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="titlebar">
+    <div class="brand"><b>深舱</b><span>地图编辑器</span></div>
+    <nav class="menus" aria-label="菜单"><span>文件</span><span>编辑</span><span>视图</span><span>帮助</span></nav>
+    <div class="crumb"><span>货舱 <i class="caret"></i></span><span class="sep">/</span><span>L1 <span class="mono" style="color:var(--ink-3)">y −4.5</span> <i class="caret"></i></span></div>
+    <div class="tright">
+      <button class="ib" type="button" aria-label="撤销"><svg class="i"><use href="#i-undo"/></svg></button>
+      <button class="ib" type="button" aria-label="重做"><svg class="i"><use href="#i-redo"/></svg></button>
+      <span class="saved"><i>●</i> 未保存</span>
+      <span class="play"><svg class="i" viewBox="0 0 16 16"><path d="M4 2.5l9 5.5-9 5.5z"/></svg>试玩</span>
+    </div>
+  </header>
+
+  <div class="tools" role="toolbar" aria-label="工具">
+    <button class="tb on" type="button" data-tip="选择 / 移动  Q"><svg class="i"><use href="#i-sel"/></svg></button>
+    <button class="tb" type="button" data-tip="旋转  E"><svg class="i"><use href="#i-rot"/></svg></button>
+    <span class="sp"></span>
+    <button class="tb" type="button" data-tip="画房间  B"><svg class="i"><use href="#i-room"/></svg></button>
+    <button class="tb" type="button" data-tip="画路径：管道、管线、栏杆  P"><svg class="i"><use href="#i-path"/></svg></button>
+    <button class="tb" type="button" data-tip="散布笔刷：撒油桶、杂物、污渍"><svg class="i"><use href="#i-scat"/></svg></button>
+    <button class="tb" type="button" data-tip="阵列复制"><svg class="i"><use href="#i-arr"/></svg></button>
+    <span class="sp"></span>
+    <div style="position:relative">
+      <button class="pill" type="button" id="b-snap" aria-expanded="false"><svg class="i"><use href="#i-mag"/></svg>吸附 <span class="mono">0.5 m</span><span class="dots"><i></i><i></i><i></i><i></i></span></button>
+      <div class="pop" id="p-snap" hidden style="left:0">
+        <h5>吸附</h5>
+        <div class="prow"><span class="ck y"></span><b>网格</b><small>结构固定 2 m，物体按步长</small></div>
+        <div class="steps"><span>0.1</span><span>0.25</span><span class="on">0.5</span><span>1</span><span>2</span></div>
+        <div class="prow"><span class="ck y"></span><b>表面</b><small>放到地面或其他物体顶面</small></div>
+        <div class="prow"><span class="ck y"></span><b>物体</b><small>边缘对齐，放上去即挂接</small></div>
+        <div class="prow"><span class="ck y"></span><b>墙</b><small>贴墙朝外，并记住锚点</small></div>
+        <div class="pfoot">按住 Ctrl 临时关闭吸附</div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="seg" id="seg-mode"><button type="button" class="on" data-mode="3d">3D</button><button type="button" data-mode="2d">2D</button></div>
+      <div style="position:relative">
+        <button class="pill" type="button" id="b-view" aria-expanded="false"><svg class="i"><use href="#i-eye"/></svg>视图</button>
+        <div class="pop" id="p-view" hidden style="right:0">
+          <div class="vrow"><span>墙体</span><div class="seg"><button type="button" tabindex="-1">全高</button><button type="button" class="on" tabindex="-1">半高</button><button type="button" tabindex="-1">轮廓</button></div></div>
+          <div class="vrow"><span>光照</span><div class="seg"><button type="button" class="on" tabindex="-1">编辑</button><button type="button" tabindex="-1">游戏</button></div></div>
+          <div class="vrow" style="align-items:start"><span>显示</span><div class="chk"><span><i class="ck y"></i>视野锥</span><span><i class="ck y"></i>巡逻线</span><span><i class="ck y"></i>网格</span><span><i class="ck"></i>灯光范围</span><span><i class="ck"></i>下层叠影</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <aside class="side" aria-label="侧栏">
+      <div class="stabs" role="tablist">
+        <button class="stab" role="tab" type="button" aria-selected="true" data-st="tree">大纲</button>
+        <button class="stab" role="tab" type="button" aria-selected="false" data-st="assets">素材</button>
+        <button class="stab" role="tab" type="button" aria-selected="false" data-st="prefab">预制件</button>
+      </div>
+
+      <div class="sbody" data-sp="tree">
+        <div class="search"><svg class="i"><use href="#i-srch"/></svg>搜索物体</div>
+        <div class="tree">
+          <div class="tr h open"><span class="tw"></span>L1 · 当前层<span class="n">58</span></div>
+          <div class="tr d1 open"><span class="tw"></span><i class="sw" style="background:#6b5a33"></i>工坊<span class="n">9</span></div>
+          <div class="tr d2 open" data-ex="bench"><span class="tw"></span>工作台<span class="anc">北墙</span></div>
+          <div class="tr d3" data-ex="toolbox"><span class="tw none"></span>工具箱</div>
+          <div class="tr d3"><span class="tw none"></span>洞洞板</div>
+          <div class="tr d2"><span class="tw none"></span>车床<span class="anc">南墙</span></div>
+          <div class="tr d2"><span class="tw none"></span>气瓶车<span class="anc">西墙</span></div>
+          <div class="tr d2"><span class="tw none"></span>油桶 ×2</div>
+          <div class="tr d2"><span class="tw none"></span>日光灯 ×2</div>
+          <div class="tr d1" data-ex="room"><span class="tw"></span><i class="sw" style="background:#6a3f35"></i>油漆间<span class="n">7</span></div>
+          <div class="tr d1"><span class="tw"></span><i class="sw" style="background:#2f5e66"></i>控制室<span class="n">12</span></div>
+          <div class="tr d1"><span class="tw"></span><i class="sw" style="background:#3c5566"></i>走廊<span class="n">9</span></div>
+          <div class="tr d1"><span class="tw"></span><i class="sw" style="background:#2f4d4a"></i>格栅步道<span class="n">4</span></div>
+          <div class="tr d1 open"><span class="tw"></span>船员<span class="n">8</span></div>
+          <div class="tr d2" data-ex="crew"><span class="tw none"></span><i class="sw" style="background:#3fa59a;border-radius:50%"></i>女水手 · 巡逻</div>
+          <div class="tr d2"><span class="tw none"></span><i class="sw" style="background:#c98a42;border-radius:50%"></i>轮机员</div>
+          <div class="tr d2" style="color:var(--ink-3)"><span class="tw none"></span>另 6 人</div>
+          <div class="tr h" style="margin-top:6px"><span class="tw"></span>L0<span class="n">17</span></div>
+        </div>
+      </div>
+
+      <div class="sbody" data-sp="assets" hidden>
+        <div class="search"><svg class="i"><use href="#i-srch"/></svg>搜索素材，或拖 glb 进来</div>
+        <div class="agrp">门窗与楼梯</div>
+        <div class="agrid">
+          <span class="ac"><svg viewBox="0 0 32 32"><rect x="9" y="4" width="14" height="24"/><circle cx="19.5" cy="16.5" r="1"/></svg>普通门</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><rect x="7" y="4" width="18" height="24" rx="5"/><circle cx="16" cy="16" r="4"/></svg>舱门</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><rect x="5" y="8" width="22" height="16"/><path d="M16 8v16M5 16h22"/></svg>窗</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><path d="M4 27h6v-5h6v-5h6v-5h6V7"/></svg>楼梯</span>
+        </div>
+        <div class="agrp">家具与机械</div>
+        <div class="agrid">
+          <span class="ac"><svg viewBox="0 0 32 32"><path d="M7 4v24M25 4v24M7 10h18M7 17h18M7 24h18"/></svg>货架</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><path d="M3 12h26M6 12v14M26 12v14"/></svg>工作台</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><rect x="9" y="3" width="14" height="26"/><circle cx="16" cy="9" r="2.5"/></svg>机柜</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><path d="M10 4v14h12M10 18v6M22 18v6"/></svg>办公椅</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><rect x="3" y="14" width="26" height="12"/><rect x="5" y="7" width="8" height="7"/></svg>车床</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><rect x="3" y="14" width="26" height="12"/><circle cx="12" cy="20" r="4"/></svg>泵组</span>
+        </div>
+        <div class="agrp">货物</div>
+        <div class="agrid">
+          <span class="ac"><svg viewBox="0 0 32 32"><rect x="4" y="17" width="11" height="10"/><rect x="17" y="17" width="11" height="10"/><rect x="10" y="6" width="12" height="11"/></svg>箱堆</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><ellipse cx="16" cy="7" rx="8" ry="3"/><path d="M8 7v18c0 2 16 2 16 0V7"/></svg>油桶</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><path d="M3 11l8-5h18v15l-8 5H3z"/><path d="M3 11h18v15M21 11l8-5"/></svg>集装箱</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><path d="M3 15h26M3 19h26M5 19v6M16 19v6M27 19v6"/></svg>托盘</span>
+        </div>
+        <div class="agrp">灯光 · 船员 · 标记</div>
+        <div class="agrid">
+          <span class="ac"><svg viewBox="0 0 32 32"><rect x="4" y="12" width="24" height="5" rx="2"/></svg>日光灯</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="6" ry="7"/><path d="M10 7h12v4H10z"/></svg>笼灯</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><circle cx="16" cy="7" r="3.5"/><path d="M10 28V15c0-2 2-3 6-3s6 1 6 3v13"/></svg>船员</span>
+          <span class="ac"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M16 10v12M10 16h12"/></svg>出生点</span>
+        </div>
+      </div>
+
+      <div class="sbody" data-sp="prefab" hidden>
+        <div class="search"><svg class="i"><use href="#i-srch"/></svg>搜索预制件</div>
+        <div class="agrp">整间房间</div>
+        <div class="pf"><span class="th"><svg viewBox="0 0 40 30"><rect x="2" y="4" width="36" height="22" fill="#1b2125" stroke="#8fa3a1"/><rect x="4" y="6" width="12" height="4" fill="#86684a"/><rect x="26" y="20" width="10" height="4" fill="#4c6a50"/><circle cx="20" cy="15" r="2" fill="#4a555c"/></svg></span><div><b>工坊 · 标准</b><small>8 × 4 m · 9 件 · 用 1 次</small></div></div>
+        <div class="pf"><span class="th"><svg viewBox="0 0 40 30"><rect x="6" y="4" width="28" height="22" fill="#1b2125" stroke="#8fa3a1"/><rect x="8" y="6" width="7" height="3" fill="#8f999c"/><rect x="24" y="6" width="7" height="3" fill="#8f999c"/><circle cx="19" cy="16" r="1.6" fill="#34557a"/><circle cx="22" cy="16" r="1.6" fill="#6b2a1e"/></svg></span><div><b>油漆间</b><small>6 × 4 m · 7 件 · 用 1 次</small></div></div>
+        <div class="pf"><span class="th"><svg viewBox="0 0 40 30"><rect x="6" y="4" width="28" height="22" fill="#1b2125" stroke="#8fa3a1"/><rect x="8" y="6" width="9" height="4" fill="#6c7477"/><rect x="23" y="6" width="9" height="4" fill="#6c7477"/><rect x="8" y="13" width="3" height="11" fill="#6c7477"/></svg></span><div><b>控制室 A</b><small>6 × 4 m · 12 件 · 用 1 次</small></div></div>
+        <div class="agrp">组合</div>
+        <div class="pf"><span class="th"><svg viewBox="0 0 40 30"><rect x="15" y="6" width="10" height="5" fill="#7a8386"/><circle cx="11" cy="20" r="3" fill="#3fa59a"/><circle cx="29" cy="20" r="3" fill="#4f7fb8"/></svg></span><div><b>控制台 + 两名守卫</b><small>3 件 · 船员朝向一起保存</small></div></div>
+        <div class="pf"><span class="th"><svg viewBox="0 0 40 30"><circle cx="14" cy="13" r="3" fill="#4f7fb8"/><circle cx="24" cy="12" r="3" fill="#c98a42"/><circle cx="20" cy="21" r="3" fill="#3fa59a"/></svg></span><div><b>三人闲聊组</b><small>3 名船员 · 动作各不相同</small></div></div>
+        <div class="pf"><span class="th"><svg viewBox="0 0 40 30"><rect x="4" y="4" width="9" height="10" fill="#5b6266"/><rect x="15" y="4" width="9" height="10" fill="#7a3b2e"/><rect x="26" y="4" width="9" height="10" fill="#2f4a66"/><rect x="4" y="17" width="9" height="10" fill="#3f5a45"/><rect x="15" y="17" width="9" height="10" fill="#b9bcb5"/></svg></span><div><b>集装箱区 3 × 2</b><small>6 件 · 留出通道</small></div></div>
+        <div class="pf"><span class="th"><svg viewBox="0 0 40 30"><path d="M2 15h36" stroke="#8fa3a1" stroke-width="6"/><path d="M6 15h6M22 15h6" stroke="#dbefea" stroke-width="2"/></svg></span><div><b>走廊设施段</b><small>每 4 m 灯管 + 管线</small></div></div>
+        <div class="sfoot"><span class="btn pri w">把选中的物体存为预制件</span></div>
+      </div>
+    </aside>
+
+    <section class="vp" aria-label="视口">
+      <canvas id="cv" aria-label="货舱船尾一段的编辑视图"></canvas>
+      <div class="ov demo"><span>示意选中</span>
+        <div class="seg" id="seg-ex"><button type="button" class="on" data-ex="bench">工作台</button><button type="button" data-ex="toolbox">工具箱</button><button type="button" data-ex="crew">船员</button><button type="button" data-ex="room">房间</button></div>
+      </div>
+      <div class="ov modechip" id="modechip">3D · 剖切到 L1</div>
+      <div class="ov nav" aria-hidden="true"><span>+</span><span>−</span><span>F</span></div>
+      <div class="ov drawer" id="drawer" hidden>
+        <div class="dh" role="tablist">
+          <button class="dtab" type="button" role="tab" aria-selected="true" data-dt="iss">问题 2</button>
+          <button class="dtab" type="button" role="tab" aria-selected="false" data-dt="hist">历史</button>
+          <button class="ib x" type="button" id="drawer-x" aria-label="关闭"><svg class="i"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="db" data-dp="iss">
+          <div class="iss"><span class="sev err">错误</span><div>集装箱伸进管道 1.66 m<small>L0 · 格 (11, 22) · spaces.gd 第 6 列最后一个槽位</small></div><span class="go">定位</span></div>
+          <div class="iss"><span class="sev warn">警告</span><div>箱堆挡住了工坊门<small>L1 · 格 (3, 23) · 门前 1 m 内有落地物体</small></div><span class="go">定位</span></div>
+        </div>
+        <div class="db" data-dp="hist" hidden>
+          <div class="hrow now"><span class="t">14:12</span><span>移动 工作台：距西墙角 0.05 → 0.58 m</span></div>
+          <div class="hrow"><span class="t">14:11</span><span>拉伸 油漆间 东边 +1 格</span></div>
+          <div class="hrow"><span class="t">14:09</span><span>放置 箱堆 → 走廊</span></div>
+          <div class="hrow"><span class="t">14:08</span><span>女水手：巡逻点 3 移到 (7, 20)</span></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="insp" aria-label="属性">
+      <div data-panel="bench">
+        <div class="ihead">
+          <span class="ico"><svg viewBox="0 0 32 32"><path d="M3 12h26M6 12v14M26 12v14"/></svg></span>
+          <div><b>工作台</b><small>bench · 工坊</small></div>
+          <button class="ib" type="button" aria-label="更多"><svg class="i"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="isec">
+          <h4>挂接</h4>
+          <div class="link"><svg viewBox="0 0 16 16"><use href="#i-anchor"/></svg><div><b>贴北墙</b><small>距西墙角 <span class="num">0.58<em>m</em></span></small></div><button class="btn ghost" type="button">解除</button></div>
+          <div class="link"><svg viewBox="0 0 16 16"><use href="#i-child"/></svg><div><b>子物体 2 件</b><small>工具箱、洞洞板，跟着它移动</small></div><span></span></div>
+          <div class="fine">拉伸工坊时，它跟着北墙走</div>
+        </div>
+        <div class="isec">
+          <h4>尺寸<em>黄框 = 视口里有手柄</em></h4>
+          <div class="dims">
+            <div class="dim"><span>宽</span><span class="num hd">2.40<em>m</em></span></div>
+            <div class="dim"><span>深</span><span class="num hd">0.80<em>m</em></span></div>
+            <div class="dim"><span>高</span><span class="num hd">0.90<em>m</em></span></div>
+          </div>
+          <div class="fr" style="margin-top:8px"><span>台面</span><span class="dd">木</span></div>
+        </div>
+        <div class="isec"><div class="fold"><span class="tw"></span>位置与朝向<span class="v">(−10.05, −4.50, −57.48) · 0°</span></div></div>
+        <div class="isec"><div class="acts"><span class="btn pri">存为预制件</span><span class="btn">复制</span><span class="btn ghost">删除</span></div></div>
+      </div>
+
+      <div data-panel="toolbox" hidden>
+        <div class="ihead">
+          <span class="ico"><svg viewBox="0 0 32 32"><rect x="5" y="12" width="22" height="13"/><path d="M12 12V8h8v4"/></svg></span>
+          <div><b>工具箱</b><small>toolbox.glb · 工坊</small></div>
+          <button class="ib" type="button" aria-label="更多"><svg class="i"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="isec">
+          <h4>挂接</h4>
+          <div class="link"><svg viewBox="0 0 16 16"><use href="#i-top"/></svg><div><b>放在 工作台 顶面</b><small>移动工作台时一起移动</small></div><button class="btn ghost" type="button">解除</button></div>
+          <div class="fr"><span>相对位置</span><span style="display:flex;gap:6px"><span class="num">X −0.60</span><span class="num">Z 0.00</span></span></div>
+          <div class="fr"><span>相对朝向</span><span><span class="num">10°</span></span></div>
+        </div>
+        <div class="isec">
+          <h4>模型</h4>
+          <div class="fr"><span>大小</span><span><span class="num hd">0.55<em>m</em></span></span></div>
+          <div class="fr"><span>碰撞</span><span class="dd">无（小物件）</span></div>
+        </div>
+        <div class="isec"><div class="fold"><span class="tw"></span>世界坐标<span class="v">(−10.65, −3.60, −57.48)</span></div></div>
+        <div class="isec"><div class="acts"><span class="btn">复制</span><span class="btn ghost">删除</span></div></div>
+      </div>
+
+      <div data-panel="crew" hidden>
+        <div class="ihead">
+          <span class="ico" style="color:#3fa59a"><svg viewBox="0 0 32 32"><circle cx="16" cy="7" r="3.5"/><path d="M10 28V15c0-2 2-3 6-3s6 1 6 3v13"/></svg></span>
+          <div><b>女水手</b><small>sailor_f · 格栅步道</small></div>
+          <button class="ib" type="button" aria-label="更多"><svg class="i"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="isec">
+          <div class="fr"><span>模型</span><span class="dd">女水手</span></div>
+          <div class="fr"><span>动作</span><span class="dd">倚栏杆</span></div>
+          <div class="fr"><span>朝向</span><span><span class="num">−90°</span><span class="tagc">右舷</span></span></div>
+        </div>
+        <div class="isec">
+          <h4>巡逻<em>6 个点 · 循环</em></h4>
+          <div class="acts"><span class="btn pri">编辑巡逻点</span><span class="btn">预览巡逻</span></div>
+        </div>
+        <div class="isec">
+          <h4>感知</h4>
+          <div class="legend">
+            <span><i style="background:rgba(229,88,79,.6)"></i>正前方 ±10° · 5.5 m</span>
+            <span><i style="background:rgba(229,88,79,.25)"></i>两侧 ±60° · 2.6 m</span>
+            <span><i style="border:1px dashed rgba(229,88,79,.8)"></i>贴身 1.3 m</span>
+          </div>
+        </div>
+        <div class="isec"><div class="fold"><span class="tw"></span>档案<span class="v">血量 85 · 3.8 m/s</span></div></div>
+      </div>
+
+      <div data-panel="room" hidden>
+        <div class="ihead">
+          <span class="ico" style="color:#c27a63"><svg viewBox="0 0 32 32"><rect x="4" y="7" width="24" height="18"/><path d="M14 25v-5h4v5"/></svg></span>
+          <div><b>油漆间</b><small>房间 s · 3 × 2 格（6 × 4 m）</small></div>
+          <button class="ib" type="button" aria-label="更多"><svg class="i"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="isec">
+          <div class="fr"><span>类型</span><span class="dd">油漆间</span></div>
+          <div class="fr"><span>地板</span><span class="dd">花纹钢板 · 按类型</span></div>
+          <div class="fr"><span>墙面</span><span class="dd">wall_paint · 按类型</span></div>
+          <div class="fr"><span>门</span><span class="dd">默认关闭</span></div>
+          <div class="fine">拖四边的黄色手柄拉伸，2 m 一格；贴墙的物体跟着各自的墙走</div>
+        </div>
+        <div class="isec">
+          <h4>内容<em>7 件 · 4 件贴墙</em></h4>
+          <div class="acts"><span class="btn pri">存为预制件</span><span class="btn dis" title="房间不空时不可用">按类型自动摆一次</span><span class="btn ghost">清空</span></div>
+        </div>
+        <div class="isec"><div class="fold"><span class="tw"></span>进入提示<span class="v">无</span></div></div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="status">
+    <span id="st-pos"></span>
+    <span>吸附 <b id="st-snap"></b></span>
+    <div class="right">
+      <button class="sb" type="button" data-open="iss" aria-expanded="false"><svg class="i"><use href="#i-warn"/></svg>问题<span class="badge">2</span></button>
+      <button class="sb" type="button" data-open="hist" aria-expanded="false"><svg class="i"><use href="#i-hist"/></svg>历史</button>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+/* ---------------- data: hold, layer 1, rows 15–24 (zones.gd) ---------------- */
+const NC=16, NR=10, S=2, T=0.24;
+const GRID=["#.OOOOOOOOOOOO.#","#.OOOOOOOOOOOO.#","#.OOOOOOOOOOOO.#","#.OOOOOOOOOOOO.#","#.OOOOOOOOOOOO.#",
+  "#..............#","#.wwww.sss.aaa.#","#.wwww.sss.aaa.#","#CCCCCCCCCCCCCC#","#######C########"];
+const ch=(c,j)=>{ if(c<0||c>=NC||j>=NR) return '#'; if(j<0) j=0; return GRID[j][c]; };
+const walk=t=>t!=='#';
+const openSp=t=>t==='C'||t==='.'||t==='K'||t==='X';
+const ek=(a,b,c,d)=>(a<c||(a===c&&b<d))?`${a},${b}>${c},${d}`:`${c},${d}>${a},${b}`;
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+const DOORS=[{c:3,j:7,d:[0,1],state:'open'},{c:8,j:6,d:[0,-1],state:'closed'},{c:12,j:7,d:[0,1],state:'open'},{c:7,j:9,d:[0,1],state:'locked',bulk:true}];
+const NO_RAIL=new Set([ek(13,5,13,4)]);
+const FLOOR3={C:'#46525a','.':'#2a3436',w:'#57524a',s:'#594a45',a:'#485a56'};
+const FLOOR2={C:'#263c48','.':'#1d3533',w:'#463f2e',s:'#47312c',a:'#22434a'};
+const ROOMS=[{l:'w',name:'工坊',x0:2,x1:6},{l:'s',name:'油漆间',x0:7,x1:10},{l:'a',name:'控制室',x0:11,x1:14}];
+// editor metres: X = x + 16, Z = z + 70
+const PROPS=[
+  {id:'bench',X:5.9,Z:12.52,w:2.4,d:0.8,h:0.9,col:'#86684a'},
+  {id:'toolbox',X:5.3,Z:12.52,w:0.5,d:0.22,h:0.22,y:0.9,col:'#a33a2e'},
+  {id:'peg',X:5.9,Z:12.14,w:2.0,d:0.03,h:0.8,y:1.15,col:'#9c7c53'},
+  {X:11.03,Z:15.53,w:1.6,d:0.7,h:1.2,col:'#4c6a50'},
+  {X:4.42,Z:15.43,w:0.6,d:0.8,h:1.45,col:'#3a3d3f'},
+  {X:9.2,Z:14.5,r:0.3,h:0.9,col:'#4a555c'},{X:8.3,Z:14.0,r:0.3,h:0.9,col:'#6b2a1e'},
+  {X:14.77,Z:12.345,w:1.2,d:0.45,h:2.0,col:'#8f999c',shelf:1},{X:18.77,Z:12.345,w:1.2,d:0.45,h:2.0,col:'#8f999c',shelf:1},
+  {X:16.69,Z:13.69,r:0.3,h:0.9,col:'#34557a'},{X:17.31,Z:13.69,r:0.3,h:0.9,col:'#6b2a1e'},{X:16.69,Z:14.31,r:0.3,h:0.9,col:'#4a555c'},{X:17.31,Z:14.31,r:0.3,h:0.9,col:'#34557a'},
+  {X:23.07,Z:12.52,w:1.8,d:0.8,h:0.84,col:'#6c7477',screens:1},{X:26.42,Z:12.52,w:1.8,d:0.8,h:0.84,col:'#6c7477',screens:1},
+  {id:'console',X:25.0,Z:12.47,w:0.9,d:0.55,h:1.2,col:'#7a8386',screens:1},
+  {X:23.07,Z:13.27,w:0.5,d:0.5,h:1.0,col:'#2c2927'},{X:25.95,Z:13.3,w:0.5,d:0.5,h:1.0,col:'#2c2927'},
+  {X:22.37,Z:15.53,w:0.5,d:0.58,h:2.0,col:'#6c7477'},{X:22.37,Z:14.93,w:0.5,d:0.58,h:2.0,col:'#6c7477'},{X:22.37,Z:14.33,w:0.5,d:0.58,h:2.0,col:'#6c7477'},{X:22.37,Z:13.73,w:0.5,d:0.58,h:2.0,col:'#6c7477'},
+  {id:'crate',X:7.4,Z:16.95,w:1.04,d:0.84,h:0.82,col:'#9c7c53'},
+];
+const PIT=[{X:10,Z:7.03,lv:2,col:'#5b6266'},{X:12.6,Z:7.03,lv:1,col:'#3f5a45'},{X:19.6,Z:6.33,lv:2,col:'#b9bcb5'},{X:22.2,Z:6.33,lv:1,col:'#7a3b2e'}];
+const MODELS={deckhand:'#4f7fb8',engineer:'#c98a42',bosun:'#7f8c4c',officer:'#c4c9cf',sailor_f:'#3fa59a'};
+const CREW=[{m:'engineer',X:7.7,Z:12.95,yaw:0},{m:'officer',X:24.6,Z:13.4,yaw:0},{m:'bosun',X:26.9,Z:13.45,yaw:150},
+  {m:'sailor_f',X:23,Z:17,yaw:-90},{m:'deckhand',X:27,Z:17,yaw:90},{m:'officer',X:9.2,Z:17,yaw:-90},{m:'deckhand',X:11.6,Z:17,yaw:90},
+  {m:'sailor_f',X:15,Z:11,yaw:-90,patrol:1}];
+const PATROL=[[3,0],[3,9],[15,11],[29,11],[29,0]];
+const WPS=[[3,9,'2'],[15,11,'3'],[29,11,'4']];
+
+/* ---------------- edges ---------------- */
+const walls=[], rails=[], segs=[];
+(function(){
+  const dk=new Map(DOORS.map(d=>[ek(d.c,d.j,d.c+d.d[0],d.j+d.d[1]),d]));
+  for(let j=0;j<NR;j++) for(let c=0;c<NC;c++){
+    const t=ch(c,j); if(!walk(t)) continue;
+    for(const d of DIRS){
+      const n=[c+d[0],j+d[1]], u=ch(n[0],n[1]), both=walk(u);
+      if(both&&(n[0]<c||n[1]<j)) continue;
+      const key=ek(c,j,n[0],n[1]); let kind='';
+      if(!both) kind='wall';
+      else if(t===u) kind='';
+      else if(t==='O'||u==='O'){ const o=t==='O'?u:t; kind=openSp(o)?(NO_RAIL.has(key)?'':'rail'):'wall'; }
+      else if(openSp(t)&&openSp(u)) kind='';
+      else kind='wall';
+      if(kind==='wall') walls.push({c,j,d,door:dk.get(key)});
+      if(kind==='rail'){ const wc=t==='O'?n:[c,j], vc=t==='O'?[c,j]:n; rails.push({wc,dd:[vc[0]-wc[0],vc[1]-wc[1]]}); }
+    }
+  }
+  for(const w of walls){
+    const alongX=w.d[1]!==0;
+    const ex=alongX?null:(w.d[0]>0?(w.c+1)*S:w.c*S), ez=alongX?(w.d[1]>0?(w.j+1)*S:w.j*S):null;
+    const a0=(alongX?w.c:w.j)*S+T/2, a1=(alongX?w.c+1:w.j+1)*S-T/2, mid=(a0+a1)/2;
+    const parts=w.door?[[a0,mid-0.5],[mid+0.5,a1]]:[[a0,a1]];
+    w.pieces=parts.map(p=>alongX?{x0:p[0],x1:p[1],z0:ez-T/2,z1:ez+T/2}:{x0:ex-T/2,x1:ex+T/2,z0:p[0],z1:p[1]});
+    w.alongX=alongX; w.e=alongX?ez:ex; w.mid=mid;
+    for(const p of parts) segs.push(alongX?[p[0],ez,p[1],ez]:[ex,p[0],ex,p[1]]);
+    if(w.door&&w.door.state!=='open') segs.push(alongX?[mid-0.5,ez,mid+0.5,ez]:[ex,mid-0.5,ex,mid+0.5]);
+    w.verts=alongX?[[w.c*S,ez],[(w.c+1)*S,ez]]:[[ex,w.j*S],[ex,(w.j+1)*S]];
+  }
+})();
+const posts=new Map(); for(const w of walls) for(const v of w.verts) posts.set(v.join(','),v);
+function rayLen(X,Z,a,range){ const dx=Math.sin(a), dz=Math.cos(a); let best=range;
+  for(const s of segs){ const ex=s[2]-s[0], ez=s[3]-s[1], den=dx*ez-dz*ex; if(Math.abs(den)<1e-9) continue;
+    const t=((s[0]-X)*ez-(s[1]-Z)*ex)/den, u=((s[0]-X)*dz-(s[1]-Z)*dx)/den; if(t>0&&t<best&&u>=0&&u<=1) best=t; }
+  return best; }
+function cone(cr,half,range,steps){ const f=Math.atan2(-Math.sin(cr.yaw*Math.PI/180),-Math.cos(cr.yaw*Math.PI/180)); const pts=[[cr.X,cr.Z]];
+  for(let i=0;i<=steps;i++){ const a=f-half+2*half*i/steps, r=rayLen(cr.X,cr.Z,a,range); pts.push([cr.X+Math.sin(a)*r,cr.Z+Math.cos(a)*r]); } return pts; }
+
+/* ---------------- canvas helpers ---------------- */
+const cv=document.getElementById('cv'), g=cv.getContext('2d');
+let W=1,H=1,mode='3d',ex='bench';
+const YEL='#e8b52e';
+const shade=(hex,f)=>{ const n=parseInt(hex.slice(1),16); const r=Math.min(255,((n>>16)&255)*f), gg=Math.min(255,((n>>8)&255)*f), b=Math.min(255,(n&255)*f); return `rgb(${r|0},${gg|0},${b|0})`; };
+function poly(pts,fill,stroke,lw){ g.beginPath(); g.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) g.lineTo(pts[i][0],pts[i][1]); g.closePath(); if(fill){g.fillStyle=fill;g.fill();} if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||1;g.stroke();} }
+function line(pts,col,lw,dash){ g.beginPath(); g.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) g.lineTo(pts[i][0],pts[i][1]); g.strokeStyle=col; g.lineWidth=lw||1; g.setLineDash(dash||[]); g.stroke(); g.setLineDash([]); }
+function tag(text,x,y,o={}){
+  g.font=`${o.w||500} ${o.size||12}px "Noto Sans SC","PingFang SC",sans-serif`;
+  const pad=o.pad||12, pw=g.measureText(text).width+pad, ph=(o.size||12)+8, bx=o.left?x:x-pw/2, by=y-ph/2;
+  g.beginPath(); if(g.roundRect) g.roundRect(bx,by,pw,ph,4); else g.rect(bx,by,pw,ph);
+  g.fillStyle=o.bg||'rgba(11,17,20,.72)'; g.fill();
+  g.fillStyle=o.fg||'#c9d8d4'; g.textBaseline='middle'; g.textAlign='left'; g.fillText(text,bx+pad/2,y+0.5);
+}
+const callout=(t,x,y)=>tag(t,x,y,{left:true,bg:YEL,fg:'#1b1504',size:12});
+function handle(p,sz){ g.fillStyle=YEL; g.strokeStyle='#1b1504'; g.lineWidth=1.2; g.fillRect(p[0]-sz/2,p[1]-sz/2,sz,sz); g.strokeRect(p[0]-sz/2,p[1]-sz/2,sz,sz); }
+function bar(a,b){ line([a,b],'#1b1504',7); line([a,b],YEL,5); }
+function dimLine(a,b,label){ line([a,b],YEL,1.4); for(const p of [a,b]) line([[p[0],p[1]-5],[p[0],p[1]+5]],YEL,1.4); const m=[(a[0]+b[0])/2,(a[1]+b[1])/2]; tag(label,m[0],m[1]-13,{bg:YEL,fg:'#1b1504',size:11,pad:10}); }
+
+/* ---- 3D cutaway, fixed camera from aft-starboard ---- */
+const A=24*Math.PI/180, CA=Math.cos(A), SA=Math.sin(A), TILT=0.58, VT=0.82;
+let s3=10, ox=0, oy=0;
+const raw=(X,Y,Z)=>[X*CA-Z*SA,(X*SA+Z*CA)*TILT-Y*VT];
+const P=(X,Y,Z)=>{ const r=raw(X,Y,Z); return [ox+r[0]*s3, oy+r[1]*s3]; };
+const depth=(X,Z)=>X*SA+Z*CA;
+function fit3(){
+  let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
+  for(const X of [0,32]) for(const Z of [0,20]) for(const Y of [-4.5,2.2]){ const r=raw(X,Y,Z); mnx=Math.min(mnx,r[0]);mxx=Math.max(mxx,r[0]);mny=Math.min(mny,r[1]);mxy=Math.max(mxy,r[1]); }
+  s3=Math.min((W-40)/(mxx-mnx),(H-70)/(mxy-mny))*1.2;
+  const c=raw(16,0,11); ox=W*0.48-c[0]*s3; oy=H*0.55-c[1]*s3;
+}
+function box3(x0,x1,z0,z1,y0,y1,col,o={}){
+  const ln=o.line||'rgba(0,0,0,.25)';
+  poly([P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)],shade(col,o.sf||0.8),ln);
+  poly([P(x1,y0,z1),P(x1,y0,z0),P(x1,y1,z0),P(x1,y1,z1)],shade(col,o.ef||0.62),ln);
+  poly([P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)],o.top||shade(col,1.1),ln);
+}
+function cyl3(X,Z,r,y0,y1,col){
+  const b=P(X,y0,Z), t=P(X,y1,Z), rx=r*s3, ry=r*s3*TILT;
+  g.beginPath(); g.ellipse(b[0],b[1],rx,ry,0,0,Math.PI); g.lineTo(t[0]-rx,t[1]); g.ellipse(t[0],t[1],rx,ry,0,Math.PI,0,true); g.closePath();
+  const gr=g.createLinearGradient(t[0]-rx,0,t[0]+rx,0); gr.addColorStop(0,shade(col,0.95)); gr.addColorStop(1,shade(col,0.55)); g.fillStyle=gr; g.fill();
+  g.beginPath(); g.ellipse(t[0],t[1],rx,ry,0,0,Math.PI*2); g.fillStyle=shade(col,1.15); g.fill();
+}
+function crew3(cr){
+  const b=P(cr.X,0,cr.Z); g.beginPath(); g.ellipse(b[0],b[1],0.34*s3,0.34*s3*TILT,0,0,Math.PI*2); g.fillStyle='rgba(5,8,10,.5)'; g.fill();
+  cyl3(cr.X,cr.Z,0.22,0,1.38,MODELS[cr.m]);
+  const h=P(cr.X,1.62,cr.Z); g.beginPath(); g.arc(h[0],h[1],0.15*s3,0,Math.PI*2); g.fillStyle='#c9a58a'; g.fill();
+  const a=cr.yaw*Math.PI/180, n=P(cr.X-Math.sin(a)*0.13,1.6,cr.Z-Math.cos(a)*0.13); g.beginPath(); g.arc(n[0],n[1],0.06*s3,0,Math.PI*2); g.fillStyle='#1c2022'; g.fill();
+}
+function outline3(x0,x1,z0,z1,y0,y1,col,lw,dash){
+  const c=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+  for(let i=0;i<4;i++){ const a=c[i],b=c[(i+1)%4]; line([P(a[0],y0,a[1]),P(b[0],y0,b[1])],col,lw,dash); line([P(a[0],y1,a[1]),P(b[0],y1,b[1])],col,lw,dash); line([P(a[0],y0,a[1]),P(a[0],y1,a[1])],col,lw,dash); }
+}
+const pbox=p=>({x0:p.X-p.w/2,x1:p.X+p.w/2,z0:p.Z-p.d/2,z1:p.Z+p.d/2,y0:p.y||0});
+const byId=id=>PROPS.find(p=>p.id===id);
+
+function draw3(){
+  fit3();
+  g.fillStyle='#0d1417'; g.fillRect(0,0,W,H);
+  poly([P(4,-4.5,0),P(28,-4.5,0),P(28,-4.5,10),P(4,-4.5,10)],'#141b1e');
+  poly([P(4,-4.5,0),P(4,-4.5,10),P(4,0,10),P(4,0,0)],'#20292c','rgba(0,0,0,.35)');
+  const pit=[];
+  for(const c of PIT) for(let i=0;i<c.lv;i++) pit.push({k:depth(c.X,c.Z)+i*0.01,f:()=>{ const y0=-4.5+i*2.6, x0=c.X-1.22,x1=c.X+1.22,z0=c.Z-3.03,z1=c.Z+3.03;
+    box3(x0,x1,z0,z1,y0,y0+2.59,c.col); for(let z=z0+0.3;z<z1;z+=0.3) line([P(x1,y0+0.1,z),P(x1,y0+2.5,z)],'rgba(0,0,0,.16)'); }});
+  pit.push({k:depth(17.4,7),f:()=>{ box3(16.8,18,6.6,7.4,-4.5,-4.35,'#86684a'); box3(16.85,17.95,6.62,7.38,-4.35,-3.15,'#9c7c53'); }});
+  pit.sort((a,b)=>a.k-b.k).forEach(d=>d.f());
+  line([P(26.35,-3.55,4),P(26.35,0.95,10)],'#c9a128',2);
+  for(let i=0;i<20;i++){ const z0=4+i*0.3, y=-4.5+(i+1)*0.225; box3(26.4,27.6,z0,z0+0.32,y-0.05,y,'#7b8386',{line:'rgba(0,0,0,.3)'}); }
+  poly([P(27.6,-4.5,4),P(27.6,0,10),P(27.6,-0.28,10),P(27.6,-4.78,4)],'#4c5357');
+  line([P(27.65,-3.55,4),P(27.65,0.95,10)],'#c9a128',2);
+  for(let j=0;j<NR;j++) for(let c=0;c<NC;c++){
+    const t=ch(c,j); if(!walk(t)||t==='O') continue;
+    const x0=c*S,x1=x0+S,z0=j*S,z1=z0+S;
+    poly([P(x0,0,z0),P(x1,0,z0),P(x1,0,z1),P(x0,0,z1)],FLOOR3[t]||'#444','rgba(0,0,0,.2)');
+    if(t==='.') for(let k=1;k<8;k++){ const x=x0+k*S/8; line([P(x,0,z0),P(x,0,z1)],'rgba(150,170,170,.1)'); }
+  }
+  line([P(0,0.02,0),P(32,0.02,0)],'rgba(147,211,201,.3)',1,[5,4]);
+  const crewSel=ex==='crew';
+  if(crewSel){ const cr=CREW[7];
+    poly(cone(cr,Math.PI/3,2.6,24).map(p=>P(p[0],0.02,p[1])),'rgba(229,88,79,.16)');
+    poly(cone(cr,Math.PI/18,5.5,8).map(p=>P(p[0],0.03,p[1])),'rgba(229,88,79,.38)'); }
+  for(const cr of CREW){ if(crewSel&&cr.patrol) continue; const a=cr.yaw*Math.PI/180, fx=-Math.sin(a), fz=-Math.cos(a);
+    poly([P(cr.X+fx*0.75,0.02,cr.Z+fz*0.75),P(cr.X-fz*0.22,0.02,cr.Z+fx*0.22),P(cr.X+fz*0.22,0.02,cr.Z-fx*0.22)],'rgba(229,88,79,.35)'); }
+  line(PATROL.map(p=>P(p[0],0.05,p[1])),crewSel?YEL:'rgba(147,211,201,.45)',crewSel?2.2:1.3,[7,5]);
+  const ds=[];
+  for(const w of walls) for(const p of w.pieces) ds.push({k:depth((p.x0+p.x1)/2,(p.z0+p.z1)/2),f:()=>box3(p.x0,p.x1,p.z0,p.z1,0,1.2,'#52606a',{top:'#a3b2b0',sf:0.92,ef:0.72})});
+  for(const v of posts.values()) ds.push({k:depth(v[0],v[1])+0.02,f:()=>box3(v[0]-T/2,v[0]+T/2,v[1]-T/2,v[1]+T/2,0,1.2,'#52606a',{top:'#a3b2b0',sf:0.92,ef:0.72})});
+  for(const r of rails){ const [c,j]=r.wc, d=r.dd, alongX=d[1]!==0;
+    const e=alongX?(d[1]>0?(j+1)*S-0.08:j*S+0.08):(d[0]>0?(c+1)*S-0.08:c*S+0.08), a0=(alongX?c:j)*S, a1=a0+S;
+    ds.push({k:depth(alongX?(a0+a1)/2:e,alongX?e:(a0+a1)/2)+0.05,f:()=>{
+      for(const a of [a0+0.05,a1-0.05]){ const X=alongX?a:e, Z=alongX?e:a; box3(X-0.025,X+0.025,Z-0.025,Z+0.025,0,1.05,'#c9a128'); }
+      for(const y of [1.05,0.55]){ const p=alongX?[[a0,e],[a1,e]]:[[e,a0],[e,a1]]; line(p.map(q=>P(q[0],y,q[1])),'#d4ab2c',2); } }}); }
+  for(const w of walls){ if(!w.door) continue; const dr=w.door, m=w.mid, e=w.e;
+    ds.push({k:depth(w.alongX?m:e,w.alongX?e:m)+0.03,f:()=>{
+      if(dr.state==='open'){ const hx=m-0.5; box3(hx-0.025,hx+0.025,e-1.0,e,0,1.2,'#8d9a9c'); }
+      else{ box3(m-0.5,m+0.5,e-0.03,e+0.03,0,1.2,dr.bulk?'#6c7477':'#8d9a9c'); if(dr.bulk){ const p=P(m,0.75,e+0.04); g.beginPath(); g.ellipse(p[0],p[1],0.22*s3,0.2*s3,0,0,Math.PI*2); g.strokeStyle='#b5463a'; g.lineWidth=2.5; g.stroke(); } } }}); }
+  for(const p of PROPS){
+    ds.push({k:depth(p.X,p.Z)+(p.y?0.04:0),f:()=>{
+      const y0=p.y||0;
+      if(p.r){ cyl3(p.X,p.Z,p.r,0,p.h,p.col); return; }
+      const b=pbox(p);
+      if(p.shelf){
+        for(const yy of [0.08,0.72,1.36,1.96]) box3(b.x0,b.x1,b.z0,b.z1,yy,yy+0.04,p.col);
+        for(const xx of [b.x0,b.x1-0.04]) box3(xx,xx+0.04,b.z1-0.04,b.z1,0,p.h,'#7b8386');
+        for(let i=0;i<6;i++) for(const yy of [0.12,0.76,1.4]) if((i+yy*10|0)%4) cyl3(b.x0+0.12+i*0.19,p.Z,0.055,yy,yy+0.16,['#8f3b30','#34557a','#9aa0a0'][(i+(yy*3|0))%3]);
+      } else box3(b.x0,b.x1,b.z0,b.z1,y0,y0+p.h,p.col);
+      if(p.screens){ const sy=p.h+0.05;
+        if(p.id==='console') poly([P(b.x0+0.15,sy,b.z0+0.1),P(b.x1-0.15,sy,b.z0+0.1),P(b.x1-0.15,sy-0.05,b.z1-0.1),P(b.x0+0.15,sy-0.05,b.z1-0.1)],'#8fd0c6');
+        else for(const s of [-1,1]){ const cx=p.X+s*p.w*0.25; box3(cx-0.26,cx+0.26,b.z0+0.12,b.z0+0.16,sy+0.1,sy+0.42,'#232628',{top:'#2a2d2f'}); poly([P(cx-0.22,sy+0.14,b.z0+0.165),P(cx+0.22,sy+0.14,b.z0+0.165),P(cx+0.22,sy+0.38,b.z0+0.165),P(cx-0.22,sy+0.38,b.z0+0.165)],'#8fd0c6'); } }
+    }});
+  }
+  for(const cr of CREW) ds.push({k:depth(cr.X,cr.Z)+0.01,f:()=>crew3(cr)});
+  ds.sort((a,b)=>a.k-b.k).forEach(d=>d.f());
+  for(const r of ROOMS){ const p=P((r.x0+r.x1+1)/2*S,0,13.0); tag(r.name,p[0],p[1],{size:11.5}); }
+  const ip=P(7.4,1.3,16.95); g.beginPath(); g.arc(ip[0],ip[1]-6,8,0,Math.PI*2); g.fillStyle='#e3913d'; g.fill(); g.fillStyle='#1b1504'; g.font='700 11px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('!',ip[0],ip[1]-5.5);
+  // selection
+  if(ex==='bench'){
+    const b=pbox(byId('bench'));
+    line([P(4.12,0.03,12.12),P(11.88,0.03,12.12)],YEL,3);
+    for(const id of ['toolbox','peg']){ const c=byId(id), q=pbox(c); outline3(q.x0,q.x1,q.z0,q.z1,q.y0,q.y0+c.h,'rgba(232,181,46,.75)',1.2,[3,3]); }
+    outline3(b.x0,b.x1,b.z0,b.z1,0,0.9,YEL,2);
+    dimLine(P(4.12,0.95,12.52),P(b.x0,0.95,12.52),'0.58 m');
+    const o=P(5.9,0,12.52); line([o,P(7.4,0,12.52)],'#e0574f',2.5); line([o,P(5.9,0,13.9)],'#5b95e0',2.5); line([o,P(5.9,1.4,12.52)],'#6cbf7d',2.5);
+    const hx=P(b.x1,0.45,12.52); handle(hx,10); handle(P(b.x0,0.45,12.52),10); handle(P(5.9,0.45,b.z1),10); handle(P(5.9,0.9,12.52),10);
+    const wl=P(9.6,0.03,12.12); tag('贴北墙',wl[0],wl[1]-12,{size:11,bg:'rgba(232,181,46,.2)',fg:YEL,pad:10});
+  } else if(ex==='toolbox'){
+    const t=byId('toolbox'), q=pbox(t), b=pbox(byId('bench'));
+    outline3(b.x0,b.x1,b.z0,b.z1,0,0.9,'rgba(232,181,46,.55)',1.2,[4,3]);
+    outline3(q.x0,q.x1,q.z0,q.z1,0.9,1.12,YEL,2);
+    const c=P(5.9,0.92,12.52), tp=P(5.3,0.92,12.52); line([c,tp],YEL,1.4,[3,2]); g.beginPath(); g.arc(c[0],c[1],3,0,Math.PI*2); g.fillStyle=YEL; g.fill();
+    callout('在工作台顶面 (−0.60, 0)',tp[0]+14,tp[1]-30);
+  } else if(ex==='crew'){
+    const b=P(15,0,11); g.beginPath(); g.ellipse(b[0],b[1],0.5*s3,0.5*s3*TILT,0,0,Math.PI*2); g.strokeStyle=YEL; g.lineWidth=2.5; g.stroke();
+    callout('巡逻点 3 · 格 (7, 20)',b[0]+18,b[1]+24);
+  } else {
+    outline3(14,20,12,16,0.02,1.25,YEL,2);
+    bar(P(16.4,0.6,12),P(17.6,0.6,12)); bar(P(16.4,0.6,16),P(17.6,0.6,16)); bar(P(14,0.6,13.4),P(14,0.6,14.6)); bar(P(20,0.6,13.4),P(20,0.6,14.6));
+    const q=P(20,0.6,14); callout('3 × 2 格 · 6 × 4 m',q[0]+16,q[1]);
+  }
+  for(const w of WPS){ const q=P(w[0],0.05,w[1]); if(crewSel) handle(q,9); }
+}
+
+/* ---- 2D plan ---- */
+let s2=10, qx=0, qy=0;
+const Q=(X,Z)=>[qx+X*s2,qy+Z*s2];
+function draw2(){
+  const L=30,R=14,Tp=26,B=14;
+  s2=Math.min((W-L-R)/32,(H-Tp-B)/20); qx=L+((W-L-R)-32*s2)/2; qy=Tp+((H-Tp-B)-20*s2)/2;
+  g.fillStyle='#0d1417'; g.fillRect(0,0,W,H);
+  for(let j=0;j<NR;j++) for(let c=0;c<NC;c++){
+    const t=ch(c,j); if(!walk(t)) continue; const a=Q(c*S,j*S);
+    g.fillStyle=t==='O'?'#080c0e':(FLOOR2[t]||'#333'); g.fillRect(a[0],a[1],S*s2+0.5,S*s2+0.5);
+  }
+  for(const c of PIT){ const a=Q(c.X-1.22,c.Z-3.03); g.setLineDash([4,3]); g.strokeStyle='rgba(185,188,181,.3)'; g.lineWidth=1; g.strokeRect(a[0],a[1],2.44*s2,6.06*s2); g.setLineDash([]); }
+  const st0=Q(26.4,4); g.fillStyle='#343c40'; g.fillRect(st0[0],st0[1],1.2*s2,6*s2);
+  g.strokeStyle='rgba(0,0,0,.4)'; g.lineWidth=1; for(let i=1;i<20;i++){ g.beginPath(); g.moveTo(st0[0],st0[1]+i*0.3*s2); g.lineTo(st0[0]+1.2*s2,st0[1]+i*0.3*s2); g.stroke(); }
+  const sa=Q(27,5), sb=Q(27,9.4); line([sa,sb],'#c9d8d4',1.4); poly([[sb[0],sb[1]+2],[sb[0]-4,sb[1]-5],[sb[0]+4,sb[1]-5]],'#c9d8d4');
+  g.strokeStyle='rgba(215,230,226,.045)'; g.lineWidth=1;
+  for(let c=0;c<=NC;c++){ const a=Q(c*S,0),b=Q(c*S,20); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); }
+  for(let j=0;j<=NR;j++){ const a=Q(0,j*S),b=Q(32,j*S); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); }
+  const crewSel=ex==='crew';
+  if(crewSel){ const cr=CREW[7]; poly(cone(cr,Math.PI/3,2.6,24).map(p=>Q(p[0],p[1])),'rgba(229,88,79,.14)'); poly(cone(cr,Math.PI/18,5.5,8).map(p=>Q(p[0],p[1])),'rgba(229,88,79,.36)');
+    const c=Q(cr.X,cr.Z); g.beginPath(); g.arc(c[0],c[1],1.3*s2,0,Math.PI*2); g.strokeStyle='rgba(229,88,79,.5)'; g.setLineDash([3,3]); g.stroke(); g.setLineDash([]); }
+  line(PATROL.map(p=>Q(p[0],p[1])),crewSel?YEL:'rgba(147,211,201,.45)',crewSel?2:1.2,[7,5]);
+  for(const p of PROPS){
+    if(p.r){ const c=Q(p.X,p.Z); g.beginPath(); g.arc(c[0],c[1],p.r*s2,0,Math.PI*2); g.fillStyle=shade(p.col,1.1); g.fill(); continue; }
+    const a=Q(p.X-p.w/2,p.Z-p.d/2); g.fillStyle=shade(p.col,1.05); g.fillRect(a[0],a[1],p.w*s2,p.d*s2);
+    g.strokeStyle='rgba(0,0,0,.45)'; g.lineWidth=1; g.strokeRect(a[0]+0.5,a[1]+0.5,p.w*s2-1,p.d*s2-1);
+  }
+  for(const cr of CREW){ const c=Q(cr.X,cr.Z), a=cr.yaw*Math.PI/180, fx=-Math.sin(a), fz=-Math.cos(a);
+    poly([[c[0]+fx*0.55*s2,c[1]+fz*0.55*s2],[c[0]-fz*0.2*s2,c[1]+fx*0.2*s2],[c[0]+fz*0.2*s2,c[1]-fx*0.2*s2]],'rgba(229,88,79,.8)');
+    g.beginPath(); g.arc(c[0],c[1],0.3*s2,0,Math.PI*2); g.fillStyle=MODELS[cr.m]; g.fill(); g.strokeStyle='#0b1114'; g.lineWidth=1.5; g.stroke(); }
+  g.fillStyle='#cfdbd8';
+  for(const w of walls) for(const p of w.pieces){ const a=Q(p.x0,p.z0); g.fillRect(a[0],a[1],(p.x1-p.x0)*s2,(p.z1-p.z0)*s2); }
+  for(const v of posts.values()){ const a=Q(v[0]-T/2,v[1]-T/2); g.fillRect(a[0],a[1],T*s2,T*s2); }
+  for(const w of walls){ if(!w.door) continue; const dr=w.door, m=w.mid, e=w.e;
+    if(dr.state==='open'){ const h=Q(m-0.5,e); line([h,Q(m-0.5,e-1.0)],'#cfdbd8',2); g.beginPath(); g.arc(h[0],h[1],1.0*s2,-Math.PI/2,0); g.strokeStyle='rgba(207,219,216,.45)'; g.lineWidth=1; g.setLineDash([3,2]); g.stroke(); g.setLineDash([]); }
+    else line([Q(m-0.5,e),Q(m+0.5,e)],dr.bulk?'#b5463a':'#8d9a9c',4); }
+  for(const r of rails){ const [c,j]=r.wc, d=r.dd, alongX=d[1]!==0; const e=alongX?(d[1]>0?(j+1)*S-0.08:j*S+0.08):(d[0]>0?(c+1)*S-0.08:c*S+0.08); const a0=(alongX?c:j)*S; line(alongX?[Q(a0,e),Q(a0+S,e)]:[Q(e,a0),Q(e,a0+S)],'#c9a128',2); }
+  for(const r of ROOMS){ const p=Q((r.x0+r.x1+1)/2*S,15.2); tag(r.name,p[0],p[1],{size:11}); }
+  let q=Q(7.4,16.95); g.beginPath(); g.arc(q[0]+0.75*s2,q[1]-0.6*s2,7,0,Math.PI*2); g.fillStyle='#e3913d'; g.fill(); g.fillStyle='#1b1504'; g.font='700 10px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('!',q[0]+0.75*s2,q[1]-0.6*s2+0.5);
+  if(ex==='bench'){ const b=pbox(byId('bench')), a=Q(b.x0,b.z0), c=Q(b.x1,b.z1);
+    line([Q(4.12,12.12),Q(11.88,12.12)],YEL,3);
+    for(const id of ['toolbox','peg']){ const t=pbox(byId(id)), p=byId(id), u=Q(t.x0,t.z0); g.setLineDash([3,2]); g.strokeStyle='rgba(232,181,46,.8)'; g.lineWidth=1.2; g.strokeRect(u[0],u[1],p.w*s2,Math.max(p.d*s2,2)); g.setLineDash([]); }
+    g.strokeStyle=YEL; g.lineWidth=2; g.strokeRect(a[0],a[1],c[0]-a[0],c[1]-a[1]);
+    handle([c[0],(a[1]+c[1])/2],9); handle([a[0],(a[1]+c[1])/2],9); handle([(a[0]+c[0])/2,c[1]],9);
+    dimLine(Q(4.12,13.3),Q(b.x0,13.3),'0.58 m'); }
+  else if(ex==='toolbox'){ const b=pbox(byId('bench')), a=Q(b.x0,b.z0), c=Q(b.x1,b.z1); g.setLineDash([4,3]); g.strokeStyle='rgba(232,181,46,.6)'; g.lineWidth=1.2; g.strokeRect(a[0],a[1],c[0]-a[0],c[1]-a[1]); g.setLineDash([]);
+    const t=pbox(byId('toolbox')), u=Q(t.x0,t.z0); g.strokeStyle=YEL; g.lineWidth=2; g.strokeRect(u[0],u[1],0.5*s2,0.22*s2+2); callout('在工作台顶面 (−0.60, 0)',u[0],u[1]-22); }
+  else if(ex==='crew'){ const c=Q(15,11); g.beginPath(); g.arc(c[0],c[1],0.48*s2,0,Math.PI*2); g.strokeStyle=YEL; g.lineWidth=2.5; g.stroke(); callout('巡逻点 3 · 格 (7, 20)',c[0]+14,c[1]+22); for(const w of WPS) handle(Q(w[0],w[1]),9); }
+  else { const a=Q(14,12), b=Q(20,16); g.strokeStyle=YEL; g.lineWidth=2.5; g.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+    bar(Q(16.4,12),Q(17.6,12)); bar(Q(16.4,16),Q(17.6,16)); bar(Q(14,13.4),Q(14,14.6)); bar(Q(20,13.4),Q(20,14.6)); callout('3 × 2 格 · 6 × 4 m',b[0]+10,(a[1]+b[1])/2); }
+  g.fillStyle='#0d1417'; g.fillRect(0,0,W,Tp-6); g.fillRect(0,0,L-6,H);
+  g.fillStyle='#4f6261'; g.font='10.5px "Share Tech Mono",monospace'; g.textAlign='center'; g.textBaseline='middle';
+  for(let c=0;c<NC;c++){ const a=Q(c*S+1,0); g.fillText(String(c),a[0],10); }
+  for(let j=0;j<NR;j++){ const a=Q(0,j*S+1); g.fillText(String(15+j),12,a[1]); }
+  tag('▲ 船首',W/2,Tp+12,{size:11,fg:'#c9d8d4',bg:'rgba(11,17,20,.7)'});
+}
+
+function draw(){ const dpr=Math.min(window.devicePixelRatio||1,2); g.setTransform(dpr,0,0,dpr,0,0); if(mode==='3d') draw3(); else draw2(); }
+function resize(){ const r=cv.parentElement.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+  W=Math.max(1,r.width); H=Math.max(1,r.height); cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); cv.style.width=W+'px'; cv.style.height=H+'px'; draw(); }
+new ResizeObserver(resize).observe(cv.parentElement);
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(draw);
+
+/* ---------------- the switches this mockup has ---------------- */
+const ST={
+  bench:['格 (2, 21) · 世界 (−10.05, −4.50, −57.48) · 工坊','网格 0.5 m · 北墙'],
+  toolbox:['格 (2, 21) · 世界 (−10.65, −3.60, −57.48) · 工坊','工作台顶面'],
+  crew:['格 (7, 20) · 世界 (−1.00, −4.50, −59.00) · 格栅步道','格心'],
+  room:['格 (7–9, 21–22) · 油漆间 · 6 × 4 m','结构网格 2 m']};
+function status(){ document.getElementById('st-pos').textContent=ST[ex][0]; document.getElementById('st-snap').textContent=ST[ex][1]; }
+function setMode(m){ mode=m; document.querySelectorAll('#seg-mode button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+  document.getElementById('modechip').textContent=m==='3d'?'3D · 剖切到 L1':'2D 俯视 · L1'; draw(); }
+function setEx(v){ ex=v;
+  document.querySelectorAll('#seg-ex button').forEach(b=>b.classList.toggle('on',b.dataset.ex===v));
+  document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==v);
+  document.querySelectorAll('.tree .tr[data-ex]').forEach(t=>t.classList.toggle('sel',t.dataset.ex===v));
+  status(); draw(); }
+document.getElementById('seg-mode').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) setMode(b.dataset.mode); });
+document.getElementById('seg-ex').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) setEx(b.dataset.ex); });
+document.querySelector('.tree').addEventListener('click',e=>{ const t=e.target.closest('.tr[data-ex]'); if(t) setEx(t.dataset.ex); });
+document.addEventListener('keydown',e=>{ if(e.key==='Tab'&&!e.target.closest('button,input,select,textarea')){ e.preventDefault(); setMode(mode==='3d'?'2d':'3d'); }
+  if(e.key==='Escape') closePops(); });
+document.querySelector('.stabs').addEventListener('click',e=>{ const b=e.target.closest('.stab'); if(!b) return;
+  document.querySelectorAll('.stab').forEach(t=>t.setAttribute('aria-selected',t===b?'true':'false'));
+  document.querySelectorAll('[data-sp]').forEach(p=>p.hidden=p.dataset.sp!==b.dataset.st); });
+function closePops(){ for(const id of ['snap','view']){ document.getElementById('p-'+id).hidden=true; document.getElementById('b-'+id).setAttribute('aria-expanded','false'); } }
+for(const id of ['snap','view']){ document.getElementById('b-'+id).addEventListener('click',e=>{ e.stopPropagation(); const p=document.getElementById('p-'+id), open=p.hidden; closePops(); p.hidden=!open; e.currentTarget.setAttribute('aria-expanded',String(open)); }); }
+document.addEventListener('click',e=>{ if(!e.target.closest('.pop')) closePops(); });
+const drawer=document.getElementById('drawer');
+function openDrawer(which){ const showing=!drawer.hidden && drawer.dataset.which===which;
+  drawer.hidden=showing; drawer.dataset.which=which;
+  document.querySelectorAll('.sb[data-open]').forEach(b=>b.setAttribute('aria-expanded',String(!showing&&b.dataset.open===which)));
+  document.querySelectorAll('.dtab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.dt===which)));
+  document.querySelectorAll('[data-dp]').forEach(p=>p.hidden=p.dataset.dp!==which); }
+document.querySelectorAll('.sb[data-open]').forEach(b=>b.addEventListener('click',()=>openDrawer(b.dataset.open)));
+document.querySelectorAll('.dtab').forEach(t=>t.addEventListener('click',()=>{ drawer.hidden=true; openDrawer(t.dataset.dt); }));
+document.getElementById('drawer-x').addEventListener('click',()=>{ drawer.hidden=true; document.querySelectorAll('.sb[data-open]').forEach(b=>b.setAttribute('aria-expanded','false')); });
+setEx('bench');
+})();
+</script>
