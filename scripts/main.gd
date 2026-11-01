@@ -19,6 +19,7 @@ var _menu_on := false
 var _pause: Control
 var _touch_layer: CanvasLayer
 var _touch: Control
+var _booting := false             ## the first zone is still being built behind the black screen
 var _last_blood := 0.0
 var _blood_seed := 0.0
 
@@ -50,7 +51,14 @@ func _show_menu() -> void:
 	ship.begin()
 	ship.build_exterior()
 	ship.set_meta(&"begun", true)
+	# build over several frames behind the black screen so the window never freezes, then let the
+	# renderer compile its pipelines on a few hidden frames before fading in
+	_booting = true
+	ship.async_build = Game.cover_path == ""
 	await ship.build_zone(ZoneDefs.campaign[0])
+	ship.async_build = false
+	await _warm_up()
+	_booting = false
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
@@ -67,6 +75,13 @@ func _show_menu() -> void:
 		img.save_png(Game.cover_path)
 		print("cover: ", Game.cover_path)
 		get_tree().quit()
+
+
+## Renders a few frames while the screen is still black: the first sight of every material
+## compiles its shaders, and that is where the start-up hitches came from.
+func _warm_up() -> void:
+	for i in 24:
+		await get_tree().process_frame
 
 
 ## On-screen controls: a phone gets a floating stick, one context button and two small keys
@@ -156,7 +171,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	var loading := director.state == "loading" and not _menu_on
+	var loading := (director.state == "loading" and not _menu_on) or _booting
 	_fade = move_toward(_fade, 1.0 if loading else 0.0, delta / 2.0)
 	_letterbox = move_toward(_letterbox, 0.12 if _letterbox_on else 0.0, delta * 0.2)
 	var form: String = player.get(&"form")

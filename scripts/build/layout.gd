@@ -134,6 +134,8 @@ func build() -> void:
 		if l > max_layer:
 			continue
 		_slabs(l)
+		_flush_layer(l, "Z%d_Floor%d" % [zi, l])
+		await b.step()
 		_walls(l)
 		_flush_layer(l, "Z%d_Shell%d" % [zi, l])
 		await b.step()
@@ -172,8 +174,8 @@ func build_items() -> void:
 			continue
 		ItemTypes.build(b, it)
 		n += 1
-		if n % 48 == 0:
-			k.flush("Z%d_Items%d" % [zi, n / 48])
+		if n % 24 == 0:
+			k.flush("Z%d_Items%d" % [zi, n / 24])
 			b._flush_batches()
 			await b.step()
 	k.flush("Z%d_Items" % zi)

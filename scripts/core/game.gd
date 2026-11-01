@@ -36,6 +36,8 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	_parse_args()
 	ZoneDefs.ensure()
+	if not editor_mode:
+		_preload()
 	if mobile:
 		# a phone gets the fast preset and half the physics ticks; the pause menu can raise the
 		# quality again if the device can take more
@@ -92,6 +94,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		show_fps = not show_fps
 
 
+## Starts loading textures and models on worker threads at launch, so building the first zone
+## finds them ready instead of decoding them one by one on the main thread.
+func _preload() -> void:
+	var paths: Array[String] = []
+	for dir in DirAccess.get_directories_at("res://assets/textures"):
+		for f in DirAccess.get_files_at("res://assets/textures/" + dir):
+			if f.ends_with(".import"):
+				paths.append("res://assets/textures/%s/%s" % [dir, f.trim_suffix(".import")])
+	for d2 in ["res://assets/models", "res://assets/characters"]:
+		for f2 in DirAccess.get_files_at(d2):
+			if f2.ends_with(".glb.import"):
+				paths.append(d2.path_join(f2.trim_suffix(".import")))
+	for p in paths:
+		ResourceLoader.load_threaded_request(p, "", true)
+	ItemTypes.all()
+
+
 func set_quality(level: int) -> void:
 	quality = level
 	var vp := get_viewport()
@@ -131,6 +150,8 @@ func _parse_args() -> void:
 			tutorial = false
 		elif a == "--notutorial":
 			tutorial = false
+		elif a == "--keepmenu":
+			menu = true
 		elif a.begins_with("--maps="):
 			ZoneDefs.load_all(a.trim_prefix("--maps="))
 		elif a.begins_with("--zone="):

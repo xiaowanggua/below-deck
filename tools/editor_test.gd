@@ -81,6 +81,135 @@ func _drag(a: Vector2, b2: Vector2) -> void:
 	await _frames(2)
 
 
+func _key(code: Key, ctrl := false, shift := false) -> void:
+	for pressed in [true, false]:
+		var k := InputEventKey.new()
+		k.keycode = code
+		k.physical_keycode = code
+		k.pressed = pressed
+		k.ctrl_pressed = ctrl
+		k.meta_pressed = false
+		k.shift_pressed = shift
+		Input.parse_input_event(k)
+		await _frames(2)
+
+
+func _cell_screen(e: MapEditor, l: int, c: Vector2i) -> Vector2:
+	return e.vp_container.get_global_rect().position + e.rig.unproject(e.preview.grid.center(l, c))
+
+
+## Tools driven through real input in the 2D view.
+func _more_tools(e: MapEditor) -> void:
+	e.vp_container.grab_focus()
+	e.set_layer(1)
+	await _key(KEY_TAB)
+	_check("Tab switches to 2D", e.view_mode == "2d")
+	e.rig.target = e.preview.grid.center(1, Vector2i(8, 22))
+	e.rig.ortho_size = 22.0
+	e.rig.set_mode(e.view_mode)
+	await _frames(5)
+	# paint a two-cell office in the solid row south of the corridor
+	e.set_tool("paint")
+	var pt: EdTool = e.tools.paint
+	pt.set("brush", 0)
+	pt.set("room_type", "office")
+	var rooms0 := (e.doc.zone().rooms as Dictionary).size()
+	await _drag(_cell_screen(e, 1, Vector2i(9, 24)), _cell_screen(e, 1, Vector2i(10, 24)))
+	await _frames(5)
+	_check("paint tool makes a room", (e.doc.zone().rooms as Dictionary).size() == rooms0 + 1)
+	await _shot("12_painted_2d")
+	await _key(KEY_Z, true)
+	await _frames(5)
+	_check("Ctrl+Z undoes the paint", (e.doc.zone().rooms as Dictionary).size() == rooms0)
+	# draw a pipe along the corridor
+	e.set_tool("path")
+	var path: EdTool = e.tools.path
+	path.set("kind", 0)
+	var n0 := (e.doc.zone().items as Array).size()
+	for c: Vector2i in [Vector2i(2, 23), Vector2i(8, 23), Vector2i(8, 24)]:
+		await _click(_cell_screen(e, 1, c))
+	await _key(KEY_ENTER)
+	await _frames(5)
+	var last: Dictionary = (e.doc.zone().items as Array)[-1]
+	_check("path tool draws a pipe", (e.doc.zone().items as Array).size() == n0 + 1 and last.type == "pipe_run" and (last.p.pts as Array).size() == 3, str(last.get("p", {}).get("pts", [])))
+	e.doc.undo()
+	# scatter barrels on the hold floor
+	e.set_layer(0)
+	e.rig.target = e.preview.grid.center(0, Vector2i(7, 9))
+	e.rig.set_mode(e.view_mode)
+	await _frames(5)
+	e.set_tool("scatter")
+	var sc: EdTool = e.tools.scatter
+	sc.set("type", "barrel")
+	sc.set("count", 4)
+	n0 = (e.doc.zone().items as Array).size()
+	await _click(_cell_screen(e, 0, Vector2i(7, 9)))
+	await _frames(5)
+	_check("scatter throws items", (e.doc.zone().items as Array).size() > n0, "+%d" % ((e.doc.zone().items as Array).size() - n0))
+	e.doc.undo()
+	# array copy of one barrel
+	e.set_tool("select")
+	var barrel := {}
+	for it: Dictionary in e.doc.zone().items:
+		if it.type == "barrel" and int(it.layer) == 0:
+			barrel = it
+	e.select([EdObj.ref("item", barrel.id)])
+	e.set_tool("array")
+	var ar: EdTool = e.tools.array
+	ar.set("count", 4)
+	ar.set("dx", 0.7)
+	n0 = (e.doc.zone().items as Array).size()
+	ar.call("_apply")
+	await _frames(5)
+	_check("array copies", (e.doc.zone().items as Array).size() == n0 + 3)
+	e.doc.undo()
+	# rotate by dragging round the selection
+	e.set_tool("rotate")
+	e.select([EdObj.ref("item", barrel.id)])
+	var yaw0 := float(e.doc.find_item(barrel.id).get("yaw", 0.0))
+	var c0 := e.vp_container.get_global_rect().position + e.rig.unproject(barrel.pos)
+	await _drag(c0 + Vector2(60, 0), c0 + Vector2(0, 60))
+	await _frames(5)
+	_check("rotate tool turns", absf(float(e.doc.find_item(barrel.id).get("yaw", 0.0)) - yaw0) > 10.0)
+	e.doc.undo()
+	e.set_tool("select")
+	# Delete key and undo
+	e.select([EdObj.ref("item", barrel.id)])
+	await _key(KEY_DELETE)
+	_check("Delete removes", e.doc.find_item(barrel.id).is_empty())
+	await _key(KEY_Z, true)
+	_check("undo brings it back", not e.doc.find_item(barrel.id).is_empty())
+	# prefabs: save two items, place them, clean up
+	var two := []
+	for it2: Dictionary in e.doc.zone().items:
+		if it2.type == "barrel" and int(it2.layer) == 0 and two.size() < 2:
+			two.append(EdObj.ref("item", it2.id))
+	e.select(two)
+	var file: String = e.prefabs.save_selection("测试组合")
+	_check("prefab saved", FileAccess.file_exists(PrefabLib.DIR.path_join(file)), file)
+	var data: Dictionary = MapIO.load_json(PrefabLib.DIR.path_join(file))
+	n0 = (e.doc.zone().items as Array).size()
+	e.doc.edit("test prefab", {items_all = true}, func() -> void: e.prefabs.place(data, e.preview.grid.center(0, Vector2i(5, 5)), 90.0, 0))
+	_check("prefab placed", (e.doc.zone().items as Array).size() == n0 + 2)
+	e.doc.undo()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PrefabLib.DIR.path_join(file)))
+	# play-test export
+	var tmp := "user://editor_test_export"
+	e.doc.export_to(tmp)
+	_check("play-test export", FileAccess.file_exists(tmp.path_join("zones/hold.json")) and FileAccess.file_exists(tmp.path_join("ship.json")))
+	# zone settings dialog opens
+	e.open_zone_settings()
+	await _frames(5)
+	var dlg := e.find_children("*", "AcceptDialog", true, false)
+	_check("zone settings opens", not dlg.is_empty())
+	await _shot("13_zone_settings")
+	for d in dlg:
+		d.queue_free()
+	await _key(KEY_TAB)
+	_check("Tab back to 3D", e.view_mode == "3d")
+	e.set_tool("select")
+
+
 func _run() -> void:
 	var ed: Node = null
 	for i in 600:
@@ -246,6 +375,7 @@ func _run() -> void:
 	_check("handle drag resizes", absf(w_after - w_before) > 0.15, "%.2f -> %.2f" % [w_before, w_after])
 	await _shot("11_resized_by_mouse")
 	e.doc.undo()
+	await _more_tools(e)
 	# other zones open
 	for zi in e.doc.zones.size():
 		e.switch_zone(zi)

@@ -109,7 +109,12 @@ func build_zone(zi: int) -> void:
 
 
 ## Yield point used by the layout while streaming.
+var _step_t := 0
 func step() -> void:
+	if OS.get_cmdline_user_args().has("--steptimes"):
+		var now := Time.get_ticks_msec()
+		print("step %d ms  %s" % [now - _step_t, get_stack()[1].get("function", "") + ":" + str(get_stack()[1].get("line", 0))])
+		_step_t = now
 	if async_build and is_inside_tree():
 		await get_tree().process_frame
 

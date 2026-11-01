@@ -734,6 +734,18 @@ func _drop(at: Vector2, data: Variant) -> void:
 	set_tool("select")
 
 
+## Tab would move GUI focus; here it toggles 3D / 2D unless a text box is being typed in.
+func _input(ev: InputEvent) -> void:
+	var k := ev as InputEventKey
+	if k == null or not k.pressed or k.echo or k.keycode != KEY_TAB:
+		return
+	var f := get_viewport().gui_get_focus_owner()
+	if f is LineEdit or f is TextEdit or f is SpinBox:
+		return
+	set_view_mode("2d" if view_mode == "3d" else "3d")
+	get_viewport().set_input_as_handled()
+
+
 func _unhandled_key_input(ev: InputEvent) -> void:
 	var k := ev as InputEventKey
 	if not k.pressed or k.echo:
@@ -763,8 +775,6 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 				duplicate_selection()
 		KEY_DELETE, KEY_BACKSPACE:
 			delete_selection()
-		KEY_TAB:
-			set_view_mode("2d" if view_mode == "3d" else "3d")
 		KEY_F:
 			focus_selection()
 		KEY_PAGEUP:

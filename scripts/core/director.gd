@@ -59,6 +59,7 @@ func start(p_ship: ShipBuilder, p_player: CharacterBody3D) -> void:
 		await _start_tutorial()
 		return
 	var first := _first_zone()
+	ship.async_build = true               # the screen is black while loading: keep frames coming
 	await ship.build_zone(first)
 	await _wait_nav(first)
 	_spawn_zone(first, 0)
@@ -94,6 +95,7 @@ func _start_tutorial() -> void:
 		player.connect(&"form_changed", func(f: String) -> void:
 			if f == "host":
 				_event_tip("host"))
+	ship.async_build = true
 	await ship.build_zone(tz)
 	await _wait_nav(tz)
 	_spawn_zone(tz, 0)
@@ -200,6 +202,10 @@ func _wait_nav(zi: int) -> void:
 ## Build zone zi in the background and populate it (its crew idle until the player is near).
 func _prepare(zi: int) -> void:
 	if zi < 0 or not ZoneDefs.is_playable(zi) or ship.zones.has(zi):
+		return
+	# not during the fade-in: the first seconds in a zone are when hitches show most
+	await get_tree().create_timer(3.0).timeout
+	if ship.zones.has(zi):
 		return
 	await ship.build_zone(zi)
 	await _wait_nav(zi)
