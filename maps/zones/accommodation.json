@@ -216,13 +216,13 @@
 		{"id": "i104", "type": "bench", "layer": 0, "pos": [-9, 0, -48.95], "yaw": 0, "seed": 1713615380, "p": {"length": 11.36, "back": false}},
 		{"id": "i105", "type": "bench", "layer": 0, "pos": [-9, 0, -47.55], "yaw": 180, "seed": 622722859, "p": {"length": 11.36, "back": false}},
 		{"id": "i106", "type": "tabletop_clutter", "layer": 0, "pos": [-9, 0.76, -48.25], "yaw": 0, "seed": 1726767472, "p": {"length": 11.36}},
-		{"id": "i107", "type": "table", "layer": 0, "pos": [-9, 0, -45.75], "yaw": 0, "seed": 1177085390, "p": {"w": 11.36, "d": 0.8}},
-		{"id": "i108", "type": "bench", "layer": 0, "pos": [-9, 0, -46.45], "yaw": 0, "seed": 1831345650, "p": {"length": 11.36, "back": false}},
-		{"id": "i109", "type": "bench", "layer": 0, "pos": [-9, 0, -45.05], "yaw": 180, "seed": 1735775060, "p": {"length": 11.36, "back": false}},
-		{"id": "i110", "type": "tabletop_clutter", "layer": 0, "pos": [-9, 0.76, -45.75], "yaw": 0, "seed": 1564669953, "p": {"length": 11.36}},
+		{"id": "i107", "type": "table", "layer": 0, "pos": [-12.1, 0, -45.75], "yaw": 0, "seed": 1177085390, "p": {"w": 4.8, "d": 0.8}},
+		{"id": "i108", "type": "bench", "layer": 0, "pos": [-12.1, 0, -46.45], "yaw": 0, "seed": 1831345650, "p": {"length": 4.8, "back": false}},
+		{"id": "i109", "type": "bench", "layer": 0, "pos": [-12.1, 0, -45.05], "yaw": 180, "seed": 1735775060, "p": {"length": 4.8, "back": false}},
+		{"id": "i110", "type": "tabletop_clutter", "layer": 0, "pos": [-12.1, 0.76, -45.75], "yaw": 0, "seed": 1564669953, "p": {"length": 4.8}},
 		{"id": "i111", "type": "crt_tv", "layer": 0, "pos": [-2.47, 1.9, -44.32], "yaw": 180, "seed": 1643308839, "p": {"light": false}},
 		{"id": "i112", "type": "counter", "layer": 0, "pos": [-15.57, 0, -45.17], "yaw": 90, "seed": 1540931125, "p": {"length": 2}},
-		{"id": "i113", "type": "chair", "layer": 0, "pos": [-9.941, 0, -47.854], "yaw": 175.26, "seed": 428825274, "p": {"tipped": true}},
+		{"id": "i113", "type": "chair", "layer": 0, "pos": [-9, 0, -47], "yaw": 95, "seed": 428825274, "p": {"tipped": true}},
 		{"id": "i114", "type": "decal", "layer": 0, "pos": [-10.5, 0.01, -46.7], "yaw": 10, "seed": 2085145972, "p": {"tex": "decal_blood", "size": [1.4, 0.3, 1], "color": [1, 1, 1, 0.7], "orm": ""}},
 		{"id": "i115", "type": "fluoro", "layer": 0, "pos": [-12.44, 2.78, -47], "yaw": 90, "seed": 1147353652, "p": {"mode": "on", "shadow": true, "energy": 2, "length": 1.25, "fill": true}},
 		{"id": "i116", "type": "fluoro", "layer": 0, "pos": [-5.56, 2.78, -47], "yaw": 90, "seed": 99175726, "p": {"mode": "on", "shadow": false, "energy": 2, "length": 1.25, "fill": true}},
@@ -371,6 +371,10 @@
 		{"id": "i259", "type": "model", "layer": 0, "pos": [7.23, 0, -18.62], "yaw": 180, "seed": 2014612357, "p": {"model": "sack_pile", "size": 1.2, "axis": -1, "collide": true, "tilt": [0, 0], "squash": 1}},
 		{"id": "i260", "type": "pallet", "layer": 0, "pos": [2.52, 0, -18.67], "yaw": 90, "seed": 1323204583},
 		{"id": "i261", "type": "box_stack", "layer": 0, "pos": [2.52, 0.15, -18.67], "yaw": 90, "seed": 1357585407, "p": {"cols": 2, "rows": 2, "layers": 3, "mat": "cardboard", "bs": [0.45, 0.3, 0.35], "messy": 0.2}},
-		{"id": "i262", "type": "fluoro", "layer": 0, "pos": [5, 2.78, -20], "yaw": 90, "seed": 1629334768, "p": {"mode": "on", "shadow": true, "energy": 1.4, "length": 1.25, "fill": true}}
+		{"id": "i262", "type": "fluoro", "layer": 0, "pos": [5, 2.78, -20], "yaw": 90, "seed": 1629334768, "p": {"mode": "on", "shadow": true, "energy": 1.4, "length": 1.25, "fill": true}},
+		{"id": "i901", "type": "table", "layer": 0, "pos": [-5.9, 0, -45.75], "yaw": 0, "seed": 1352667803, "p": {"w": 4.8, "d": 0.8}},
+		{"id": "i902", "type": "bench", "layer": 0, "pos": [-5.9, 0, -46.45], "yaw": 0, "seed": 3706616521, "p": {"length": 4.8, "back": false}},
+		{"id": "i903", "type": "bench", "layer": 0, "pos": [-5.9, 0, -45.05], "yaw": 180, "seed": 2188350268, "p": {"length": 4.8, "back": false}},
+		{"id": "i904", "type": "tabletop_clutter", "layer": 0, "pos": [-5.9, 0.76, -45.75], "yaw": 0, "seed": 3036842621, "p": {"length": 4.8}}
 	]
 }

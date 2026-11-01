@@ -110,10 +110,11 @@ static func engine_room(f: Furnisher) -> void:
 	f.pipe_run(PackedVector3Array([Vector3(-13.5, y + 1.6, -45.0), Vector3(-13.5, y + 1.6, -23.0)]), 0.07, &"pipe_paint")
 	f.emit("tank", Vector3(-9.5, y, -21.5), 0.0, {r = 1.0, h = 3.2})
 	f.emit("tank", Vector3(-6.5, y, -21.5), 0.0, {r = 1.0, h = 3.2})
-	f.emit("table", Vector3(1.0, y, -20.6), 0.0, {w = 2.2, d = 0.8, h = 0.9, top = "wood", fiddle = false})
-	f.model("toolbox", Vector3(1.4, y + 0.92, -20.6), 10.0, 0.55, -1, false)
-	f.emit("barrel", Vector3(4.0, y, -21.0), 0.0, {color = [0.15, 0.17, 0.18]})
-	f.emit("barrel", Vector3(4.65, y, -21.2), 0.0, {color = [0.15, 0.17, 0.18]})
+	# work table and drums against the aft bulkhead (they used to stand inside the duct casing)
+	f.emit("table", Vector3(-3.0, y, -16.6), 0.0, {w = 2.2, d = 0.8, h = 0.9, top = "wood", fiddle = false})
+	f.model("toolbox", Vector3(-2.6, y + 0.92, -16.6), 10.0, 0.55, -1, false)
+	f.emit("barrel", Vector3(-5.2, y, -16.55), 0.0, {color = [0.15, 0.17, 0.18]})
+	f.emit("barrel", Vector3(-5.85, y, -16.75), 0.0, {color = [0.15, 0.17, 0.18]})
 	# lights over the engine and along the lower flat
 	for p2: Vector3 in [Vector3(-7, -1.2, -37), Vector3(7, -1.2, -37), Vector3(-4, -1.2, -24), Vector3(4, -1.2, -34)]:
 		f.emit("highbay_lamp", p2, 0.0, {cable = 0.7, bulb = false, energy = 9.0, range = 14.0, angle = 75.0, shadow = p2.x < 0.0, mode = "on", fog = 1.4})

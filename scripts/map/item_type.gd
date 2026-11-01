@@ -21,6 +21,7 @@ var box := []                 ## local size [x, y, z] as numbers or parameter na
 var center := false           ## origin at the middle of the box (wall plates, clocks)
 var hang := 0.0               ## hangs this far below its origin (ceiling items)
 var handles := []             ## [param, axis] pairs exposed as drag handles; axis x, y or z
+var tuck := ""                ## "seat" slides under a "table" without counting as an overlap
 
 
 func build(_b: ShipBuilder, _pos: Vector3, _yaw: float, _p: Dictionary) -> void:

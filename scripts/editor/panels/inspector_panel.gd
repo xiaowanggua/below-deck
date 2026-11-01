@@ -209,7 +209,9 @@ func _multi(sel: Array) -> void:
 	var v := _section("操作")
 	_actions(v, [["存为预制件", func() -> void: ed.save_prefab_dialog(), &"SoftButton"],
 		["复制", func() -> void: ed.duplicate_selection()],
+		["随机微调", func() -> void: ed.jitter_selection()],
 		["删除", func() -> void: ed.delete_selection(), &"FlatButton"]])
+	_note(v, "随机微调：每个物件随机挪几厘米、转几度，打破排得太整齐的感觉")
 
 
 # ------------------------------------------------------------------ items

@@ -1,6 +1,6 @@
 @tool
 extends MapCheck
-## Two floor-standing items sharing the same space.
+## Two floor-standing items sharing the same space (seats tucked under tables are fine).
 
 
 func _init() -> void:
@@ -25,6 +25,9 @@ func run(ctx: MapValidator) -> Array:
 			var b: Dictionary = solid[j]
 			if int(a.get("layer", 0)) != int(b.get("layer", 0)):
 				continue
+			var tucks := [ItemTypes.get_type(a.type).tuck, ItemTypes.get_type(b.type).tuck]
+			if "seat" in tucks and "table" in tucks:
+				continue            # chairs and benches pushed in under a table
 			var bb: AABB = ctx.boxes.get(b.id, AABB())
 			var inter := ab.intersection(bb)
 			if inter.size.x > 0.06 and inter.size.z > 0.06 and inter.size.y > 0.06:

@@ -7,6 +7,7 @@ func _init() -> void:
 	id = "chair"
 	name = "椅子"
 	cat = "家具"
+	tuck = "seat"
 	params = {tipped = false}
 	ui = [["tipped", "倒地"]]
 	box = [0.46, 0.92, 0.48]

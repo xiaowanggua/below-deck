@@ -7,6 +7,7 @@ func _init() -> void:
 	id = "desk"
 	name = "书桌"
 	cat = "家具"
+	tuck = "table"
 	mount = "wall"
 	params = {w = 1.0, d = 0.55, lamp = false}
 	ui = [["w", "宽", 0.6, 2.4, 0.05], ["d", "深", 0.4, 1.0, 0.05], ["lamp", "台灯"]]

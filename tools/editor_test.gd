@@ -163,6 +163,26 @@ func _more_tools(e: MapEditor) -> void:
 	await _frames(5)
 	_check("array copies", (e.doc.zone().items as Array).size() == n0 + 3)
 	e.doc.undo()
+	# jitter: small nudges, one undo step
+	var jit := []
+	var before_j := {}
+	for itj: Dictionary in e.doc.zone().items:
+		if itj.type in ["barrel", "pallet"] and int(itj.layer) == 0 and jit.size() < 4:
+			jit.append(EdObj.ref("item", itj.id))
+			before_j[itj.id] = itj.pos
+	e.select(jit)
+	e.jitter_selection()
+	await _frames(3)
+	var moved_n := 0
+	var within := true
+	for rj: Dictionary in jit:
+		var dpos: Vector3 = (e.doc.find_item(rj.id).pos as Vector3) - (before_j[rj.id] as Vector3)
+		if dpos.length() > 0.001:
+			moved_n += 1
+		within = within and absf(dpos.x) <= 0.081 and absf(dpos.z) <= 0.081 and is_zero_approx(dpos.y)
+	_check("jitter nudges a little", moved_n == jit.size() and within, "%d/%d moved" % [moved_n, jit.size()])
+	e.doc.undo()
+	_check("jitter undoes in one step", ((e.doc.find_item(jit[0].id).pos as Vector3) - (before_j[jit[0].id] as Vector3)).length() < 0.001)
 	# rotate by dragging round the selection
 	e.set_tool("rotate")
 	e.select([EdObj.ref("item", barrel.id)])
@@ -381,6 +401,9 @@ func _run() -> void:
 		e.switch_zone(zi)
 		await _frames(10)
 		_check("zone %s opens" % e.doc.ids[zi], e.preview.grid != null)
+		e._validate()
+		var errs := e.issues.filter(func(i: Dictionary) -> bool: return i.sev == "err")
+		_check("zone %s has no map errors" % e.doc.ids[zi], errs.is_empty(), "" if errs.is_empty() else str(errs[0].msg))
 	e.switch_zone(1)
 	await _frames(30)
 	e.focus_selection()

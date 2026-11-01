@@ -513,6 +513,15 @@ func duplicate_selection() -> void:
 	select(made)
 
 
+## Random small nudges to the selected items (one history step).
+func jitter_selection() -> void:
+	var items := selection.filter(func(r: Dictionary) -> bool: return r.k == "item")
+	if items.is_empty():
+		toast("先选中要微调的物件")
+		return
+	doc.edit("随机微调", {items_all = true}, func() -> void: ops.jitter(items))
+
+
 func clear_room(key: String) -> void:
 	var ids := []
 	var l := int(key.get_slice(":", 0))
@@ -663,7 +672,8 @@ func menus() -> Array:
 			doc.load_all()
 			_open_zone(), ""], [], ["区域设置…", open_zone_settings, ""], ["退出编辑器", func() -> void: get_tree().quit(), ""]]],
 		["编辑", [["撤销", func() -> void: doc.undo(), "Ctrl+Z"], ["重做", func() -> void: doc.redo(), "Ctrl+Shift+Z"], [],
-			["复制", duplicate_selection, "Ctrl+D"], ["删除", delete_selection, "Del"], ["取消选择", func() -> void: select([]), "Esc"]]],
+			["复制", duplicate_selection, "Ctrl+D"], ["删除", delete_selection, "Del"], ["随机微调选中的物件", jitter_selection, ""], [],
+			["取消选择", func() -> void: select([]), "Esc"]]],
 		["视图", [["3D", func() -> void: set_view_mode("3d"), "Tab"], ["2D 俯视", func() -> void: set_view_mode("2d"), "Tab"], [],
 			["上一层", func() -> void: set_layer(preview.cur_layer + 1), "PageUp"], ["下一层", func() -> void: set_layer(preview.cur_layer - 1), "PageDown"],
 			["框住选中", focus_selection, "F"], [], ["编辑光照", func() -> void: set_game_light(false), ""], ["游戏光照", func() -> void: set_game_light(true), ""]]],

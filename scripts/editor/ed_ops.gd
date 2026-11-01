@@ -126,6 +126,36 @@ func delete(refs: Array) -> void:
 			fill_cells(int(r.id.get_slice(":", 0)), EdObj.room_cells(doc(), r.id), "#")
 
 
+## One-shot jitter, to break up rows that look too tidy: each selected item slides up to `move`
+## metres and turns up to `turn` degrees (wall items only slide along their wall, ceiling items do
+## not turn); whatever rests on an item comes along. The result is plain positions like any other.
+func jitter(refs: Array, move := 0.08, turn := 6.0, rng: RandomNumberGenerator = null) -> void:
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	var rel := ed.rel as EditorRelations
+	var ids := {}
+	for r: Dictionary in refs:
+		if r.k == "item":
+			ids[r.id] = true
+	for r: Dictionary in refs:
+		if r.k != "item" or ids.has(rel.parent_of(r.id)):
+			continue            # follows its parent
+		var it := doc().get_obj(r)
+		var t := ItemTypes.get_type(it.get("type", ""))
+		var mount := t.mount if t else "floor"
+		var yaw := float(it.get("yaw", 0.0))
+		var d := Vector3(rng.randf_range(-move, move), 0, rng.randf_range(-move, move))
+		var dy := rng.randf_range(-turn, turn)
+		if mount == "wall":
+			d = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(yaw)) * rng.randf_range(-move, move)
+			dy = 0.0
+		elif mount == "ceiling":
+			dy = 0.0
+		var group := with_children([r])
+		move_group(group, snapshot(group), r, anchor_of(r) + d, wrapf(yaw + dy, -180.0, 180.0))
+
+
 ## Copies of the objects, offset by `shift`; returns the new refs.
 func duplicate(refs: Array, shift := Vector3(0.5, 0, 0.5)) -> Array:
 	var out := []

@@ -7,6 +7,7 @@ func _init() -> void:
 	id = "control_desk"
 	name = "控制台桌"
 	cat = "家具"
+	tuck = "table"
 	mount = "wall"
 	params = {w = 1.8, d = 0.8, h = 0.84, monitors = 2}
 	ui = [["w", "宽", 0.8, 4.0, 0.05], ["d", "深", 0.5, 1.2, 0.05], ["monitors", "显示器", 0, 4, 1]]

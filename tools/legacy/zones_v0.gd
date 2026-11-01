@@ -356,7 +356,7 @@ const ZONES := [
 			{l = 1, c = Vector2i(8, 3), yaw = 0.0, anim = "Idle_Loop", model = "bosun",
 				patrol = [Vector2i(8, 3), Vector2i(14, 3), Vector2i(14, 9), Vector2i(8, 9), Vector2i(1, 9), Vector2i(1, 13), Vector2i(1, 3)]},
 			{l = 1, c = Vector2i(3, 6), yaw = 0.0, anim = "Idle_Loop", model = "deckhand",
-				patrol = [Vector2i(3, 6), Vector2i(14, 6), Vector2i(14, 13), Vector2i(4, 13), Vector2i(4, 9)]},
+				patrol = [Vector2i(3, 6), Vector2i(14, 6), Vector2i(13, 13), Vector2i(4, 13), Vector2i(4, 9)]},
 		],
 	},
 	# ------------------------------------------------------------------ 4: training deck (tutorial)

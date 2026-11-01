@@ -53,7 +53,7 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 ## 流程
 标题页（开始 / 跳过教程 / 退出）→ 教学关（三个房间：移动、绕背寄生、宿主攻击与控制台开门；结束后黑场进入货舱，必定是本体状态）→ **货舱(12) → 机舱(15)**。货舱出口的水密门只有宿主能操作控制台打开；进入机舱即存检查点，身后的门封死。杀光 27 人即胜利。
 
-生活区和驾驶台两个关卡的地图仍保留在 `scripts/build/zones.gd`，由 `ZoneDefs.PLAYABLE = 2` 关闭。
+生活区和驾驶台的地图也在 `maps/zones/` 里，但不在 `maps/ship.json` 的 `campaign` 列表中，所以不进正式流程；可以用 `-- --zone=accommodation` 单独进入，或在地图编辑器里试玩。
 
 ## 规则要点
 - 血量：本体能挨 5 枪（命中率 30%），宿主 15 枪（命中率 70%），两者分开计算；静止几秒后缓慢回血，最多回到一半；低血量时屏幕边缘出现血肉侵蚀和心跳。
@@ -71,13 +71,53 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 - 本体受伤后左下角显示五个血肉囊（剩余可挨枪数）。右上：剩余船员数 + 区段进度。管道内：屏幕边缘箭头指向同一管道的其他出口。
 
 ## 结构
-- `scripts/build/zones.gd` 四个区的分层网格地图（1 格 = 2 m，图例见文件头）：房间类型、门、楼梯、管道口、控制台、船员岗位与巡逻路线。
-- `scripts/build/layout.gd` 按地图生成：墙体为"格点立柱 + 墙段"（避免共面 Z-fighting），墙从楼板下沿砌到上层楼板（封住缝隙防漏光），区与区相邻的墙各建半厚；楼梯、栏杆、爬行管道（含格栅与漏光）、走廊管线照明。
-- `rooms.gd` 各类房间陈设（沿墙分配位置，自动避开门和管口）；`spaces.gd` 货舱集装箱阵、主机舱、驾驶室；`exterior.gd` 船体、甲板集装箱、船艏。
+- `maps/ship.json` 区的列表、正式流程顺序（`campaign`）、教学关；`maps/zones/<id>.json` 每个区一份地图（格式见下文）；`maps/prefabs/` 编辑器保存的预制件。
+- `scripts/build/zones.gd`（`ZoneDefs`）读入地图并提供查询；`scripts/map/map_io.gd` 负责 JSON 读写。
+- `scripts/build/layout.gd` 按地图生成：墙体为"格点立柱 + 墙段"（避免共面 Z-fighting），墙从楼板下沿砌到上层楼板（封住缝隙防漏光），区与区相邻的墙各建半厚；楼板、门窗、楼梯、栏杆、爬行管道（含格栅与漏光），然后逐个建出地图里的物件。
+- `scripts/map/items/**` 每种物件一个脚本（72 种）；`scripts/map/rooms/` 每种房间类型一个脚本（材质、门的默认值，以及编辑器"按类型自动摆一次"用的摆法）；`scripts/map/dressers/` 走廊管线、货舱走道这类一次性布置工具；`scripts/map/checks/` 每条地图检查一个脚本。四个文件夹都是自动登记：放进去就能用。
+- `scripts/editor/**` 地图编辑器（见下文）；`exterior.gd` 船体、甲板集装箱、船艏。
 - `scripts/core/director.gd` 区域流式加载、检查点、噪声与目击判定、失败/胜利。
 - `scripts/actors/crew.gd` 船员 AI（工作/巡逻、确认度、疑惑、调查、戒备、搜索、战斗、查看管口、对宿主起疑）；`crew_body.gd` 角色、动画树、手枪/枪套、寄生纹理与断臂；`crew_modifier.gd` 头部注视、挣扎颤动、手臂消耗。
 - `scripts/player/player.gd` 两种形态的控制；`viewmodel.gd` 第一人称血肉触须 / 宿主手臂与甩出的触手（每帧程序化生成）。
 - `scripts/ui/hud.gd` 全部 HUD 图形为矢量绘制。
+- 画面：`shaders/ship_surface.gdshaderinc` 是所有船体材质共用的着色器（贴图 + 按真实楼层高度计算的墙脚污渍、零星锈迹、成片的掉漆、墙裙色带）；材质参数在 `scripts/build/mat_lib.gd` 的 `DEFS`；`env/ship_environment.tres` 环境（不开屏幕空间反射）；`shaders/postfx.gdshader` 调色、暗角和颗粒。
+
+## 地图编辑器
+项目里的独立场景，3D 为主，可切换 2D 俯视。看到的就是游戏里的程序化模型和船员。
+
+**启动**：`godot --path . res://scenes/map_editor.tscn`，或者 `godot --path . -- --mapeditor`。编辑的是 `maps/` 下的文件，Ctrl+S 保存所有改过的区。导出的游戏包里不含编辑器。
+
+**界面**：左边三个页签（大纲：按楼层、房间和父子关系分组；素材：拖进视口放置；预制件）；中间视口；右边属性面板（选中物件的参数、"挂接"一栏显示它放在谁上面、贴着哪面墙）；底部状态栏，点"问题""历史"打开抽屉。
+
+**操作**（F1 可随时查看）：
+- Q 选择 / 移动，E 旋转，B 画空间（按 2 m 格画房间、走廊、挑空），P 画路径（管道、线槽、栏杆、巡逻路线；回车结束）。散布笔刷和阵列复制在工具栏上。
+- 右键拖动环绕，中键或 Shift+右键平移，滚轮缩放，按住右键用 WASD/QE 飞行。Tab 切换 3D / 2D，PageUp / PageDown 换楼层，F 框住选中。
+- 拖动物件移动；拖黄色手柄改尺寸（货架宽度、管道端点、房间边界）；方向键微调，Alt 细调。放置时 R 旋转 90°，Shift 连续放。
+- Ctrl+Z / Ctrl+Shift+Z 撤销重做，Ctrl+D 复制，Del 删除，按住 Ctrl 临时关闭吸附。
+- F5 从出生点试玩，Shift+F5 从镜头下方试玩：在独立窗口里运行，包含未保存的修改。
+
+**吸附与挂接**：结构固定按 2 m 格；物件可以吸附网格（步长可调）、地面或其他物件顶面、其他物件边缘、墙面。放在别的物件上面就成为它的子物件（移动桌子时工具箱跟着走），贴墙放置就记住贴的是哪面墙（拉伸房间时墙上的东西跟着移动）。
+
+**门、窗、楼梯、船员**都是独立物体，直接放置并在属性面板改参数；选中船员会显示视野锥，可拖动巡逻点。
+
+**预制件**：选中一组物件后点"存为预制件"，以后从预制件页签整组放下；整间房间也可以存，放进大小不同的房间时贴墙的东西会对齐到新墙上。
+
+**随机只用来"生成一次"**：散布笔刷、阵列、随机微调（选中的物件各挪几厘米、转几度）、"工具"菜单里的走廊设施 / 步道笼灯布置、选中空房间时的"按类型自动摆一次"（用房间类型脚本里的摆法），结果都是普通物件和坐标，生成后随意修改，不会再变。
+
+**检查**：编辑时自动运行 `scripts/map/checks/` 下的所有检查（物件伸进墙体、挡门、房间没有门、楼梯落脚点、船员站位等），问题以图钉标在视口里；在状态栏的"问题"抽屉中点击一条即可选中并框住对应物件。
+
+## 地图格式
+`maps/zones/<id>.json`：
+- `layers`：每层的 `y`（楼板高度）、可选的 `h`（层高）和 `rows`（网格，1 格 = 2 m，行号从 `row0` 往船尾数）。字符：`#` 实心 `C` 走廊 `X` 甲板 `K` 大空间 `.` 走道格栅 `O` 挑空 `v` `@` 爬行管道，小写字母是房间（`rooms` 里以 `"层:字母"` 为键给出类型）。
+- `doors` / `windows` / `stairs`：所在格、朝向和参数；`mouths` 管道口；`console`、`entry`、`exit`、`spawn`；`crew`（层、格、朝向、模型、动作、可选巡逻点）；`tips` 教学提示。
+- `items`：每行一个 `{id, type, layer, pos, yaw, seed, p, parent?, anchor?}`。`type` 对应 `scripts/map/items/` 里的脚本，`p` 是该物件的参数（没写的取类型默认值），`seed` 固定该物件自己的随机细节，所以改动别处不会让它变样。
+
+## 扩展
+- **新物件**：在 `scripts/map/items/<分类>/` 新建一个脚本，`extends ItemType`，在 `_init()` 里填 `id`、`name`、`cat`、`mount`（floor / wall / ceiling / surface）、`params`（默认参数）、`ui`（属性面板字段）、`box`（尺寸，可引用参数名）、`handles`（可拖动的参数），实现 `build(b, pos, yaw, p)`。编辑器素材栏和游戏会自动识别。参考 `items/cargo/barrel.gd`。
+- **新房间类型**：`scripts/map/rooms/` 新建 `extends RoomType` 的脚本，设 `id`、`name`、`color`、`floor`、`wall`、`door`；可选的 `furnish(rb, f)` 写"按类型自动摆一次"的摆法（`RoomBox` 分配墙面空位，`Furnisher.emit` 产出物件）。变体可以 `extends` 另一个房间脚本再调用 `super()`。
+- **新检查**：`scripts/map/checks/` 新建 `extends MapCheck` 的脚本，`run(ctx)` 返回 `issue(...)` 列表。
+- **新编辑器工具**：`scripts/editor/tools/` 新建 `extends EdTool` 的脚本（`id`、`name`、`key`、`order`，按需实现 `input`、`draw_gizmo`、`draw_overlay`、`options`）。
+- **新材质**：在 `MatLib.DEFS` 加一行（贴图集 + 着色器参数）。
 
 ## 素材
 - 船员：6 个 Tripo 生成并绑骨（Unreal 骨骼规格）的角色 `assets/characters/crew_*.glb`（已用 `tools/glb_rotate.py` 把朝向从 +X 转到 +Z）；动画来自 Quaternius Universal Animation Library 1/2（CC0），导入时通过 `ue_bonemap.tres` / `crew_bonemap.tres` 重定向到 Godot 人形骨架。
@@ -89,5 +129,10 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 - `godot --headless --path . -- --touch --qa=res://tools/touch_test.gd`：触屏控件测试（浮动摇杆、视角、通用键夺舍与横扫、疾跑/扑击小键、暂停）。加 `--mobile` 同时检查手机预设（画质 0、60 Hz）。
 - `godot --path . -- --cover=输出路径.png`：渲染不带菜单的标题画面作为封面；`--notutorial` / `--nomenu` 跳过教学关 / 标题页。
 - `godot --headless --path . res://tools/check_scripts.tscn`：编译检查所有脚本。
-- `godot --headless --path . res://tools/build_test.tscn`：建造四个区并烘焙导航网格，输出耗时。
+- `godot --headless --path . res://tools/build_test.tscn`：建造正式流程的各区并烘焙导航网格，输出耗时。
 - `godot --path . -- --allzones --shoteye=1.6 --shots="名字:x,y,z,yaw,pitch;..." --out=/tmp/shots`：定点截图（`--allzones` 一次建好所有区，`--shoteye` 抬高镜头且船员不感知）。`tools/contact.gd` 拼接截图。
+- `godot --path . -- --zone=engine [--at=x,y,z,yaw] [--maps=目录]`：直接进入某个区（可指定位置、换一套地图目录），编辑器试玩用的就是这个。
+- `godot --headless --path . res://tools/map_check.tscn`：对所有区运行地图检查，有错误时返回 1。
+- `godot --path . res://scenes/map_editor.tscn -- --qa=res://tools/editor_test.gd --out=/tmp/ed`：地图编辑器测试（真实鼠标点击、拖动、手柄，所有工具、预制件、撤销、2D/3D、试玩导出），过程截图存到 `--out`。
+- `godot --path . -- --qa=res://tools/startup_probe.gd`：记录启动后几秒内的每一个慢帧（查卡顿用）；`--steptimes` 打印建造每一步的耗时。
+- `godot --headless --path . res://tools/convert_maps.tscn`：把旧的手写地图（`tools/legacy/`）转换成 `maps/` 下的文件。这是一次性的迁移工具，重新运行会覆盖编辑器里做的修改。

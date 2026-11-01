@@ -7,6 +7,7 @@ func _init() -> void:
 	id = "office_chair"
 	name = "办公椅"
 	cat = "家具"
+	tuck = "seat"
 	box = [0.6, 1.0, 0.6]
 
 

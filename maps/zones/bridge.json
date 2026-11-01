@@ -159,7 +159,7 @@
 		{"id": "c9", "l": 1, "c": [10, 7], "yaw": 0, "model": "cook", "anim": "Idle_Loop"},
 		{"id": "c10", "l": 1, "c": [5, 11], "yaw": 90, "model": "sailor_f", "anim": "Interact"},
 		{"id": "c11", "l": 1, "c": [8, 3], "yaw": 0, "model": "bosun", "anim": "Idle_Loop", "patrol": [[8, 3], [14, 3], [14, 9], [8, 9], [1, 9], [1, 13], [1, 3]]},
-		{"id": "c12", "l": 1, "c": [3, 6], "yaw": 0, "model": "deckhand", "anim": "Idle_Loop", "patrol": [[3, 6], [14, 6], [14, 13], [4, 13], [4, 9]]}
+		{"id": "c12", "l": 1, "c": [3, 6], "yaw": 0, "model": "deckhand", "anim": "Idle_Loop", "patrol": [[3, 6], [14, 6], [13, 13], [4, 13], [4, 9]]}
 	],
 	"items": [
 		{"id": "i1", "type": "pipe_run", "layer": 1, "pos": [-13.88, 6.08, -43.35], "yaw": 0, "seed": 408169186, "p": {"pts": [[0, 0, 0], [27.76, 0, 0]], "r": 0.075, "mat": "fabric", "ceil": 0.36, "step": 1.5, "flanges": false, "tint": [0.88, 0.87, 0.82]}},
