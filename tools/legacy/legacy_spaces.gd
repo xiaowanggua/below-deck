@@ -89,7 +89,7 @@ static func hold(f: Furnisher) -> void:
 	# soft bounce so the hold floor between stacks never goes fully black
 	for p5: Vector3 in [Vector3(-7, -5.5, -86), Vector3(7, -5.5, -70), Vector3(0, -5.5, -60)]:
 		f.omni(p5, 0.5, 13.0)
-	f.emit("fog_volume", Vector3(0, y + 1.2, -77), 0.0, {size = [28, 3.0, 42], density = 0.06, albedo = [0.85, 0.88, 0.88], falloff = 1.2, edge = 0.1})
+	f.emit("fog_volume", Vector3(0, y + 1.2, -77), 0.0, {size = [28, 3.0, 42], density = 0.035, albedo = [0.85, 0.88, 0.88], falloff = 1.2, edge = 0.1})
 
 
 static func engine_room(f: Furnisher) -> void:
@@ -124,7 +124,7 @@ static func engine_room(f: Furnisher) -> void:
 		f.omni(p6, 0.6, 12.0)
 	for x7: float in [-6.0, 6.0]:
 		f.cage(Vector3(x7, -4.86 - 0.02, -42.0), Vector3.DOWN, 1.6, 7.0, x7 < 0.0)
-	f.emit("fog_volume", Vector3(0, -5.0, -33), 0.0, {size = [28, 8.0, 26], density = 0.035, albedo = [0.9, 0.9, 0.88], falloff = 0.0, edge = 0.1})
+	f.emit("fog_volume", Vector3(0, -5.0, -33), 0.0, {size = [28, 8.0, 26], density = 0.022, albedo = [0.9, 0.9, 0.88], falloff = 0.0, edge = 0.1})
 
 
 static func wheelhouse(f: Furnisher) -> void:
@@ -203,4 +203,4 @@ static func training(f: Furnisher) -> void:
 	f.puddle(Vector3(-2.0, y, -60.0), 2.0, 70.0)
 	f.pipe_run(PackedVector3Array([Vector3(5.8, y + 6.5, -71.8), Vector3(5.8, y + 6.5, -54.2)]), 0.12, &"paint_green", -23.2)
 	f.pipe_run(PackedVector3Array([Vector3(5.62, y + 6.45, -71.8), Vector3(5.62, y + 6.45, -54.2)]), 0.06, &"pipe_paint", -23.2)
-	f.emit("fog_volume", Vector3(-1.0, y + 1.3, -63.0), 0.0, {size = [14, 3.0, 18], density = 0.04, albedo = [0.85, 0.88, 0.88], falloff = 1.0, edge = 0.1})
+	f.emit("fog_volume", Vector3(-1.0, y + 1.3, -63.0), 0.0, {size = [14, 3.0, 18], density = 0.018, albedo = [0.85, 0.88, 0.88], falloff = 1.0, edge = 0.1})

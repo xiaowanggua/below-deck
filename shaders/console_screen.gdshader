@@ -19,5 +19,5 @@ void fragment() {
 	float open_pat = unlocked * (0.5 + 0.5 * step(0.5, fract(uv.x * 6.0 - TIME * 0.8)));
 	float v = max(max(bar * 0.35, frame * 0.6), max(band, open_pat * 0.6));
 	float flick = 0.92 + 0.08 * hash(vec2(floor(TIME * 30.0), 1.0));
-	ALBEDO = tint * v * scan * flick * 1.4 + tint * 0.02;
+	ALBEDO = tint * v * scan * flick * 0.95 + tint * 0.015;
 }

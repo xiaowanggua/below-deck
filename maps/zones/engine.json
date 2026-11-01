@@ -285,7 +285,7 @@
 		{"id": "i146", "type": "omni", "layer": 0, "pos": [-2, -6.5, -21.5], "yaw": 0, "seed": 273102937, "p": {"energy": 0.6, "range": 12, "shadow": false, "fog": 1.2}},
 		{"id": "i147", "type": "cage_lamp", "layer": 0, "pos": [-6, -4.88, -42], "yaw": 0, "seed": 408068628, "p": {"energy": 1.6, "range": 7, "shadow": true, "mode": "on", "ceiling": true}},
 		{"id": "i148", "type": "cage_lamp", "layer": 0, "pos": [6, -4.88, -42], "yaw": 0, "seed": 949408855, "p": {"energy": 1.6, "range": 7, "shadow": false, "mode": "on", "ceiling": true}},
-		{"id": "i149", "type": "fog_volume", "layer": 0, "pos": [0, -5, -33], "yaw": 0, "seed": 451442837, "p": {"size": [28, 8, 26], "density": 0.035, "albedo": [0.9, 0.9, 0.88], "falloff": 0, "edge": 0.1}},
+		{"id": "i149", "type": "fog_volume", "layer": 0, "pos": [0, -5, -33], "yaw": 0, "seed": 451442837, "p": {"size": [28, 8, 26], "density": 0.022, "albedo": [0.9, 0.9, 0.88], "falloff": 0, "edge": 0.1}},
 		{"id": "i150", "type": "cage_lamp", "layer": 1, "pos": [13.88, -2.2, -37], "yaw": -90, "seed": 1779133171, "p": {"energy": 1.1, "range": 6, "shadow": false, "mode": "on", "ceiling": false}},
 		{"id": "i151", "type": "cage_lamp", "layer": 1, "pos": [13.88, -2.2, -33], "yaw": -90, "seed": 1948115291, "p": {"energy": 1.1, "range": 6, "shadow": true, "mode": "on", "ceiling": false}},
 		{"id": "i152", "type": "cage_lamp", "layer": 1, "pos": [13.88, -2.2, -29], "yaw": -90, "seed": 2137655679, "p": {"energy": 1.1, "range": 6, "shadow": false, "mode": "dead", "ceiling": false}},

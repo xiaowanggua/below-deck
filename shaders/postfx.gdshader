@@ -6,11 +6,11 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat
 uniform float distortion = 0.03;
 uniform float ca_amount = 0.0016;
 uniform float sharpen = 0.06;
-uniform vec3 lift = vec3(0.004, 0.012, 0.016);
+uniform vec3 lift = vec3(0.002, 0.008, 0.011);
 uniform vec3 gamma = vec3(1.0, 1.0, 1.02);
 uniform vec3 gain = vec3(1.03, 1.0, 0.95);
-uniform float saturation = 0.78;
-uniform float contrast = 1.03;
+uniform float saturation = 0.8;
+uniform float contrast = 1.08;
 uniform float vignette = 0.34;
 uniform float grain = 0.032;
 uniform float fade = 0.0;
@@ -95,7 +95,7 @@ void fragment() {
 	col = col * gain + lift * (1.0 - col);
 	float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
 	col = mix(vec3(l), col, saturation);
-	col = (col - 0.5) * contrast + 0.5;
+	col = (col - 0.32) * contrast + 0.32;   // pivot low: most of the frame is shadow
 	col = max(col, vec3(0.0));
 
 	// vignette (elliptical, slightly stronger at the bottom like a matte box)

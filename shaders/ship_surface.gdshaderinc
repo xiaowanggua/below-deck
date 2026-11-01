@@ -29,8 +29,17 @@ uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
 #endif
 
 uniform float macro_var : hint_range(0.0, 1.0) = 0.18;
+// paint wear only in patches: the chip pattern of the texture shows where the world-space noise
+// says so and stays clean paint elsewhere, so the texture's tiling stops repeating the same chips
+uniform float wear_patches : hint_range(0.0, 1.0) = 0.0;
+// floor heights of the ship's decks (sorted, unused slots -1000): grime, leaks and the painted
+// band are measured from the deck below each pixel
+uniform vec4 decks_a = vec4(-1000.0);
+uniform vec4 decks_b = vec4(-1000.0);
+uniform float band_h = 0.0;     // darker painted band along the foot of walls; 0 = none
+uniform vec4 band_color : source_color = vec4(0.3, 0.33, 0.31, 1.0);
 uniform float grime : hint_range(0.0, 1.5) = 0.5;
-uniform float grime_height = 0.7;
+uniform float grime_height = 0.45;
 uniform vec4 grime_color : source_color = vec4(0.16, 0.13, 0.09, 1.0);
 uniform float leaks : hint_range(0.0, 1.5) = 0.0;
 uniform vec4 leak_color : source_color = vec4(0.33, 0.16, 0.07, 1.0);
@@ -55,24 +64,53 @@ vec4 world_noise(vec3 p, vec3 n, float scale) {
 	return texture(noise_tex, uv * scale);
 }
 
+// height above the deck this pixel stands on (100 when no deck is below)
+float deck_height(float y) {
+	float f = -1000.0;
+	for (int i = 0; i < 4; i++) {
+		if (decks_a[i] <= y + 0.03) { f = max(f, decks_a[i]); }
+		if (decks_b[i] <= y + 0.03) { f = max(f, decks_b[i]); }
+	}
+	return f < -999.0 ? 100.0 : y - f;
+}
+
 void fragment() {
 	vec2 uv = UV * uv_scale;
+	float h = deck_height(w_pos.y);
+	float vertical = 1.0 - abs(w_nrm.y);
 	vec4 alb = texture(albedo_tex, uv);
 	vec3 nmap = texture(normal_tex, uv).rgb;
 	float rough = texture(rough_tex, uv).g;
 	float metal = texture(metal_tex, uv).r;
 	float ao = texture(ao_tex, uv).r;
 
+	float ac = albedo_contrast;
+	float worn = 1.0;
+	if (wear_patches > 0.0) {
+		float wn = world_noise(w_pos, w_nrm, 0.21).a * 0.7 + world_noise(w_pos, w_nrm, 0.83).r * 0.3;
+		worn = mix(1.0, 0.12 + 1.5 * smoothstep(0.45, 0.72, wn), wear_patches);
+		ac *= worn;
+		nmap = mix(vec3(0.5, 0.5, 1.0), nmap, clamp(worn, 0.35, 1.0));
+	}
 	vec3 avg = textureLod(albedo_tex, vec2(0.5), 12.0).rgb;
-	vec3 col = mix(avg, alb.rgb, albedo_contrast) * tint.rgb;
+	vec3 tnt = tint.rgb;
+	if (band_h > 0.0) {
+		// two-tone paint: the band ends in a crisp line, with a thin lighter stripe above it
+		float bm = step(0.6, vertical) * (1.0 - smoothstep(band_h - 0.004, band_h + 0.004, h));
+		float stripe = step(0.6, vertical) * smoothstep(band_h + 0.03, band_h + 0.034, h) * (1.0 - smoothstep(band_h + 0.07, band_h + 0.074, h));
+		tnt = mix(tnt, band_color.rgb, bm);
+		tnt = mix(tnt, band_color.rgb * 0.6, stripe);
+	}
+	vec3 col = mix(avg, alb.rgb, ac) * tnt;
 	if (use_vertex_color) {
 		col *= COLOR.rgb;
 	}
 	float lum = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(col, vec3(lum), desaturate);
 	// wear contrast also flattens the chip pattern in the roughness / metal maps
-	rough = mix(textureLod(rough_tex, vec2(0.5), 12.0).g, rough, albedo_contrast);
-	metal = mix(textureLod(metal_tex, vec2(0.5), 12.0).r, metal, albedo_contrast);
+	rough = mix(textureLod(rough_tex, vec2(0.5), 12.0).g, rough, min(ac, 1.0));
+	metal = mix(textureLod(metal_tex, vec2(0.5), 12.0).r, metal, min(ac, 1.0));
+	ao = mix(textureLod(ao_tex, vec2(0.5), 12.0).r, ao, min(ac, 1.0));
 	rough = clamp(rough * roughness_mul + roughness_add, 0.02, 1.0);
 	metal = clamp(metal * metallic_mul + metallic_add, 0.0, 1.0);
 
@@ -83,27 +121,28 @@ void fragment() {
 	col *= 1.0 + var * macro_var;
 	rough = clamp(rough + (nz2.g - 0.5) * 0.15 * macro_var * 4.0, 0.02, 1.0);
 
-	// grime pooling near each deck's floor (decks are 4 m apart)
-	float h = mod(w_pos.y + 8.0, 4.0);
-	float vertical = 1.0 - abs(w_nrm.y);
-	float g = smoothstep(grime_height, 0.0, h) * vertical;
-	g += (1.0 - vertical) * step(0.5, w_nrm.y) * 0.35 * smoothstep(0.35, 0.75, nz.g); // dirty floors
-	g *= grime * (0.55 + 0.9 * nz2.r);
+	// grime: a soft dark line where walls meet the deck, and worn traffic patches on floors
+	float g = smoothstep(grime_height, 0.0, h) * vertical * (0.6 + 0.4 * smoothstep(0.3, 0.7, nz.g));
+	g += (1.0 - vertical) * step(0.5, w_nrm.y) * 0.3 * smoothstep(0.4, 0.8, nz.g); // dirty floors
+	g *= grime * (0.7 + 0.6 * nz2.r);
 	g = clamp(g, 0.0, 1.0);
-	col = mix(col, grime_color.rgb * (0.6 + 0.6 * nz2.a), g * 0.85);
+	col = mix(col, col * grime_color.rgb * 2.2, g * 0.7);
 	rough = mix(rough, 0.85, g * 0.5);
 	metal *= 1.0 - g * 0.7;
 
-	// rust leaks running down vertical surfaces from above
+	// rust leaks: a few runs here and there, starting high on the wall and thinning out downwards
 	if (leaks > 0.0) {
 		vec3 an = abs(w_nrm);
 		float horiz = an.x > an.z ? w_pos.z : w_pos.x;
-		float top = 1.0 - mod(w_pos.y + 8.0, 4.0) / 4.0; // stronger near each ceiling
-		vec4 st = texture(streak_tex, vec2(horiz * 0.21, -w_pos.y * 0.11));
-		float l = st.r * vertical * leaks * (0.4 + 0.6 * top) * smoothstep(0.3, 0.7, st.g + nz.r * 0.4);
-		l = clamp(l * 1.6, 0.0, 1.0);
-		col = mix(col, leak_color.rgb * (0.7 + 0.5 * nz2.b), l * 0.8);
-		rough = mix(rough, 0.75, l * 0.6);
+		float deck = w_pos.y - h;
+		float src = smoothstep(0.58, 0.78, texture(noise_tex, vec2(horiz * 0.045, deck * 0.137 + 0.31)).g);
+		float reach = mix(0.6, 2.2, texture(noise_tex, vec2(horiz * 0.21, deck * 0.09)).b);
+		float fall = smoothstep(2.9 - reach, 2.9, h) * step(h, 3.6);
+		vec4 st = texture(streak_tex, vec2(horiz * 0.16, -w_pos.y * 0.09));
+		float l = st.r * vertical * leaks * src * fall;
+		l = clamp(l * 1.5, 0.0, 1.0);
+		col = mix(col, col * leak_color.rgb * 2.4, l * 0.6);
+		rough = mix(rough, 0.75, l * 0.5);
 		metal *= 1.0 - l * 0.8;
 	}
 

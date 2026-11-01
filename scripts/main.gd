@@ -202,12 +202,13 @@ func _process(delta: float) -> void:
 
 ## F9 (or the pause menu) cycles: 2 = cinematic, 1 = balanced, 0 = fast. Every level keeps the
 ## soft look — TAA, SSAO and the volumetric fog stay on; what changes is the indirect light
-## (SDFGI + SSR -> SSIL -> plain ambient, raised to make up for it) and the render scale.
+## (SDFGI -> SSIL -> plain ambient, raised to make up for it) and the render scale. Screen-space
+## reflections stay off: the ship is matte painted steel, and mirror-like floors looked wrong.
 func _on_quality(level: int) -> void:
 	var vp := get_viewport()
 	env.sdfgi_enabled = level >= 2
 	env.ssil_enabled = level >= 1
-	env.ssr_enabled = level >= 1
+	env.ssr_enabled = false
 	env.ssao_enabled = true
 	env.volumetric_fog_enabled = true
 	env.ambient_light_energy = [1.15, 0.8, 0.5][level]

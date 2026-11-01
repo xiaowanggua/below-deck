@@ -12,62 +12,64 @@ const CUTOUT_SHADER := preload("res://shaders/ship_surface_cutout.gdshader")
 
 ## name -> parameters. `tex` = ambientCG id, `s` = tiles per metre, others map to shader uniforms.
 const DEFS := {
-	# --- architecture
-	&"wall_paint": {tex = "PaintedMetal012", s = 0.75, tint = Color(0.86, 0.85, 0.80), contrast = 0.22, grime = 0.7, leaks = 0.7, rough_add = 0.15, nd = 0.35, metal_mul = 0.35, specular = 0.35},
-	&"wall_paint_clean": {tex = "PaintedMetal012", s = 0.75, tint = Color(0.84, 0.82, 0.76), contrast = 0.18, grime = 0.4, leaks = 0.25, nd = 0.3, metal_mul = 0.35, rough_add = 0.15, specular = 0.35},
-	&"wall_mint": {tex = "PaintedMetal010", s = 0.6, tint = Color(0.80, 0.86, 0.82), contrast = 0.28, grime = 0.6, leaks = 0.8, nd = 0.4, metal_mul = 0.35, rough_add = 0.15, specular = 0.35},
-	&"wall_ext": {tex = "PaintedMetal010", s = 0.4, tint = Color(0.82, 0.82, 0.8), contrast = 0.8, grime = 0.4, leaks = 1.0, wet = 0.3, puddles = 0.0},
-	&"wall_hold": {tex = "PaintedMetal010", s = 0.35, tint = Color(0.62, 0.64, 0.62), contrast = 0.5, grime = 0.8, leaks = 0.9, nd = 0.6, metal_mul = 0.4, rough_add = 0.15, specular = 0.35},
-	&"ceiling_hold": {tex = "MetalPlates009", s = 0.3, tint = Color(0.5, 0.52, 0.52), grime = 0.6, leaks = 0.5, rough_add = 0.15, specular = 0.3},
-	&"roof": {tex = "PaintedMetal010", s = 0.4, tint = Color(0.55, 0.56, 0.55), contrast = 0.6, grime = 0.4, leaks = 0.6, wet = 0.3, puddles = 0.0},
-	&"container_red": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.62, 0.2, 0.15), grime = 0.7, leaks = 0.8, rough_add = 0.1, specular = 0.35},
-	&"container_blue": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.18, 0.3, 0.45), grime = 0.7, leaks = 0.8, rough_add = 0.1, specular = 0.35},
-	&"container_grey": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.5, 0.52, 0.5), grime = 0.7, leaks = 0.8, rough_add = 0.1, specular = 0.35},
-	&"container_green": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.22, 0.36, 0.28), grime = 0.7, leaks = 0.8, rough_add = 0.1, specular = 0.35},
-	&"container_white": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.78, 0.78, 0.74), grime = 0.8, leaks = 0.9, rough_add = 0.1, specular = 0.35},
-	&"ceiling_paint": {tex = "PaintedMetal012", s = 0.6, tint = Color(0.74, 0.74, 0.72), contrast = 0.15, grime = 0.0, leaks = 0.3, nd = 0.3, metal_mul = 0.35, rough_add = 0.15, specular = 0.35},
-	&"frame_paint": {tex = "PaintedMetal012", s = 0.9, tint = Color(0.70, 0.70, 0.67), contrast = 0.3, grime = 0.6, leaks = 0.35, nd = 0.5, metal_mul = 0.35, rough_add = 0.15, specular = 0.35},
-	&"floor_paint": {tex = "PaintedMetal006", s = 0.45, tint = Color(0.50, 0.56, 0.52), desat = 0.55, contrast = 0.6, grime = 0.55, wet = 0.0, puddles = 0.18, rough_mul = 0.9, rough_add = 0.12},
-	&"floor_paint_dry": {tex = "PaintedMetal006", s = 0.45, tint = Color(0.50, 0.55, 0.52), desat = 0.55, contrast = 0.6, grime = 0.5, wet = 0.0, puddles = 0.0, rough_add = 0.12},
-	&"floor_red": {tex = "PaintedMetal004", s = 0.4, tint = Color(0.52, 0.36, 0.33), desat = 0.5, contrast = 0.5, grime = 0.6, wet = 0.0, puddles = 0.08, rough_add = 0.12},
-	&"diamond": {tex = "DiamondPlate003", s = 0.9, tint = Color(0.72, 0.72, 0.70), grime = 0.5, wet = 0.0, puddles = 0.12, rough_add = 0.12},
+	# --- architecture (walls stay mid-tone so the lamps make pools of light instead of washing out)
+	&"wall_paint": {tex = "PaintedMetal012", s = 0.75, tint = Color(0.60, 0.61, 0.58), contrast = 0.35, grime = 0.55, leaks = 0.45, rough_add = 0.18, nd = 0.3, metal_mul = 0.3, specular = 0.3, band = 1.05, band_col = Color(0.26, 0.30, 0.29), wear = 1.0},
+	&"wall_paint_clean": {tex = "PaintedMetal012", s = 0.75, tint = Color(0.68, 0.66, 0.61), contrast = 0.25, grime = 0.3, leaks = 0.1, nd = 0.25, metal_mul = 0.3, rough_add = 0.2, specular = 0.3, wear = 1.0},
+	&"wall_mint": {tex = "PaintedMetal010", s = 0.6, tint = Color(0.56, 0.63, 0.59), contrast = 0.3, grime = 0.4, leaks = 0.3, nd = 0.35, metal_mul = 0.3, rough_add = 0.18, specular = 0.3, wear = 1.0},
+	&"wall_ext": {tex = "PaintedMetal010", s = 0.4, tint = Color(0.66, 0.66, 0.64), contrast = 0.8, grime = 0.3, leaks = 0.8, wet = 0.25, puddles = 0.0, wear = 1.0},
+	&"wall_hold": {tex = "PaintedMetal010", s = 0.35, tint = Color(0.46, 0.48, 0.46), contrast = 0.5, grime = 0.6, leaks = 0.6, nd = 0.5, metal_mul = 0.35, rough_add = 0.18, specular = 0.3, wear = 1.0},
+	&"ceiling_hold": {tex = "MetalPlates009", s = 0.3, tint = Color(0.36, 0.37, 0.37), grime = 0.3, leaks = 0.0, rough_add = 0.18, specular = 0.3},
+	&"roof": {tex = "PaintedMetal010", s = 0.4, tint = Color(0.5, 0.51, 0.5), contrast = 0.6, grime = 0.3, leaks = 0.5, wet = 0.25, puddles = 0.0, wear = 1.0},
+	&"container_red": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.50, 0.17, 0.13), grime = 0.5, leaks = 0.35, rough_add = 0.12, specular = 0.3},
+	&"container_blue": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.15, 0.25, 0.37), grime = 0.5, leaks = 0.35, rough_add = 0.12, specular = 0.3},
+	&"container_grey": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.42, 0.44, 0.42), grime = 0.5, leaks = 0.35, rough_add = 0.12, specular = 0.3},
+	&"container_green": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.19, 0.30, 0.23), grime = 0.5, leaks = 0.35, rough_add = 0.12, specular = 0.3},
+	&"container_white": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.64, 0.64, 0.61), grime = 0.6, leaks = 0.45, rough_add = 0.12, specular = 0.3},
+	&"ceiling_paint": {tex = "PaintedMetal012", s = 0.6, tint = Color(0.68, 0.68, 0.66), contrast = 0.15, grime = 0.0, leaks = 0.0, nd = 0.25, metal_mul = 0.3, rough_add = 0.2, specular = 0.3, wear = 1.0},
+	&"frame_paint": {tex = "PaintedMetal012", s = 0.9, tint = Color(0.50, 0.51, 0.49), contrast = 0.4, grime = 0.4, leaks = 0.15, nd = 0.4, metal_mul = 0.3, rough_add = 0.18, specular = 0.3, wear = 1.0},
+	&"floor_paint": {tex = "PaintedMetal006", s = 0.45, tint = Color(0.40, 0.45, 0.42), desat = 0.55, contrast = 0.6, grime = 0.45, wet = 0.0, puddles = 0.0, rough_mul = 1.0, rough_add = 0.32, wear = 1.0, specular = 0.4},
+	&"floor_paint_dry": {tex = "PaintedMetal006", s = 0.45, tint = Color(0.42, 0.46, 0.43), desat = 0.55, contrast = 0.6, grime = 0.4, wet = 0.0, puddles = 0.0, rough_add = 0.32, wear = 1.0, specular = 0.4},
+	&"floor_red": {tex = "PaintedMetal004", s = 0.4, tint = Color(0.44, 0.31, 0.28), desat = 0.5, contrast = 0.5, grime = 0.5, wet = 0.0, puddles = 0.0, rough_add = 0.32, wear = 1.0, specular = 0.4},
+	&"diamond": {tex = "DiamondPlate003", s = 0.9, tint = Color(0.60, 0.60, 0.58), grime = 0.45, wet = 0.0, puddles = 0.03, rough_add = 0.18, specular = 0.4},
 	&"deck_ext": {tex = "DiamondPlate008A", s = 0.8, tint = Color(0.7, 0.72, 0.72), grime = 0.3, wet = 0.75, puddles = 0.85, leaks = 0.0},
-	&"diamond_dark":{tex = "DiamondPlate008A", s = 0.9, tint = Color(0.85, 0.85, 0.85), grime = 0.4, wet = 0.0, puddles = 0.08},
-	&"grating": {tex = "MetalWalkway004", s = 1.2, tint = Color(0.62, 0.62, 0.6), cutout = true, grime = 0.0},
-	&"grating_rust": {tex = "MetalWalkway002", s = 1.0, tint = Color(0.8, 0.75, 0.7), cutout = true, grime = 0.0},
-	&"mesh_fence": {tex = "Fence008A", s = 1.0, tint = Color(0.7, 0.7, 0.68), cutout = true, grime = 0.0},
+	&"diamond_dark":{tex = "DiamondPlate008A", s = 0.9, tint = Color(0.72, 0.72, 0.72), grime = 0.35, wet = 0.0, puddles = 0.03, rough_add = 0.1},
+	&"grating": {tex = "MetalWalkway004", s = 1.2, tint = Color(0.55, 0.55, 0.53), cutout = true, grime = 0.0},
+	&"grating_rust": {tex = "MetalWalkway002", s = 1.0, tint = Color(0.72, 0.68, 0.64), cutout = true, grime = 0.0},
+	&"mesh_fence": {tex = "Fence008A", s = 1.0, tint = Color(0.62, 0.62, 0.6), cutout = true, grime = 0.0},
 	&"rust": {tex = "Rust007", s = 0.5, metal_mul = 0.0, grime = 0.2},
 	&"rust_plates": {tex = "MetalPlates011", s = 0.4, grime = 0.3},
-	&"plates": {tex = "MetalPlates009", s = 0.5, tint = Color(0.75, 0.75, 0.74), grime = 0.4, leaks = 0.3},
-	&"plates_dark": {tex = "MetalPlates006", s = 0.6, tint = Color(0.8, 0.8, 0.8), grime = 0.4},
-	&"corrugated": {tex = "CorrugatedSteel005", s = 0.5, tint = Color(0.8, 0.8, 0.8), grime = 0.2},
-	&"tiles_white": {tex = "Tiles107", s = 0.55, metal_mul = 0.0, tint = Color(0.86, 0.88, 0.86), grime = 0.7, leaks = 0.5, wet = 0.0, puddles = 0.12, rough_add = 0.12},
-	&"tiles_checker": {tex = "Tiles074", s = 0.45, metal_mul = 0.0, tint = Color(0.8, 0.78, 0.74), contrast = 0.75, grime = 0.5, wet = 0.0, puddles = 0.06, rough_add = 0.12},
-	# --- metals & paints for props
-	&"stainless": {tex = "Metal009", s = 0.8, rough_mul = 1.35, grime = 0.15},
-	&"galv": {tex = "Metal024", s = 0.8, tint = Color(0.85, 0.85, 0.85), grime = 0.2, rough_add = 0.15},
+	&"plates": {tex = "MetalPlates009", s = 0.5, tint = Color(0.62, 0.62, 0.61), grime = 0.35, leaks = 0.15},
+	&"plates_dark": {tex = "MetalPlates006", s = 0.6, tint = Color(0.7, 0.7, 0.7), grime = 0.35},
+	&"corrugated": {tex = "CorrugatedSteel005", s = 0.5, tint = Color(0.66, 0.66, 0.66), grime = 0.2},
+	&"tiles_white": {tex = "Tiles107", s = 0.55, metal_mul = 0.0, tint = Color(0.62, 0.64, 0.62), grime = 0.5, leaks = 0.2, wet = 0.0, puddles = 0.0, rough_add = 0.28},
+	&"tiles_checker": {tex = "Tiles074", s = 0.45, metal_mul = 0.0, tint = Color(0.7, 0.68, 0.64), contrast = 0.7, grime = 0.4, wet = 0.0, puddles = 0.0, rough_add = 0.28},
+	# --- metals & paints for props (paint chips toned down: full-contrast chips read as black blotches)
+	&"stainless": {tex = "Metal009", s = 0.8, rough_mul = 1.35, rough_add = 0.05, grime = 0.15},
+	&"galv": {tex = "Metal024", s = 0.8, tint = Color(0.78, 0.78, 0.78), grime = 0.2, rough_add = 0.18},
 	&"metal_rusty": {tex = "Metal022", s = 0.7, grime = 0.2},
-	&"pipe_paint": {tex = "PaintedMetal012", s = 1.0, tint = Color(0.9, 0.9, 0.88), grime = 0.0, leaks = 0.2, rough_add = 0.12},
-	&"paint_red": {tex = "PaintedMetal004", s = 0.8, grime = 0.2},
-	&"paint_blue": {tex = "PaintedMetal002", s = 0.8, tint = Color(0.75, 0.8, 0.85), grime = 0.2},
-	&"paint_yellow": {tex = "PaintedMetal001", s = 0.8, tint = Color(0.9, 0.85, 0.75), grime = 0.25},
-	&"paint_green": {tex = "PaintedMetal006", s = 0.6, tint = Color(0.75, 0.82, 0.78), grime = 0.4, leaks = 0.4},
-	&"paint_black": {tex = "PaintedMetal012", s = 0.8, tint = Color(0.09, 0.09, 0.09), grime = 0.3, rough_add = -0.1},
-	&"paint_grey": {tex = "PaintedMetal012", s = 0.6, tint = Color(0.38, 0.39, 0.39), grime = 0.4},
+	&"pipe_paint": {tex = "PaintedMetal012", s = 1.0, tint = Color(0.74, 0.74, 0.72), contrast = 0.5, grime = 0.0, leaks = 0.1, rough_add = 0.15, wear = 1.0},
+	&"paint_red": {tex = "PaintedMetal004", s = 0.8, contrast = 0.7, tint = Color(0.85, 0.82, 0.8), grime = 0.2, rough_add = 0.08, wear = 1.0},
+	&"paint_blue": {tex = "PaintedMetal002", s = 0.8, contrast = 0.7, tint = Color(0.62, 0.68, 0.74), grime = 0.2, rough_add = 0.08, wear = 1.0},
+	&"paint_yellow": {tex = "PaintedMetal001", s = 0.8, contrast = 0.7, tint = Color(0.82, 0.76, 0.64), grime = 0.25, rough_add = 0.08, wear = 1.0},
+	&"paint_green": {tex = "PaintedMetal006", s = 0.6, contrast = 0.7, tint = Color(0.62, 0.7, 0.65), grime = 0.3, leaks = 0.2, rough_add = 0.08, wear = 1.0},
+	&"paint_black": {tex = "PaintedMetal012", s = 0.8, contrast = 0.5, tint = Color(0.09, 0.09, 0.09), grime = 0.2, rough_add = 0.05, wear = 1.0},
+	&"paint_grey": {tex = "PaintedMetal012", s = 0.6, contrast = 0.6, tint = Color(0.34, 0.35, 0.35), grime = 0.3, rough_add = 0.08, wear = 1.0},
 	# --- other materials
 	&"wood": {tex = "Wood089", s = 0.9, metal_mul = 0.0, grime = 0.2},
 	&"fabric": {tex = "Fabric030", s = 1.6, metal_mul = 0.0, grime = 0.3, specular = 0.3},
 	&"leather": {tex = "Leather026", s = 1.2, metal_mul = 0.0, tint = Color(0.55, 0.32, 0.22), grime = 0.2},
 	&"rubber": {tex = "Rubber004", s = 1.0, metal_mul = 0.0, tint = Color(0.35, 0.35, 0.35), grime = 0.2},
 	&"plastic": {tex = "Plastic010", s = 1.0, metal_mul = 0.0, grime = 0.3, rough_add = 0.1},
-	&"cardboard": {tex = "Plastic010", s = 1.0, metal_mul = 0.0, tint = Color(0.55, 0.42, 0.28), rough_add = 0.5, grime = 0.2, specular = 0.2},
+	&"cardboard": {tex = "Plastic010", s = 1.0, metal_mul = 0.0, tint = Color(0.5, 0.39, 0.26), rough_add = 0.5, grime = 0.2, specular = 0.2},
 	# --- frozen hold variants
-	&"wall_frost": {tex = "PaintedMetal012", s = 0.75, contrast = 0.25, nd = 0.4, tint = Color(0.7, 0.75, 0.78), grime = 0.3, leaks = 0.4, frost = 0.85, metal_mul = 0.35, rough_add = 0.15, specular = 0.35},
-	&"floor_frost": {tex = "DiamondPlate003", s = 0.9, tint = Color(0.6, 0.62, 0.64), grime = 0.3, frost = 0.65, wet = 0.0, puddles = 0.0},
-	&"steel_frost": {tex = "MetalPlates009", s = 0.5, tint = Color(0.7, 0.72, 0.75), frost = 0.9},
+	&"wall_frost": {tex = "PaintedMetal012", s = 0.75, contrast = 0.25, nd = 0.4, tint = Color(0.62, 0.66, 0.69), grime = 0.2, leaks = 0.2, frost = 0.85, metal_mul = 0.35, rough_add = 0.15, specular = 0.35},
+	&"floor_frost": {tex = "DiamondPlate003", s = 0.9, tint = Color(0.56, 0.58, 0.6), grime = 0.3, frost = 0.65, wet = 0.0, puddles = 0.0},
+	&"steel_frost": {tex = "MetalPlates009", s = 0.5, tint = Color(0.66, 0.68, 0.71), frost = 0.9},
 	&"cardboard_frost": {tex = "Plastic010", s = 1.0, metal_mul = 0.0, tint = Color(0.5, 0.4, 0.28), rough_add = 0.5, frost = 0.7, specular = 0.2},
 	&"ice": {tex = "Ice002", s = 0.6, metal_mul = 0.0, tint = Color(0.75, 0.85, 0.9), desat = 0.7, rough_mul = 0.6, rough_add = 0.1, grime = 0.0},
 }
+
+static var _decks: Array = []
 
 var _cache := {}
 var _noise: Texture2D
@@ -97,6 +99,25 @@ func get_mat(mat_name: StringName) -> Material:
 ## A private copy (e.g. for flickering emissives).
 func unique(mat_name: StringName) -> Material:
 	return get_mat(mat_name).duplicate()
+
+
+## Floor heights of every deck in the ship (sorted, padded to 8 with -1000) for the shader's
+## grime line, leaks and wall band. Read from the zone files once.
+static func deck_heights() -> Array:
+	if _decks.is_empty():
+		var ys := {}
+		for zi in ZoneDefs.count():
+			for l: Dictionary in ZoneDefs.zone(zi).get("layers", []):
+				ys[snappedf(float(l.get("y", 0.0)), 0.01)] = true
+		var arr := ys.keys()
+		arr.sort()
+		if arr.size() > 8:
+			push_warning("MatLib: more than 8 deck heights, the highest are ignored by the surface shader")
+			arr = arr.slice(0, 8)
+		while arr.size() < 8:
+			arr.append(-1000.0)
+		_decks = arr
+	return _decks
 
 
 static func tex(id: String, map: String) -> Texture2D:
@@ -136,6 +157,12 @@ func _surface(d: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("wetness", d.get("wet", 0.0))
 	m.set_shader_parameter("puddles", d.get("puddles", 0.0))
 	m.set_shader_parameter("specular_amt", d.get("specular", 0.5))
+	var decks := deck_heights()
+	m.set_shader_parameter("decks_a", Vector4(decks[0], decks[1], decks[2], decks[3]))
+	m.set_shader_parameter("decks_b", Vector4(decks[4], decks[5], decks[6], decks[7]))
+	m.set_shader_parameter("wear_patches", d.get("wear", 0.0))
+	m.set_shader_parameter("band_h", d.get("band", 0.0))
+	m.set_shader_parameter("band_color", d.get("band_col", Color(0.3, 0.33, 0.31)))
 	var frost: float = d.get("frost", 0.0)
 	m.set_shader_parameter("frost", frost)
 	if frost > 0.0:
@@ -211,12 +238,9 @@ func _special(mat_name: StringName) -> Material:
 		&"bulb_cold":
 			return _emissive(ShipBuilder.LIGHT_COL, 8.0)
 		&"screen":
-			var sc := StandardMaterial3D.new()
-			sc.albedo_color = Color(0.02, 0.03, 0.03)
-			sc.emission_enabled = true
-			sc.emission = ShipBuilder.LIGHT_COL
-			sc.emission_energy_multiplier = 0.9
-			sc.roughness = 0.3
+			var sc := ShaderMaterial.new()
+			sc.shader = load("res://shaders/monitor_screen.gdshader")
+			sc.set_shader_parameter("tint", ShipBuilder.LIGHT_COL)
 			return sc
 		&"lamp_red":
 			return _emissive(Color(1.0, 0.08, 0.04), 6.0)

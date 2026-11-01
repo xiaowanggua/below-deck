@@ -161,7 +161,7 @@
 		{"id": "i73", "type": "puddle", "layer": 0, "pos": [-2, -30, -60], "yaw": 70, "seed": 152708505, "p": {"size": 2}},
 		{"id": "i74", "type": "pipe_run", "layer": 0, "pos": [5.8, -23.5, -71.8], "yaw": 0, "seed": 253217374, "p": {"pts": [[0, 0, 0], [0, 0, 17.6]], "r": 0.12, "mat": "paint_green", "ceil": 0.3, "step": 1.6, "flanges": true, "tint": []}},
 		{"id": "i75", "type": "pipe_run", "layer": 0, "pos": [5.62, -23.55, -71.8], "yaw": 0, "seed": 1909486769, "p": {"pts": [[0, 0, 0], [0, 0, 17.6]], "r": 0.06, "mat": "pipe_paint", "ceil": 0.35, "step": 1.6, "flanges": true, "tint": []}},
-		{"id": "i76", "type": "fog_volume", "layer": 0, "pos": [-1, -28.7, -63], "yaw": 0, "seed": 1534048455, "p": {"size": [14, 3, 18], "density": 0.04, "albedo": [0.85, 0.88, 0.88], "falloff": 1, "edge": 0.1}},
+		{"id": "i76", "type": "fog_volume", "layer": 0, "pos": [-1, -28.7, -63], "yaw": 0, "seed": 1534048455, "p": {"size": [14, 3, 18], "density": 0.018, "albedo": [0.85, 0.88, 0.88], "falloff": 1, "edge": 0.1}},
 		{"id": "i77", "type": "cage_lamp", "layer": 1, "pos": [-7.88, -23.7, -63], "yaw": 90, "seed": 759069152, "p": {"energy": 1.1, "range": 6, "shadow": false, "mode": "on", "ceiling": false}}
 	],
 	"tips": {

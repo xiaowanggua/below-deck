@@ -68,7 +68,7 @@ func _setup_light() -> void:
 	_edit_env.background_color = Color(0.05, 0.07, 0.08)
 	_edit_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_edit_env.ambient_light_color = Color(0.62, 0.68, 0.7)
-	_edit_env.ambient_light_energy = 0.9
+	_edit_env.ambient_light_energy = 1.3
 	_edit_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_edit_env.ssao_enabled = true
 	_edit_env.ssao_radius = 1.2
@@ -79,7 +79,7 @@ func _setup_light() -> void:
 	add_child(_env)
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-58, 35, 0)
-	_sun.light_energy = 0.75
+	_sun.light_energy = 1.0
 	_sun.light_color = Color(0.95, 0.98, 1.0)
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 60.0
