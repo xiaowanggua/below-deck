@@ -4,15 +4,15 @@ shader_type canvas_item;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform float distortion = 0.03;
-uniform float ca_amount = 0.0028;
-uniform float sharpen = 0.3;
+uniform float ca_amount = 0.0016;
+uniform float sharpen = 0.06;
 uniform vec3 lift = vec3(0.004, 0.012, 0.016);
 uniform vec3 gamma = vec3(1.0, 1.0, 1.02);
 uniform vec3 gain = vec3(1.03, 1.0, 0.95);
 uniform float saturation = 0.78;
-uniform float contrast = 1.07;
-uniform float vignette = 0.5;
-uniform float grain = 0.05;
+uniform float contrast = 1.03;
+uniform float vignette = 0.34;
+uniform float grain = 0.032;
 uniform float fade = 0.0;
 uniform vec3 fade_color : source_color = vec3(0.0);
 uniform float flash = 0.0;
@@ -100,7 +100,7 @@ void fragment() {
 
 	// vignette (elliptical, slightly stronger at the bottom like a matte box)
 	float v = smoothstep(0.95, 0.2, length(ca * vec2(0.9, 1.05) + vec2(0.0, 0.03)));
-	col *= mix(1.0, v, vignette + monster * 0.25);
+	col *= mix(1.0, v, vignette + monster * 0.1);
 	float edge = 1.0 - v;
 	col = mix(col, col * vec3(0.62, 0.3, 0.28), clamp(veil * edge * 1.4, 0.0, 1.0));
 	float beat = 0.6 + 0.4 * sin(TIME * 9.0);

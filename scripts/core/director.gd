@@ -108,7 +108,7 @@ func _tutorial_tick() -> void:
 	var gx := int(floor((p.x - ZoneDefs.X0) / ZoneDefs.S))
 	var gz := int(floor((p.z - ZoneDefs.Z0) / ZoneDefs.S)) - int(z.row0)
 	var room := ZoneDefs.char_at(cur, float(z.layers[0].y), gx, gz + int(z.row0))
-	var tips: Dictionary = z.get("tips", {})
+	var tips := _tip_set(z, "tips")
 	if tips.has(room) and not _tips_shown.has(room):
 		_tips_shown[room] = true
 		tip.emit(tips[room])
@@ -315,10 +315,23 @@ func _door_mid(d: Node3D) -> Vector3:
 	return d.global_position + d.global_basis.x * float(d.get(&"width")) * 0.5 + Vector3(0, 1.1, 0)
 
 
+## A zone may carry `<key>_touch` variants of its tips for the on-screen controls (no keys to
+## name on a phone); they override one room at a time.
+func _tip_set(z: Dictionary, key: String) -> Dictionary:
+	var base: Dictionary = z.get(key, {})
+	var over: Dictionary = z.get(key + "_touch", {})
+	if not Game.touch or over.is_empty():
+		return base
+	var out := base.duplicate()
+	for k in over:
+		out[k] = over[k]
+	return out
+
+
 func _event_tip(key: String) -> void:
 	if not in_tutorial():
 		return
-	var ev: Dictionary = (ZoneDefs.ZONES[cur] as Dictionary).get("event_tips", {})
+	var ev := _tip_set(ZoneDefs.ZONES[cur] as Dictionary, "event_tips")
 	if ev.has(key) and not _tips_shown.has("ev_" + key):
 		_tips_shown["ev_" + key] = true
 		tip.emit(ev[key])

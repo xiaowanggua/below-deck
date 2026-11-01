@@ -17,6 +17,8 @@ var _low := 0.0
 var _menu: Control
 var _menu_on := false
 var _pause: Control
+var _touch_layer: CanvasLayer
+var _touch: Control
 var _last_blood := 0.0
 var _blood_seed := 0.0
 
@@ -26,13 +28,15 @@ func _ready() -> void:
 	_on_quality(Game.quality)
 	director.state_changed.connect(func(s: String) -> void:
 		if s == "play":
-			_fade = maxf(_fade, 0.6))
+			_fade = maxf(_fade, 0.6)
+			_collect_lights())
+	director.zone_entered.connect(func(_z: int) -> void: _collect_lights())
 	if Game.menu:
 		_show_menu()
 	else:
 		director.start(ship, player)
-	for l in find_children("*", "Light3D", true, false):
-		l.add_to_group(&"_all_lights")
+	if Game.touch:
+		_make_touch()
 
 
 ## Title screen over a live shot of the hold (built now, reused by the game).
@@ -63,12 +67,28 @@ func _show_menu() -> void:
 		get_tree().quit()
 
 
+## On-screen controls: a phone gets a floating stick, one context button and two small keys
+## over the same game.
+func _make_touch() -> void:
+	get_tree().quit_on_go_back = false          # back opens the pause menu instead of quitting
+	_touch_layer = CanvasLayer.new()
+	_touch_layer.layer = 9
+	add_child(_touch_layer)
+	_touch = preload("res://scripts/ui/touch_controls.gd").new()
+	_touch.set(&"main", self)
+	_touch.set(&"mouse_drive", not OS.has_feature("mobile"))
+	_touch_layer.add_child(_touch)
+	_touch_layer.visible = not _menu_on
+
+
 func _on_menu_chosen(skip_tutorial: bool) -> void:
 	Game.tutorial = not skip_tutorial
 	await get_tree().create_timer(0.45).timeout
 	_menu.call(&"clear_stage")
 	_menu.get_parent().queue_free()
 	_menu_on = false
+	if _touch_layer:
+		_touch_layer.visible = true
 	_fade = 1.0
 	$HUDLayer.visible = true
 	player.set_physics_process(true)
@@ -76,10 +96,14 @@ func _on_menu_chosen(skip_tutorial: bool) -> void:
 	director.start(ship, player)
 
 
-func _toggle_pause() -> void:
+func toggle_pause() -> void:
 	if _pause:
 		_close_pause()
 		return
+	if _touch:
+		_touch.call(&"release_all")
+	if _touch_layer:
+		_touch_layer.visible = false
 	var layer := CanvasLayer.new()
 	layer.layer = 6
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -104,12 +128,25 @@ func _close_pause() -> void:
 		_pause = null
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if _touch_layer and not _menu_on:
+		_touch_layer.visible = true
+
+
+## Android's back button: pause instead of quitting, and back out of the pause menu.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _pause:
+			_close_pause()
+		elif _menu_on:
+			get_tree().quit()
+		elif director and director.state in ["play", "fail"]:
+			toggle_pause()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 		if not _menu_on and director.state in ["play", "fail"]:
-			_toggle_pause()
+			toggle_pause()
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed(&"letterbox"):
@@ -143,17 +180,46 @@ func _process(delta: float) -> void:
 	_last_blood = bl
 	m.set_shader_parameter("blood", bl)
 	m.set_shader_parameter("blood_seed", _blood_seed)
-	env.tonemap_exposure = lerpf(1.05, 1.32, _monster)
+	env.tonemap_exposure = lerpf(1.12, 1.38, _monster)
 
 
-## F9 cycles: 2 = cinematic (everything), 1 = balanced, 0 = fast.
+## F9 (or the pause menu) cycles: 2 = cinematic, 1 = balanced, 0 = fast. Every level keeps the
+## soft look — TAA, SSAO and the volumetric fog stay on; what changes is the indirect light
+## (SDFGI + SSR -> SSIL -> plain ambient, raised to make up for it) and the render scale.
 func _on_quality(level: int) -> void:
-	env.sdfgi_enabled = level >= 1
-	env.ssil_enabled = level >= 2
+	var vp := get_viewport()
+	env.sdfgi_enabled = level >= 2
+	env.ssil_enabled = level >= 1
 	env.ssr_enabled = level >= 1
 	env.ssao_enabled = true
 	env.volumetric_fog_enabled = true
-	var fade: float = [7.0, 10.0, 12.0][level]
-	for l in get_tree().get_nodes_in_group(&"_all_lights"):
-		(l as Light3D).distance_fade_shadow = fade
-	get_viewport().positional_shadow_atlas_size = [2048, 4096, 4096][level]
+	env.ambient_light_energy = [1.15, 0.8, 0.5][level]
+	vp.use_taa = true
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.scaling_3d_scale = [0.72, 0.8, 0.9][level]
+	vp.positional_shadow_atlas_size = [2048, 4096, 4096][level]
+	_collect_lights()
+
+
+## Every light built so far follows the current shadow distance, and only the strongest ones keep
+## their shadow map on the lower presets (each shadowed omni is six render passes, and the ship has
+## ~160 lights). Zones stream in, so this runs again whenever one is entered.
+func _collect_lights() -> void:
+	var fade: float = [7.0, 10.0, 12.0][Game.quality]
+	var budget: int = [12, 24, 999][Game.quality]
+	var lights := find_children("*", "Light3D", true, false)
+	# rank by energy: the ceiling spots and door lamps are what you actually see lit
+	var ranked := lights.duplicate()
+	ranked.sort_custom(func(a: Node, b: Node) -> bool:
+		return (a as Light3D).light_energy > (b as Light3D).light_energy)
+	var rank := {}
+	for i in ranked.size():
+		rank[ranked[i]] = i
+	for l in lights:
+		var li := l as Light3D
+		li.add_to_group(&"_all_lights")
+		li.distance_fade_shadow = fade
+		if not li.has_meta(&"base_shadow"):
+			li.set_meta(&"base_shadow", li.shadow_enabled)
+		var keep := li is DirectionalLight3D or int(rank.get(li, 999)) < budget
+		li.shadow_enabled = bool(li.get_meta(&"base_shadow")) and keep

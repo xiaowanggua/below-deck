@@ -6,14 +6,18 @@ extends Node
 
 signal quality_changed(level: int)
 
-var quality := 2                       ## 0 low, 1 medium, 2 high
+var quality := 2                       ## 0 fast, 1 balanced, 2 cinematic (phones start at 0)
 var player: Node3D
 var director: Node
 var all_zones := false                 ## debug: build every zone at start
 var tutorial := true                   ## start on the training deck (--notutorial skips it)
 var menu := true                       ## title screen first (off for tests and shots)
 var cover_path := ""                   ## --cover=out.png: render the title art without items
+var mobile := false                    ## a phone/tablet build: touch controls and the fast preset
+var touch := false                     ## on-screen controls (phones; --touch forces them on desktop)
 var shot_eye := -1.0                   ## debug: camera height override for screenshots
+var quality_set := false               ## --quality=N was given (wins over the phone default)
+var show_fps := false                  ## --fps / F3: frame counter in the corner
 var _shots: Array = []
 var _shot_dir := "user://screenshots"
 var _settle := 150
@@ -21,11 +25,19 @@ var _settle := 150
 
 func _enter_tree() -> void:
 	_setup_input()
+	mobile = OS.has_feature("mobile")
+	touch = mobile
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _ready() -> void:
 	_parse_args()
+	if mobile:
+		# a phone gets the fast preset and half the physics ticks; the pause menu can raise the
+		# quality again if the device can take more
+		if not quality_set:
+			quality = 0
+		Engine.physics_ticks_per_second = 60
 	if _shots.is_empty():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
@@ -69,12 +81,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		save_screenshot("shot_%d" % Time.get_ticks_msec())
 	elif event.is_action_pressed(&"quality"):
 		set_quality((quality + 1) % 3)
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F3:
+		show_fps = not show_fps
 
 
 func set_quality(level: int) -> void:
 	quality = level
 	var vp := get_viewport()
-	vp.scaling_3d_scale = [0.6, 0.7, 0.77][level]
+	vp.scaling_3d_scale = [0.72, 0.8, 0.9][level]
 	quality_changed.emit(level)
 
 
@@ -110,6 +124,17 @@ func _parse_args() -> void:
 			tutorial = false
 		elif a == "--notutorial":
 			tutorial = false
+		elif a == "--fps":
+			show_fps = true
+		elif a == "--touch":
+			touch = true
+		elif a == "--mobile":
+			# desktop QA for the phone path: fast preset, 60 Hz, touch controls
+			mobile = true
+			touch = true
+		elif a.begins_with("--quality="):
+			quality = clampi(int(a.trim_prefix("--quality=")), 0, 2)
+			quality_set = true
 		elif a.begins_with("--shoteye="):
 			shot_eye = float(a.trim_prefix("--shoteye="))
 		elif a == "--perf":

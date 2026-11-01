@@ -117,6 +117,13 @@ func _key(pos: Vector2, label: String, a: float) -> void:
 	draw_string(font, pos + Vector2(-5, 6), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(COL, 0.9 * a))
 
 
+## A finger tapping: what a key glyph means on a phone.
+func _tap_glyph(pos: Vector2, a: float) -> void:
+	_ring(pos, 11.0, 1.6, Color(COL, 0.75 * a))
+	draw_circle(pos, 3.2, Color(COL, 0.85 * a))
+	_ring(pos, 18.0, 1.2, Color(COL, 0.28 * a), -PI * 0.5, PI * 0.5, 16)
+
+
 func _digits(pos: Vector2, s: String, size: int, col: Color) -> void:
 	draw_string(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
@@ -185,6 +192,8 @@ func _draw() -> void:
 		_draw_fail(sz)
 	if _win_a > 0.0:
 		_draw_win(sz)
+	if Game.show_fps:
+		_digits(Vector2(sz.x * 0.5 - 14.0, 30.0), "%d" % Engine.get_frames_per_second(), 20, Color(COL, 0.65))
 
 
 func _draw_damage(sz: Vector2) -> void:
@@ -235,25 +244,29 @@ func _draw_reticle(p: Node, c: Vector2) -> void:
 						draw_line(c + Vector2(cos(ang), sin(ang)) * r, c + Vector2(cos(ang + 0.3), sin(ang + 0.3)) * (r - 5.0), Color(FLESH.lightened(0.3), a), 2.0, true)
 					if _possess_seen < 400:
 						_possess_seen += 1
-						_mouse_glyph(c + Vector2(40, 0), a)
+						if not Game.touch:
+							_mouse_glyph(c + Vector2(40, 0), a)
 			"vent":
 				var r2 := Rect2(c + Vector2(26, -9), Vector2(24, 18))
 				draw_rect(r2, Color(COL, 0.8 * a), false, 1.4)
 				for i in 4:
 					draw_line(r2.position + Vector2(3, 4 + i * 3.5), r2.position + Vector2(21, 4 + i * 3.5), Color(COL, 0.7 * a), 1.0)
-				_key(c + Vector2(64, 0), "E", a)
+				if not Game.touch:
+					_key(c + Vector2(64, 0), "E", a)
 			"door":
 				var r3 := Rect2(c + Vector2(28, -12), Vector2(15, 24))
 				draw_rect(r3, Color(COL, 0.8 * a), false, 1.4)
 				draw_circle(r3.position + Vector2(11, 13), 1.6, Color(COL, a))
-				_key(c + Vector2(60, 0), "E", a)
+				if not Game.touch:
+					_key(c + Vector2(60, 0), "E", a)
 			"console":
 				var r4 := Rect2(c + Vector2(26, -11), Vector2(24, 16))
 				draw_rect(r4, Color(COL, 0.8 * a), false, 1.4)
 				for i in 3:
 					draw_line(r4.position + Vector2(4, 4 + i * 4), r4.position + Vector2(4 + 6 + i * 4, 4 + i * 4), Color(COL, 0.7 * a), 1.2)
 				draw_line(c + Vector2(30, 9), c + Vector2(46, 9), Color(COL, 0.8 * a), 2.0)
-				_key(c + Vector2(64, 0), "E", a)
+				if not Game.touch:
+					_key(c + Vector2(64, 0), "E", a)
 			"under_fire":
 				# a door crossed out by a bullet: not while they're shooting at you
 				var r5 := Rect2(c + Vector2(28, -12), Vector2(15, 24))
@@ -429,14 +442,15 @@ func _draw_host(p: Node, sz: Vector2) -> void:
 		var x0 := dc.x - 5.0 + i * 5.0 + push
 		var cc := Color(COL, (0.9 if ready else 0.3) * a)
 		draw_polyline(PackedVector2Array([Vector2(x0 - 2.0, dc.y - 5.0), Vector2(x0 + 2.5, dc.y), Vector2(x0 - 2.0, dc.y + 5.0)]), cc, 1.8, true)
-	_mouse_glyph_r(dc + Vector2(0, 24), 0.7 * a * (1.0 if ready else 0.4))
+	if not Game.touch:
+		_mouse_glyph_r(dc + Vector2(0, 24), 0.7 * a * (1.0 if ready else 0.4))
 	# holster
 	var holster_empty: bool = (p.get(&"host") as Crew).body.holster_empty if p.get(&"host") else false
 	_pistol(base + Vector2(92, 2), 8.0, Color(COL, (0.25 if holster_empty else 0.7) * a), not holster_empty)
 	if holster_empty:
 		draw_line(base + Vector2(82, 10), base + Vector2(102, -6), Color(RED, 0.8 * a), 1.5)
 	# a strike would land: hold-and-release glyph by the reticle
-	if p.get(&"attack_phase") == "" and _in_reach(p):
+	if p.get(&"attack_phase") == "" and _in_reach(p) and not Game.touch:
 		_mouse_glyph(sz * 0.5 + Vector2(40, 0), a)
 	# swipe arc
 	if _arc_a > 0.0:
@@ -516,7 +530,10 @@ func _draw_fail(sz: Vector2) -> void:
 	if Game.director and float(Game.director.get(&"_fail_t")) > 1.0:
 		_ring(c + Vector2(-20, 50), 10.0, 2.0, Color(COL, a), 0.4, TAU - 0.4, 20)
 		draw_line(c + Vector2(-20 + 10 * cos(0.4), 50 + 10 * sin(0.4)), c + Vector2(-20 + 10 * cos(0.4) + 4, 50 + 10 * sin(0.4) - 6), Color(COL, a), 2.0)
-		_key(c + Vector2(14, 50), "R", a)
+		if Game.touch:
+			_tap_glyph(c + Vector2(14, 50), a)
+		else:
+			_key(c + Vector2(14, 50), "R", a)
 
 
 func _draw_win(sz: Vector2) -> void:

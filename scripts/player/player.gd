@@ -294,14 +294,63 @@ func danger() -> float:
 
 # ------------------------------------------------------------------ input
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not alive:
+## Virtual (touch) input. The on-screen stick and button drive these instead of the real devices;
+## they are ORed with the actions, so the same code path serves keyboard/mouse and a phone.
+## A virtual press is latched until the player reads it, so nothing is lost between a touch event
+## (idle frame) and the physics tick that acts on it.
+var pad := Vector2.ZERO           ## -1..1 stick, +x right, +y back
+var _virt := {}                   ## action -> held now
+var _virt_edge := {}              ## action -> pressed since the last read
+
+
+func touch_press(action: StringName) -> void:
+	_virt[action] = true
+	_virt_edge[action] = true
+
+
+func touch_release(action: StringName) -> void:
+	_virt.erase(action)
+
+
+## The stick, as -1..1 (+x right, +y back).
+func touch_stick(v: Vector2) -> void:
+	pad = v.limit_length(1.0)
+
+
+func touch_clear() -> void:
+	_virt.clear()
+	_virt_edge.clear()
+	pad = Vector2.ZERO
+
+
+## Turn the camera by a pixel delta (touch drag, or the mouse).
+func look(rel: Vector2) -> void:
+	if not alive or transition_t >= 0.0:
 		return
+	var sens := mouse_sensitivity * (0.35 if possess_t >= LATCH_TIME else 1.0)
+	_yaw -= rel.x * sens
+	_pitch = clampf(_pitch - rel.y * sens, deg_to_rad(-80), deg_to_rad(80))
+
+
+func _held(action: StringName) -> bool:
+	return bool(_virt.get(action, false)) or Input.is_action_pressed(action)
+
+
+func _just(action: StringName) -> bool:
+	if bool(_virt_edge.get(action, false)):
+		_virt_edge.erase(action)
+		return true
+	return Input.is_action_just_pressed(action)
+
+
+func _move() -> Vector2:
+	var v := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	return (v + pad).limit_length(1.0)
+
+
+func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var m := event as InputEventMouseMotion
-		var sens := mouse_sensitivity * (0.35 if possess_t >= LATCH_TIME else 1.0)
-		_yaw -= m.relative.x * sens
-		_pitch = clampf(_pitch - m.relative.y * sens, deg_to_rad(-80), deg_to_rad(80))
+		look((event as InputEventMouseMotion).relative)
 
 
 func _interact() -> void:
@@ -354,10 +403,10 @@ func _physics_process(delta: float) -> void:
 			in_duct = true
 	duct_time = duct_time + delta if in_duct else 0.0
 	_sense.light_energy = move_toward(_sense.light_energy, 0.12 if in_duct else 0.0, delta * 0.3)
-	if Input.is_action_just_pressed(&"cancel") and attack_phase == "aim":
+	if _just(&"cancel") and attack_phase == "aim":
 		attack_phase = ""
 		viewmodel.call(&"aim", 0.0)
-	if Input.is_action_just_pressed(&"interact"):
+	if _just(&"interact"):
 		_interact()
 	if transition_t >= 0.0:
 		_transition_tick(delta)
@@ -373,14 +422,14 @@ func _physics_process(delta: float) -> void:
 		return
 	if _pounce_grace > 0.0:
 		_pounce_grace -= delta
-		if form == "host" and Input.is_action_just_pressed(&"primary") and attack_phase == "":
+		if form == "host" and attack_phase == "" and _just(&"primary"):
 			_pounce_strike()
-	if form == "host" and Input.is_action_just_pressed(&"dash"):
+	if form == "host" and _just(&"dash"):
 		_start_dash()
-	var input := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	var input := _move()
 	var wish := Basis(Vector3.UP, _yaw_s) * Vector3(input.x, 0, input.y)
 	var busy := attack_phase in ["windup", "sweep"] or console_t > 0.0
-	var fast := Input.is_action_pressed(&"sprint") and input.length() > 0.1 and not exhausted and not busy
+	var fast := _held(&"sprint") and input.length() > 0.1 and not exhausted and not busy
 	if fast:
 		stamina = maxf(stamina - delta / SPRINT_SECONDS, 0.0)
 		regen_t = 0.5
@@ -483,7 +532,7 @@ func _monster_tick(_delta: float) -> void:
 		var t := _interact_target()
 		if t and not vent_hint:
 			hint = "door" if t.get(&"style") == "plain" else "no_hands"
-	if Input.is_action_just_pressed(&"primary") and candidate and block_reason == "":
+	if _just(&"primary") and candidate and block_reason == "":
 		_start_possess(candidate)
 
 
@@ -567,7 +616,7 @@ func _possess_tick(delta: float) -> void:
 			wc.confirm_monster(global_position)
 			if not wc in _witnesses:
 				_witnesses.append(wc)
-	if not Input.is_action_pressed(&"primary"):
+	if not _held(&"primary"):
 		_interrupt_possess()
 		return
 	if possess_t >= POSSESS_TIME:
@@ -645,7 +694,7 @@ func _host_tick(delta: float, hs: float) -> void:
 
 
 func _console_tick(delta: float, t: Node) -> void:
-	var holding := Input.is_action_pressed(&"interact") and t != null and t.is_in_group(&"console") and attack_phase == ""
+	var holding := _held(&"interact") and t != null and t.is_in_group(&"console") and attack_phase == ""
 	if holding and under_fire():
 		_deny()
 		holding = false
@@ -667,7 +716,7 @@ func console_progress() -> float:
 func _attack_tick(delta: float) -> void:
 	match attack_phase:
 		"":
-			if (Input.is_action_just_pressed(&"primary") or _queued) and console_t <= 0.0:
+			if (_just(&"primary") or _queued) and console_t <= 0.0:
 				_queued = false
 				attack_phase = "aim"
 				attack_side = 1 - attack_side
@@ -676,7 +725,7 @@ func _attack_tick(delta: float) -> void:
 				viewmodel.call(&"set_style", attack_style)
 				viewmodel.call(&"aim", 1.0, attack_side)
 		"aim":
-			if not Input.is_action_pressed(&"primary"):
+			if not _held(&"primary"):
 				attack_phase = "windup"
 				attack_t = 0.0
 				# every swing tears the body a little more; it never kills it
@@ -702,7 +751,7 @@ func _attack_tick(delta: float) -> void:
 		"recover":
 			attack_t += delta
 			viewmodel.call(&"recover", attack_t / RECOVER, attack_side)
-			if Input.is_action_just_pressed(&"primary"):
+			if _just(&"primary"):
 				_queued = true
 			# a queued strike cuts the recovery short
 			if attack_t >= RECOVER or (_queued and attack_t >= RECOVER * 0.45):
@@ -870,7 +919,7 @@ func _dash_tick(delta: float) -> void:
 		host.global_position = global_position
 		host.rotation.y = _yaw_s
 		host.body.set_speed(6.0)
-		if Input.is_action_just_pressed(&"primary"):
+		if _just(&"primary"):
 			_pounce = true
 	if dash_t >= DASH_TIME:
 		dash_t = -1.0
@@ -986,6 +1035,7 @@ func _die() -> void:
 	_choke.stop()
 	possess_t = -1.0
 	attack_phase = ""
+	touch_clear()
 	Sfx.play_2d("creature_screech", -2.0, 0.8)
 	viewmodel.call(&"die")
 	if Game.director:
@@ -1134,6 +1184,7 @@ func restore(d: Dictionary, pos: Vector3, yaw_deg: float) -> void:
 	dash_t = -1.0
 	_pounce = false
 	_queued = false
+	touch_clear()
 	_dmg_mult = 1.0
 	monster_hp = float(d.get("mhp", MONSTER_HP))
 	blood = 0.0

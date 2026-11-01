@@ -1,6 +1,6 @@
 extends Control
-## Esc menu: pauses the game. Continue / restart from the last checkpoint / back to the title /
-## quit. Keyboard (W/S, Enter, Esc) or mouse.
+## Esc menu: pauses the game. Continue / quality / restart from the last checkpoint / back to the
+## title / quit. Keyboard (W/S, Enter, Esc), mouse or touch.
 
 signal resume
 signal restart
@@ -8,7 +8,7 @@ signal to_title
 
 const COL := Color(0.9, 0.91, 0.88)
 const FLESH := Color(0.62, 0.12, 0.1)
-const ITEMS := ["继续", "重开到存档点", "回到标题", "退出游戏"]
+const QUALITY_NAMES := ["低", "中", "高"]
 
 var sel := 0
 var _t := 0.0
@@ -45,13 +45,18 @@ func _gui_input(event: InputEvent) -> void:
 	accept_event()
 
 
+## Labels are rebuilt each frame: the quality row shows the preset in use.
+func _items() -> Array:
+	return ["继续", "画质：%s" % QUALITY_NAMES[clampi(Game.quality, 0, 2)], "重开到存档点", "回到标题", "退出游戏"]
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 		resume.emit()
 	elif event.is_action_pressed(&"move_forward"):
-		sel = (sel + ITEMS.size() - 1) % ITEMS.size()
+		sel = (sel + _items().size() - 1) % _items().size()
 	elif event.is_action_pressed(&"move_back"):
-		sel = (sel + 1) % ITEMS.size()
+		sel = (sel + 1) % _items().size()
 	elif event is InputEventKey and event.pressed and (event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]):
 		_pick()
 	else:
@@ -62,9 +67,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _pick() -> void:
 	match sel:
 		0: resume.emit()
-		1: restart.emit()
-		2: to_title.emit()
-		3: get_tree().quit()
+		1: Game.set_quality((Game.quality + 1) % 3)
+		2: restart.emit()
+		3: to_title.emit()
+		4: get_tree().quit()
 
 
 func _draw() -> void:
@@ -77,8 +83,9 @@ func _draw() -> void:
 	draw_line(Vector2(sz.x * 0.5 - 30, sz.y * 0.36 + hs * 0.5), Vector2(sz.x * 0.5 + 30, sz.y * 0.36 + hs * 0.5), Color(FLESH.lightened(0.15), 0.8 * _a), 2.0)
 	_rects.clear()
 	var is_ := int(clampf(sz.y * 0.026, 16.0, 34.0))
-	for i in ITEMS.size():
-		var label: String = ITEMS[i]
+	var items := _items()
+	for i in items.size():
+		var label: String = items[i]
 		var w := _cjk.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, is_).x
 		var p := Vector2((sz.x - w) * 0.5, sz.y * 0.46 + i * is_ * 2.1)
 		var on := i == sel

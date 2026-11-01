@@ -17,6 +17,39 @@ Godot 4.7（Forward+ / Jolt）。主场景：`scenes/main.tscn`。远洋货轮�
 | R | 死亡后从检查点重来 | |
 | H / L / F9 / F11 / F12 | HUD / 遮幅 / 画质 / 全屏 / 截图 | |
 
+## 触屏（安卓）
+![触屏控件](docs/touch.jpg)
+
+`Game.touch` 在移动端自动打开（`OS.has_feature("mobile")`），桌面上加 `--touch` 可以预览。控件由 `scripts/ui/touch_controls.gd` 矢量绘制，无文字，和 HUD 同一套线条语言，**平时不占用屏幕**：
+
+- **左半屏任意位置按下**：摇杆就在手指下出现，松手淡出，静止时屏幕上什么都不画。
+- **右半屏拖动**：转视角（比鼠标略快，`look_scale`）。
+- **右下大键**：按当前状态变——本体对着船员按住是夺舍；宿主按住瞄准、松开横扫；面前有门 / 管道 / 控制台时变成操作键（控制台按住时外圈走进度）。
+- **大键左侧小键**：疾跑，点一下切换（键会亮着）——按住的话右手拇指就没法同时转视角了。**大键上方小键**：扑击，只在宿主形态出现，体力不足时变暗。
+- **左上角**暂停；安卓返回键打开暂停菜单（标题页按返回则退出）。
+- 死亡后**点屏幕任意处**从检查点重来。
+- 触屏模式下 HUD 不再画鼠标 / E / R 的按键提示。
+
+输入不是模拟按键，而是走 `Player` 的虚拟输入层（`touch_press` / `touch_release` / `touch_stick` / `look`），与真实键鼠 OR 在一起，所以两种设备共用同一套游戏逻辑。
+
+### 移动端性能
+- 手机上 `Game.quality` 默认 **0（快）**：关掉 SDFGI / SSIL / SSR / SSAO / 体积雾 / TAA（改用 FXAA），阴影距离 7 m，阴影图集 2048，渲染缩放 0.6，3D 缩放用双线性代替 FSR。
+- 物理帧率降到 60 Hz。
+- 暂停菜单里加了**画质**一项，可在 低 / 中 / 高 之间切换（桌面上 F9 仍然有效）。
+- 灯光组 `_all_lights` 改为每次进入区域时重新收集，流式加载出来的灯才会跟着画质改阴影距离（之前只有开局就存在的灯受影响）。
+
+### 导出 APK
+```bash
+godot --headless --path . --export-release "Android" build/android/BelowDeck-release.apk
+godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
+```
+- 只要 JDK 17 + Android `build-tools`（其中只用 `apksigner`），**不需要**完整 SDK、NDK 或 sdkmanager。`build-tools/36.1.0` 解压到 `~/Library/Android/sdk/build-tools/`，再放一个 `platform-tools/adb` 占位文件即可（Godot 只检查它存在）。
+- 编辑器设置里的 `export/android/android_sdk_path` 和 `export/android/java_sdk_path` 必须填；`ANDROID_HOME` / `JAVA_HOME` 都不生效。
+- `project.godot` 里的 `rendering/textures/vram_compression/import_etc2_astc=true` 是 Android 导出的硬性要求；打开后每张贴图会多导出一份 ETC2/ASTC（`.import` 文件会跟着变）。
+- 签名用 `build/android/debug.keystore`（`keytool` 生成，`build/` 已在 `.gitignore` 里）。对外发布前换成自己的 release keystore。
+- 当前配置：只打 arm64-v8a，minSdk 24 / targetSdk 36，横屏 + 沉浸模式，约 200 MB（资源全量打包）。
+- 渲染是 Forward+，需要 Vulkan；很老的机器装不了。
+
 ## 流程
 标题页（开始 / 跳过教程 / 退出）→ 教学关（三个房间：移动、绕背寄生、宿主攻击与控制台开门；结束后黑场进入货舱，必定是本体状态）→ **货舱(12) → 机舱(15)**。货舱出口的水密门只有宿主能操作控制台打开；进入机舱即存检查点，身后的门封死。杀光 27 人即胜利。
 
@@ -53,6 +86,7 @@ Godot 4.7（Forward+ / Jolt）。主场景：`scenes/main.tscn`。远洋货轮�
 
 ## 测试工具
 - `godot --path . -- --qa=res://tools/tutorial_test.gd`：教学关流程测试。`-- --playtest`：正式关卡流程测试（仍是旧的双臂规则，需要更新）。
+- `godot --headless --path . -- --touch --qa=res://tools/touch_test.gd`：触屏控件测试（浮动摇杆、视角、通用键夺舍与横扫、疾跑/扑击小键、暂停）。加 `--mobile` 同时检查手机预设（画质 0、60 Hz）。
 - `godot --path . -- --cover=输出路径.png`：渲染不带菜单的标题画面作为封面；`--notutorial` / `--nomenu` 跳过教学关 / 标题页。
 - `godot --headless --path . res://tools/check_scripts.tscn`：编译检查所有脚本。
 - `godot --headless --path . res://tools/build_test.tscn`：建造四个区并烘焙导航网格，输出耗时。
