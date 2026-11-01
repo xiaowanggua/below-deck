@@ -25,7 +25,7 @@ func _process(_d: float) -> void:
 	if ms > 40.0:
 		var st: String = str(Game.director.get(&"state")) if Game.director else "-"
 		_slow.append("%6.2fs  %6.0f ms  state=%s zones=%s" % [t, ms, st, str((get_tree().current_scene.get_node_or_null("Ship") as Node).get(&"zones").keys()) if get_tree().current_scene and get_tree().current_scene.get_node_or_null("Ship") else "-"])
-	if t > 6.0 and not has_meta(&"started") and get_tree().current_scene and get_tree().current_scene.has_method(&"_on_menu_chosen"):
+	if t > 6.0 and not has_meta(&"started") and get_tree().current_scene and get_tree().current_scene.has_method(&"_on_menu_chosen") and get_tree().current_scene.get(&"_menu_on"):
 		set_meta(&"started", true)
 		_slow.append("%6.2fs  -- pressed start --" % t)
 		get_tree().current_scene.call(&"_on_menu_chosen", false)
