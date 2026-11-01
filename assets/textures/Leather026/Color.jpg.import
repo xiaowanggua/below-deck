@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7k18f0w8xpqi"
 path.s3tc="res://.godot/imported/Color.jpg-6cc53cf57f499d11db6fd83f0dcdf865.s3tc.ctex"
+path.etc2="res://.godot/imported/Color.jpg-6cc53cf57f499d11db6fd83f0dcdf865.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Leather026/Color.jpg"
-dest_files=["res://.godot/imported/Color.jpg-6cc53cf57f499d11db6fd83f0dcdf865.s3tc.ctex"]
+dest_files=["res://.godot/imported/Color.jpg-6cc53cf57f499d11db6fd83f0dcdf865.s3tc.ctex", "res://.godot/imported/Color.jpg-6cc53cf57f499d11db6fd83f0dcdf865.etc2.ctex"]
 
 [params]
 

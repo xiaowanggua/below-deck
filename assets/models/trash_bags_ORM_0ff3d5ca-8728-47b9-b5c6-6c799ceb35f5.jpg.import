@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://7a6d1lwq35hb"
 path.s3tc="res://.godot/imported/trash_bags_ORM_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg-bf706d4b09cc88c338f1fadd228bc20c.s3tc.ctex"
+path.etc2="res://.godot/imported/trash_bags_ORM_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg-bf706d4b09cc88c338f1fadd228bc20c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/trash_bags_ORM_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg"
-dest_files=["res://.godot/imported/trash_bags_ORM_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg-bf706d4b09cc88c338f1fadd228bc20c.s3tc.ctex"]
+dest_files=["res://.godot/imported/trash_bags_ORM_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg-bf706d4b09cc88c338f1fadd228bc20c.s3tc.ctex", "res://.godot/imported/trash_bags_ORM_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg-bf706d4b09cc88c338f1fadd228bc20c.etc2.ctex"]
 
 [params]
 

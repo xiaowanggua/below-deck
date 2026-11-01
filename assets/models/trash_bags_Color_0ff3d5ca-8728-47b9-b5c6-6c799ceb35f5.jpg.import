@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7cg2nwnwoxx4"
 path.s3tc="res://.godot/imported/trash_bags_Color_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg-df919a38bc9da6fb5c140c7d3ebceebf.s3tc.ctex"
+path.etc2="res://.godot/imported/trash_bags_Color_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg-df919a38bc9da6fb5c140c7d3ebceebf.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/trash_bags_Color_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg"
-dest_files=["res://.godot/imported/trash_bags_Color_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg-df919a38bc9da6fb5c140c7d3ebceebf.s3tc.ctex"]
+dest_files=["res://.godot/imported/trash_bags_Color_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg-df919a38bc9da6fb5c140c7d3ebceebf.s3tc.ctex", "res://.godot/imported/trash_bags_Color_0ff3d5ca-8728-47b9-b5c6-6c799ceb35f5.jpg-df919a38bc9da6fb5c140c7d3ebceebf.etc2.ctex"]
 
 [params]
 

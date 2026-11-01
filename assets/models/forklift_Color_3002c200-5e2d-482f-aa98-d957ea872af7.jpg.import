@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ujjlsf7ofb2k"
 path.s3tc="res://.godot/imported/forklift_Color_3002c200-5e2d-482f-aa98-d957ea872af7.jpg-75fc40651554803191f6f00e625d02ec.s3tc.ctex"
+path.etc2="res://.godot/imported/forklift_Color_3002c200-5e2d-482f-aa98-d957ea872af7.jpg-75fc40651554803191f6f00e625d02ec.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/forklift_Color_3002c200-5e2d-482f-aa98-d957ea872af7.jpg"
-dest_files=["res://.godot/imported/forklift_Color_3002c200-5e2d-482f-aa98-d957ea872af7.jpg-75fc40651554803191f6f00e625d02ec.s3tc.ctex"]
+dest_files=["res://.godot/imported/forklift_Color_3002c200-5e2d-482f-aa98-d957ea872af7.jpg-75fc40651554803191f6f00e625d02ec.s3tc.ctex", "res://.godot/imported/forklift_Color_3002c200-5e2d-482f-aa98-d957ea872af7.jpg-75fc40651554803191f6f00e625d02ec.etc2.ctex"]
 
 [params]
 

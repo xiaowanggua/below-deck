@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://be7hrlt6xi5k3"
 path.s3tc="res://.godot/imported/bedding_Color_b69977e7-aa8d-4492-ad58-d722a11a5f93.jpg-b620758c4bcff5d8fd5c1dd112012e8b.s3tc.ctex"
+path.etc2="res://.godot/imported/bedding_Color_b69977e7-aa8d-4492-ad58-d722a11a5f93.jpg-b620758c4bcff5d8fd5c1dd112012e8b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/bedding_Color_b69977e7-aa8d-4492-ad58-d722a11a5f93.jpg"
-dest_files=["res://.godot/imported/bedding_Color_b69977e7-aa8d-4492-ad58-d722a11a5f93.jpg-b620758c4bcff5d8fd5c1dd112012e8b.s3tc.ctex"]
+dest_files=["res://.godot/imported/bedding_Color_b69977e7-aa8d-4492-ad58-d722a11a5f93.jpg-b620758c4bcff5d8fd5c1dd112012e8b.s3tc.ctex", "res://.godot/imported/bedding_Color_b69977e7-aa8d-4492-ad58-d722a11a5f93.jpg-b620758c4bcff5d8fd5c1dd112012e8b.etc2.ctex"]
 
 [params]
 

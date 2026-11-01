@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bj4wftof1q6lg"
 path.s3tc="res://.godot/imported/Roughness.jpg-98e4274b225524a8c85b3cba4e411f5f.s3tc.ctex"
+path.etc2="res://.godot/imported/Roughness.jpg-98e4274b225524a8c85b3cba4e411f5f.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Rubber004/Roughness.jpg"
-dest_files=["res://.godot/imported/Roughness.jpg-98e4274b225524a8c85b3cba4e411f5f.s3tc.ctex"]
+dest_files=["res://.godot/imported/Roughness.jpg-98e4274b225524a8c85b3cba4e411f5f.s3tc.ctex", "res://.godot/imported/Roughness.jpg-98e4274b225524a8c85b3cba4e411f5f.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqtvpt8ck0cba"
 path.s3tc="res://.godot/imported/NormalGL.jpg-e78443905c32e9b68617e13484ac538f.s3tc.ctex"
+path.etc2="res://.godot/imported/NormalGL.jpg-e78443905c32e9b68617e13484ac538f.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Rubber004/NormalGL.jpg"
-dest_files=["res://.godot/imported/NormalGL.jpg-e78443905c32e9b68617e13484ac538f.s3tc.ctex"]
+dest_files=["res://.godot/imported/NormalGL.jpg-e78443905c32e9b68617e13484ac538f.s3tc.ctex", "res://.godot/imported/NormalGL.jpg-e78443905c32e9b68617e13484ac538f.etc2.ctex"]
 
 [params]
 

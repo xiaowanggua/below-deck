@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3ne8ivpy1nua"
 path.s3tc="res://.godot/imported/oilskin_ORM_9111f2be-b156-4ea4-8e66-2019371f968e.jpg-5a602ec1eaff8813cc30e42c004eee3d.s3tc.ctex"
+path.etc2="res://.godot/imported/oilskin_ORM_9111f2be-b156-4ea4-8e66-2019371f968e.jpg-5a602ec1eaff8813cc30e42c004eee3d.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/oilskin_ORM_9111f2be-b156-4ea4-8e66-2019371f968e.jpg"
-dest_files=["res://.godot/imported/oilskin_ORM_9111f2be-b156-4ea4-8e66-2019371f968e.jpg-5a602ec1eaff8813cc30e42c004eee3d.s3tc.ctex"]
+dest_files=["res://.godot/imported/oilskin_ORM_9111f2be-b156-4ea4-8e66-2019371f968e.jpg-5a602ec1eaff8813cc30e42c004eee3d.s3tc.ctex", "res://.godot/imported/oilskin_ORM_9111f2be-b156-4ea4-8e66-2019371f968e.jpg-5a602ec1eaff8813cc30e42c004eee3d.etc2.ctex"]
 
 [params]
 

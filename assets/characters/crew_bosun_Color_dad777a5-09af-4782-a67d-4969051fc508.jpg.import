@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjdqyimgfq56s"
 path.s3tc="res://.godot/imported/crew_bosun_Color_dad777a5-09af-4782-a67d-4969051fc508.jpg-8bdf626b47da374203b1f79649ff22a7.s3tc.ctex"
+path.etc2="res://.godot/imported/crew_bosun_Color_dad777a5-09af-4782-a67d-4969051fc508.jpg-8bdf626b47da374203b1f79649ff22a7.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/crew_bosun_Color_dad777a5-09af-4782-a67d-4969051fc508.jpg"
-dest_files=["res://.godot/imported/crew_bosun_Color_dad777a5-09af-4782-a67d-4969051fc508.jpg-8bdf626b47da374203b1f79649ff22a7.s3tc.ctex"]
+dest_files=["res://.godot/imported/crew_bosun_Color_dad777a5-09af-4782-a67d-4969051fc508.jpg-8bdf626b47da374203b1f79649ff22a7.s3tc.ctex", "res://.godot/imported/crew_bosun_Color_dad777a5-09af-4782-a67d-4969051fc508.jpg-8bdf626b47da374203b1f79649ff22a7.etc2.ctex"]
 
 [params]
 

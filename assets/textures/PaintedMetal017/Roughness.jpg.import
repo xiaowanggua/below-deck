@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://klurngvh6ka0"
 path.s3tc="res://.godot/imported/Roughness.jpg-9fdd2338d2e653a160e61d280eb94988.s3tc.ctex"
+path.etc2="res://.godot/imported/Roughness.jpg-9fdd2338d2e653a160e61d280eb94988.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/PaintedMetal017/Roughness.jpg"
-dest_files=["res://.godot/imported/Roughness.jpg-9fdd2338d2e653a160e61d280eb94988.s3tc.ctex"]
+dest_files=["res://.godot/imported/Roughness.jpg-9fdd2338d2e653a160e61d280eb94988.s3tc.ctex", "res://.godot/imported/Roughness.jpg-9fdd2338d2e653a160e61d280eb94988.etc2.ctex"]
 
 [params]
 

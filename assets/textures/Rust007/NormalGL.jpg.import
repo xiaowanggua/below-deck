@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpfow4ikwq5k0"
 path.s3tc="res://.godot/imported/NormalGL.jpg-1bca878bd60833e0b33849e36c35d914.s3tc.ctex"
+path.etc2="res://.godot/imported/NormalGL.jpg-1bca878bd60833e0b33849e36c35d914.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Rust007/NormalGL.jpg"
-dest_files=["res://.godot/imported/NormalGL.jpg-1bca878bd60833e0b33849e36c35d914.s3tc.ctex"]
+dest_files=["res://.godot/imported/NormalGL.jpg-1bca878bd60833e0b33849e36c35d914.s3tc.ctex", "res://.godot/imported/NormalGL.jpg-1bca878bd60833e0b33849e36c35d914.etc2.ctex"]
 
 [params]
 

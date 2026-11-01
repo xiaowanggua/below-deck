@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ceusmpxa8c0w6"
 path.s3tc="res://.godot/imported/NormalGL.jpg-d0da3d521cd190567108cf674e4cfa59.s3tc.ctex"
+path.etc2="res://.godot/imported/NormalGL.jpg-d0da3d521cd190567108cf674e4cfa59.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/MetalPlates009/NormalGL.jpg"
-dest_files=["res://.godot/imported/NormalGL.jpg-d0da3d521cd190567108cf674e4cfa59.s3tc.ctex"]
+dest_files=["res://.godot/imported/NormalGL.jpg-d0da3d521cd190567108cf674e4cfa59.s3tc.ctex", "res://.godot/imported/NormalGL.jpg-d0da3d521cd190567108cf674e4cfa59.etc2.ctex"]
 
 [params]
 

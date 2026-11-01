@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgqshflugc2ch"
 path.s3tc="res://.godot/imported/NormalGL.jpg-af3be1926c8d3317df7d324f2b73a612.s3tc.ctex"
+path.etc2="res://.godot/imported/NormalGL.jpg-af3be1926c8d3317df7d324f2b73a612.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Wood089/NormalGL.jpg"
-dest_files=["res://.godot/imported/NormalGL.jpg-af3be1926c8d3317df7d324f2b73a612.s3tc.ctex"]
+dest_files=["res://.godot/imported/NormalGL.jpg-af3be1926c8d3317df7d324f2b73a612.s3tc.ctex", "res://.godot/imported/NormalGL.jpg-af3be1926c8d3317df7d324f2b73a612.etc2.ctex"]
 
 [params]
 

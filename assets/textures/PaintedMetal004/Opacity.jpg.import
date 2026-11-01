@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://x7qg6te65lnu"
 path.s3tc="res://.godot/imported/Opacity.jpg-2bf204041f73cd76bca1ebba1f6b8956.s3tc.ctex"
+path.etc2="res://.godot/imported/Opacity.jpg-2bf204041f73cd76bca1ebba1f6b8956.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/PaintedMetal004/Opacity.jpg"
-dest_files=["res://.godot/imported/Opacity.jpg-2bf204041f73cd76bca1ebba1f6b8956.s3tc.ctex"]
+dest_files=["res://.godot/imported/Opacity.jpg-2bf204041f73cd76bca1ebba1f6b8956.s3tc.ctex", "res://.godot/imported/Opacity.jpg-2bf204041f73cd76bca1ebba1f6b8956.etc2.ctex"]
 
 [params]
 

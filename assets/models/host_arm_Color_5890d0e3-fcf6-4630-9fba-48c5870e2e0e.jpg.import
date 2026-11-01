@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ct0lhqxs0mrol"
 path.s3tc="res://.godot/imported/host_arm_Color_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg-3c2e2054e708c71c69525498baea2e77.s3tc.ctex"
+path.etc2="res://.godot/imported/host_arm_Color_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg-3c2e2054e708c71c69525498baea2e77.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/host_arm_Color_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg"
-dest_files=["res://.godot/imported/host_arm_Color_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg-3c2e2054e708c71c69525498baea2e77.s3tc.ctex"]
+dest_files=["res://.godot/imported/host_arm_Color_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg-3c2e2054e708c71c69525498baea2e77.s3tc.ctex", "res://.godot/imported/host_arm_Color_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg-3c2e2054e708c71c69525498baea2e77.etc2.ctex"]
 
 [params]
 

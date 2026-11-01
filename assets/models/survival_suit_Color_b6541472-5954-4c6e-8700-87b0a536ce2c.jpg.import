@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddyvg77cpxubv"
 path.s3tc="res://.godot/imported/survival_suit_Color_b6541472-5954-4c6e-8700-87b0a536ce2c.jpg-150bd832a7b0e5107615865c788c01ce.s3tc.ctex"
+path.etc2="res://.godot/imported/survival_suit_Color_b6541472-5954-4c6e-8700-87b0a536ce2c.jpg-150bd832a7b0e5107615865c788c01ce.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/survival_suit_Color_b6541472-5954-4c6e-8700-87b0a536ce2c.jpg"
-dest_files=["res://.godot/imported/survival_suit_Color_b6541472-5954-4c6e-8700-87b0a536ce2c.jpg-150bd832a7b0e5107615865c788c01ce.s3tc.ctex"]
+dest_files=["res://.godot/imported/survival_suit_Color_b6541472-5954-4c6e-8700-87b0a536ce2c.jpg-150bd832a7b0e5107615865c788c01ce.s3tc.ctex", "res://.godot/imported/survival_suit_Color_b6541472-5954-4c6e-8700-87b0a536ce2c.jpg-150bd832a7b0e5107615865c788c01ce.etc2.ctex"]
 
 [params]
 

@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://qr8v4x1odyxm"
 path.s3tc="res://.godot/imported/hard_hat_Color_6d512487-e351-40b4-acff-24e473130837.jpg-378db6f86d4bd009f5a00f82a7c906e7.s3tc.ctex"
+path.etc2="res://.godot/imported/hard_hat_Color_6d512487-e351-40b4-acff-24e473130837.jpg-378db6f86d4bd009f5a00f82a7c906e7.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hard_hat_Color_6d512487-e351-40b4-acff-24e473130837.jpg"
-dest_files=["res://.godot/imported/hard_hat_Color_6d512487-e351-40b4-acff-24e473130837.jpg-378db6f86d4bd009f5a00f82a7c906e7.s3tc.ctex"]
+dest_files=["res://.godot/imported/hard_hat_Color_6d512487-e351-40b4-acff-24e473130837.jpg-378db6f86d4bd009f5a00f82a7c906e7.s3tc.ctex", "res://.godot/imported/hard_hat_Color_6d512487-e351-40b4-acff-24e473130837.jpg-378db6f86d4bd009f5a00f82a7c906e7.etc2.ctex"]
 
 [params]
 

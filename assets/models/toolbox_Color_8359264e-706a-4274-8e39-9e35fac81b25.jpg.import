@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://davbysnp570sh"
 path.s3tc="res://.godot/imported/toolbox_Color_8359264e-706a-4274-8e39-9e35fac81b25.jpg-beffa0841aca48e92ffbb069e77e76b2.s3tc.ctex"
+path.etc2="res://.godot/imported/toolbox_Color_8359264e-706a-4274-8e39-9e35fac81b25.jpg-beffa0841aca48e92ffbb069e77e76b2.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/toolbox_Color_8359264e-706a-4274-8e39-9e35fac81b25.jpg"
-dest_files=["res://.godot/imported/toolbox_Color_8359264e-706a-4274-8e39-9e35fac81b25.jpg-beffa0841aca48e92ffbb069e77e76b2.s3tc.ctex"]
+dest_files=["res://.godot/imported/toolbox_Color_8359264e-706a-4274-8e39-9e35fac81b25.jpg-beffa0841aca48e92ffbb069e77e76b2.s3tc.ctex", "res://.godot/imported/toolbox_Color_8359264e-706a-4274-8e39-9e35fac81b25.jpg-beffa0841aca48e92ffbb069e77e76b2.etc2.ctex"]
 
 [params]
 

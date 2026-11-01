@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bd1v1ipuhvi1f"
 path.s3tc="res://.godot/imported/Roughness.jpg-3872ac682704fa625d9cff73e7af2c60.s3tc.ctex"
+path.etc2="res://.godot/imported/Roughness.jpg-3872ac682704fa625d9cff73e7af2c60.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Snow006/Roughness.jpg"
-dest_files=["res://.godot/imported/Roughness.jpg-3872ac682704fa625d9cff73e7af2c60.s3tc.ctex"]
+dest_files=["res://.godot/imported/Roughness.jpg-3872ac682704fa625d9cff73e7af2c60.s3tc.ctex", "res://.godot/imported/Roughness.jpg-3872ac682704fa625d9cff73e7af2c60.etc2.ctex"]
 
 [params]
 

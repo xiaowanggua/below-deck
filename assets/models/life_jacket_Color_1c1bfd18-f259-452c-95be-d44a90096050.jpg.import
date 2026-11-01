@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cuc5bsdnwhv7o"
 path.s3tc="res://.godot/imported/life_jacket_Color_1c1bfd18-f259-452c-95be-d44a90096050.jpg-c3506ac758dec681de63ad9e24ea54db.s3tc.ctex"
+path.etc2="res://.godot/imported/life_jacket_Color_1c1bfd18-f259-452c-95be-d44a90096050.jpg-c3506ac758dec681de63ad9e24ea54db.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/life_jacket_Color_1c1bfd18-f259-452c-95be-d44a90096050.jpg"
-dest_files=["res://.godot/imported/life_jacket_Color_1c1bfd18-f259-452c-95be-d44a90096050.jpg-c3506ac758dec681de63ad9e24ea54db.s3tc.ctex"]
+dest_files=["res://.godot/imported/life_jacket_Color_1c1bfd18-f259-452c-95be-d44a90096050.jpg-c3506ac758dec681de63ad9e24ea54db.s3tc.ctex", "res://.godot/imported/life_jacket_Color_1c1bfd18-f259-452c-95be-d44a90096050.jpg-c3506ac758dec681de63ad9e24ea54db.etc2.ctex"]
 
 [params]
 

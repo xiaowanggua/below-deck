@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://esac67d7wab0"
 path.s3tc="res://.godot/imported/NormalGL.jpg-ce8b5a3eba64f1d91ea25d666d3172dd.s3tc.ctex"
+path.etc2="res://.godot/imported/NormalGL.jpg-ce8b5a3eba64f1d91ea25d666d3172dd.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Fabric030/NormalGL.jpg"
-dest_files=["res://.godot/imported/NormalGL.jpg-ce8b5a3eba64f1d91ea25d666d3172dd.s3tc.ctex"]
+dest_files=["res://.godot/imported/NormalGL.jpg-ce8b5a3eba64f1d91ea25d666d3172dd.s3tc.ctex", "res://.godot/imported/NormalGL.jpg-ce8b5a3eba64f1d91ea25d666d3172dd.etc2.ctex"]
 
 [params]
 

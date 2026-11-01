@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3qq2q44b8eyj"
 path.s3tc="res://.godot/imported/duffel_bag_Color_9e85013e-dd86-4138-914c-097c053d7355.jpg-d3047467c46e186c260cd871ee1d12b7.s3tc.ctex"
+path.etc2="res://.godot/imported/duffel_bag_Color_9e85013e-dd86-4138-914c-097c053d7355.jpg-d3047467c46e186c260cd871ee1d12b7.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/duffel_bag_Color_9e85013e-dd86-4138-914c-097c053d7355.jpg"
-dest_files=["res://.godot/imported/duffel_bag_Color_9e85013e-dd86-4138-914c-097c053d7355.jpg-d3047467c46e186c260cd871ee1d12b7.s3tc.ctex"]
+dest_files=["res://.godot/imported/duffel_bag_Color_9e85013e-dd86-4138-914c-097c053d7355.jpg-d3047467c46e186c260cd871ee1d12b7.s3tc.ctex", "res://.godot/imported/duffel_bag_Color_9e85013e-dd86-4138-914c-097c053d7355.jpg-d3047467c46e186c260cd871ee1d12b7.etc2.ctex"]
 
 [params]
 

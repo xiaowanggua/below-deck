@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://o5xp2utnwigp"
 path.s3tc="res://.godot/imported/AmbientOcclusion.jpg-4bb9fc3be94e77a60d096e8c94eb3786.s3tc.ctex"
+path.etc2="res://.godot/imported/AmbientOcclusion.jpg-4bb9fc3be94e77a60d096e8c94eb3786.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/CorrugatedSteel005/AmbientOcclusion.jpg"
-dest_files=["res://.godot/imported/AmbientOcclusion.jpg-4bb9fc3be94e77a60d096e8c94eb3786.s3tc.ctex"]
+dest_files=["res://.godot/imported/AmbientOcclusion.jpg-4bb9fc3be94e77a60d096e8c94eb3786.s3tc.ctex", "res://.godot/imported/AmbientOcclusion.jpg-4bb9fc3be94e77a60d096e8c94eb3786.etc2.ctex"]
 
 [params]
 

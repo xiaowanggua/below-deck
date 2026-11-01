@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dsrthwq65bu53"
 path.s3tc="res://.godot/imported/boots_NormalGL_578d554c-756e-4fcc-84e1-4f3967dde084.png-983d39b759048f0c07c8af20d21f405c.s3tc.ctex"
+path.etc2="res://.godot/imported/boots_NormalGL_578d554c-756e-4fcc-84e1-4f3967dde084.png-983d39b759048f0c07c8af20d21f405c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/boots_NormalGL_578d554c-756e-4fcc-84e1-4f3967dde084.png"
-dest_files=["res://.godot/imported/boots_NormalGL_578d554c-756e-4fcc-84e1-4f3967dde084.png-983d39b759048f0c07c8af20d21f405c.s3tc.ctex"]
+dest_files=["res://.godot/imported/boots_NormalGL_578d554c-756e-4fcc-84e1-4f3967dde084.png-983d39b759048f0c07c8af20d21f405c.s3tc.ctex", "res://.godot/imported/boots_NormalGL_578d554c-756e-4fcc-84e1-4f3967dde084.png-983d39b759048f0c07c8af20d21f405c.etc2.ctex"]
 
 [params]
 

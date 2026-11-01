@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://esv58qngq7q4"
 path.s3tc="res://.godot/imported/AmbientOcclusion.jpg-07a55611cc25db68ae9d4af15fb85287.s3tc.ctex"
+path.etc2="res://.godot/imported/AmbientOcclusion.jpg-07a55611cc25db68ae9d4af15fb85287.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Grate002/AmbientOcclusion.jpg"
-dest_files=["res://.godot/imported/AmbientOcclusion.jpg-07a55611cc25db68ae9d4af15fb85287.s3tc.ctex"]
+dest_files=["res://.godot/imported/AmbientOcclusion.jpg-07a55611cc25db68ae9d4af15fb85287.s3tc.ctex", "res://.godot/imported/AmbientOcclusion.jpg-07a55611cc25db68ae9d4af15fb85287.etc2.ctex"]
 
 [params]
 

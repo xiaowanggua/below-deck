@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cy2dndndrqh80"
 path.s3tc="res://.godot/imported/host_arm_ORM_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg-d12bb48eadb48f9639cec0302fff7989.s3tc.ctex"
+path.etc2="res://.godot/imported/host_arm_ORM_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg-d12bb48eadb48f9639cec0302fff7989.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/host_arm_ORM_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg"
-dest_files=["res://.godot/imported/host_arm_ORM_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg-d12bb48eadb48f9639cec0302fff7989.s3tc.ctex"]
+dest_files=["res://.godot/imported/host_arm_ORM_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg-d12bb48eadb48f9639cec0302fff7989.s3tc.ctex", "res://.godot/imported/host_arm_ORM_5890d0e3-fcf6-4630-9fba-48c5870e2e0e.jpg-d12bb48eadb48f9639cec0302fff7989.etc2.ctex"]
 
 [params]
 

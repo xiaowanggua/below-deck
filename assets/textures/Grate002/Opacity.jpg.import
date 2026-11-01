@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7r812sobf2mg"
 path.s3tc="res://.godot/imported/Opacity.jpg-3ef61fdd6499252e8f5233508fc03678.s3tc.ctex"
+path.etc2="res://.godot/imported/Opacity.jpg-3ef61fdd6499252e8f5233508fc03678.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Grate002/Opacity.jpg"
-dest_files=["res://.godot/imported/Opacity.jpg-3ef61fdd6499252e8f5233508fc03678.s3tc.ctex"]
+dest_files=["res://.godot/imported/Opacity.jpg-3ef61fdd6499252e8f5233508fc03678.s3tc.ctex", "res://.godot/imported/Opacity.jpg-3ef61fdd6499252e8f5233508fc03678.etc2.ctex"]
 
 [params]
 

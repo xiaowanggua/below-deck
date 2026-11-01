@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cu1a8aee7kwu7"
 path.s3tc="res://.godot/imported/sack_pile_NormalGL_682ee643-6a2d-4bef-aa6a-a36cacb39877.png-c3778e762b077c925f04326c9d1213fb.s3tc.ctex"
+path.etc2="res://.godot/imported/sack_pile_NormalGL_682ee643-6a2d-4bef-aa6a-a36cacb39877.png-c3778e762b077c925f04326c9d1213fb.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/sack_pile_NormalGL_682ee643-6a2d-4bef-aa6a-a36cacb39877.png"
-dest_files=["res://.godot/imported/sack_pile_NormalGL_682ee643-6a2d-4bef-aa6a-a36cacb39877.png-c3778e762b077c925f04326c9d1213fb.s3tc.ctex"]
+dest_files=["res://.godot/imported/sack_pile_NormalGL_682ee643-6a2d-4bef-aa6a-a36cacb39877.png-c3778e762b077c925f04326c9d1213fb.s3tc.ctex", "res://.godot/imported/sack_pile_NormalGL_682ee643-6a2d-4bef-aa6a-a36cacb39877.png-c3778e762b077c925f04326c9d1213fb.etc2.ctex"]
 
 [params]
 

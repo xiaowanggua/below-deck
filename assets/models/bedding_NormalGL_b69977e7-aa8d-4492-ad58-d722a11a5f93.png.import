@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcx6kpi76mg3t"
 path.s3tc="res://.godot/imported/bedding_NormalGL_b69977e7-aa8d-4492-ad58-d722a11a5f93.png-c004a1eef359d3d63939d4f1523441f9.s3tc.ctex"
+path.etc2="res://.godot/imported/bedding_NormalGL_b69977e7-aa8d-4492-ad58-d722a11a5f93.png-c004a1eef359d3d63939d4f1523441f9.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/bedding_NormalGL_b69977e7-aa8d-4492-ad58-d722a11a5f93.png"
-dest_files=["res://.godot/imported/bedding_NormalGL_b69977e7-aa8d-4492-ad58-d722a11a5f93.png-c004a1eef359d3d63939d4f1523441f9.s3tc.ctex"]
+dest_files=["res://.godot/imported/bedding_NormalGL_b69977e7-aa8d-4492-ad58-d722a11a5f93.png-c004a1eef359d3d63939d4f1523441f9.s3tc.ctex", "res://.godot/imported/bedding_NormalGL_b69977e7-aa8d-4492-ad58-d722a11a5f93.png-c004a1eef359d3d63939d4f1523441f9.etc2.ctex"]
 
 [params]
 

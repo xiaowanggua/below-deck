@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cugm2wewjnjnj"
 path.s3tc="res://.godot/imported/rope_coil_ORM_441ccc5f-16d2-4013-92e2-9b52e5c2286e.jpg-d14a571e663dc39ab7b50b66c263fac8.s3tc.ctex"
+path.etc2="res://.godot/imported/rope_coil_ORM_441ccc5f-16d2-4013-92e2-9b52e5c2286e.jpg-d14a571e663dc39ab7b50b66c263fac8.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/rope_coil_ORM_441ccc5f-16d2-4013-92e2-9b52e5c2286e.jpg"
-dest_files=["res://.godot/imported/rope_coil_ORM_441ccc5f-16d2-4013-92e2-9b52e5c2286e.jpg-d14a571e663dc39ab7b50b66c263fac8.s3tc.ctex"]
+dest_files=["res://.godot/imported/rope_coil_ORM_441ccc5f-16d2-4013-92e2-9b52e5c2286e.jpg-d14a571e663dc39ab7b50b66c263fac8.s3tc.ctex", "res://.godot/imported/rope_coil_ORM_441ccc5f-16d2-4013-92e2-9b52e5c2286e.jpg-d14a571e663dc39ab7b50b66c263fac8.etc2.ctex"]
 
 [params]
 

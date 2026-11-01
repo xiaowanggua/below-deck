@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqaa7id4ch3ls"
 path.s3tc="res://.godot/imported/Metalness.jpg-3e0ffb60469409cc6a8f413a8721faef.s3tc.ctex"
+path.etc2="res://.godot/imported/Metalness.jpg-3e0ffb60469409cc6a8f413a8721faef.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/MetalPlates011/Metalness.jpg"
-dest_files=["res://.godot/imported/Metalness.jpg-3e0ffb60469409cc6a8f413a8721faef.s3tc.ctex"]
+dest_files=["res://.godot/imported/Metalness.jpg-3e0ffb60469409cc6a8f413a8721faef.s3tc.ctex", "res://.godot/imported/Metalness.jpg-3e0ffb60469409cc6a8f413a8721faef.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqo5dt2n7n6bf"
 path.s3tc="res://.godot/imported/Roughness.jpg-82a7e958ed1da3e1df460d85ce6d1992.s3tc.ctex"
+path.etc2="res://.godot/imported/Roughness.jpg-82a7e958ed1da3e1df460d85ce6d1992.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Fence008A/Roughness.jpg"
-dest_files=["res://.godot/imported/Roughness.jpg-82a7e958ed1da3e1df460d85ce6d1992.s3tc.ctex"]
+dest_files=["res://.godot/imported/Roughness.jpg-82a7e958ed1da3e1df460d85ce6d1992.s3tc.ctex", "res://.godot/imported/Roughness.jpg-82a7e958ed1da3e1df460d85ce6d1992.etc2.ctex"]
 
 [params]
 

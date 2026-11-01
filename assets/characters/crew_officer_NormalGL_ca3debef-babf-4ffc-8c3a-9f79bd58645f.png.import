@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bu20571duw0cj"
 path.s3tc="res://.godot/imported/crew_officer_NormalGL_ca3debef-babf-4ffc-8c3a-9f79bd58645f.png-8529856dd088adcb4301e65e8fc42e10.s3tc.ctex"
+path.etc2="res://.godot/imported/crew_officer_NormalGL_ca3debef-babf-4ffc-8c3a-9f79bd58645f.png-8529856dd088adcb4301e65e8fc42e10.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/crew_officer_NormalGL_ca3debef-babf-4ffc-8c3a-9f79bd58645f.png"
-dest_files=["res://.godot/imported/crew_officer_NormalGL_ca3debef-babf-4ffc-8c3a-9f79bd58645f.png-8529856dd088adcb4301e65e8fc42e10.s3tc.ctex"]
+dest_files=["res://.godot/imported/crew_officer_NormalGL_ca3debef-babf-4ffc-8c3a-9f79bd58645f.png-8529856dd088adcb4301e65e8fc42e10.s3tc.ctex", "res://.godot/imported/crew_officer_NormalGL_ca3debef-babf-4ffc-8c3a-9f79bd58645f.png-8529856dd088adcb4301e65e8fc42e10.etc2.ctex"]
 
 [params]
 

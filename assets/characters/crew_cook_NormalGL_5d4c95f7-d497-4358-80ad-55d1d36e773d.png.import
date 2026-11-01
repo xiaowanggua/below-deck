@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8i8jw1orahlm"
 path.s3tc="res://.godot/imported/crew_cook_NormalGL_5d4c95f7-d497-4358-80ad-55d1d36e773d.png-a8eb6c1f3e22a6712b6c209bae4b7290.s3tc.ctex"
+path.etc2="res://.godot/imported/crew_cook_NormalGL_5d4c95f7-d497-4358-80ad-55d1d36e773d.png-a8eb6c1f3e22a6712b6c209bae4b7290.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/crew_cook_NormalGL_5d4c95f7-d497-4358-80ad-55d1d36e773d.png"
-dest_files=["res://.godot/imported/crew_cook_NormalGL_5d4c95f7-d497-4358-80ad-55d1d36e773d.png-a8eb6c1f3e22a6712b6c209bae4b7290.s3tc.ctex"]
+dest_files=["res://.godot/imported/crew_cook_NormalGL_5d4c95f7-d497-4358-80ad-55d1d36e773d.png-a8eb6c1f3e22a6712b6c209bae4b7290.s3tc.ctex", "res://.godot/imported/crew_cook_NormalGL_5d4c95f7-d497-4358-80ad-55d1d36e773d.png-a8eb6c1f3e22a6712b6c209bae4b7290.etc2.ctex"]
 
 [params]
 

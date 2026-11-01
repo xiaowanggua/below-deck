@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c508thjcrptiw"
 path.s3tc="res://.godot/imported/crew_engineer_Color_298a4d32-a5d7-4135-99b7-d7ad7091d385.jpg-15f794b8c6194600eca6cacef89a13b8.s3tc.ctex"
+path.etc2="res://.godot/imported/crew_engineer_Color_298a4d32-a5d7-4135-99b7-d7ad7091d385.jpg-15f794b8c6194600eca6cacef89a13b8.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/crew_engineer_Color_298a4d32-a5d7-4135-99b7-d7ad7091d385.jpg"
-dest_files=["res://.godot/imported/crew_engineer_Color_298a4d32-a5d7-4135-99b7-d7ad7091d385.jpg-15f794b8c6194600eca6cacef89a13b8.s3tc.ctex"]
+dest_files=["res://.godot/imported/crew_engineer_Color_298a4d32-a5d7-4135-99b7-d7ad7091d385.jpg-15f794b8c6194600eca6cacef89a13b8.s3tc.ctex", "res://.godot/imported/crew_engineer_Color_298a4d32-a5d7-4135-99b7-d7ad7091d385.jpg-15f794b8c6194600eca6cacef89a13b8.etc2.ctex"]
 
 [params]
 

@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ltds7i1yultp"
 path.s3tc="res://.godot/imported/gas_cart_NormalGL_07f6089f-409b-430a-be39-5ae3eb523415.png-dcc9086363741f3eb50e357465d0b76b.s3tc.ctex"
+path.etc2="res://.godot/imported/gas_cart_NormalGL_07f6089f-409b-430a-be39-5ae3eb523415.png-dcc9086363741f3eb50e357465d0b76b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/gas_cart_NormalGL_07f6089f-409b-430a-be39-5ae3eb523415.png"
-dest_files=["res://.godot/imported/gas_cart_NormalGL_07f6089f-409b-430a-be39-5ae3eb523415.png-dcc9086363741f3eb50e357465d0b76b.s3tc.ctex"]
+dest_files=["res://.godot/imported/gas_cart_NormalGL_07f6089f-409b-430a-be39-5ae3eb523415.png-dcc9086363741f3eb50e357465d0b76b.s3tc.ctex", "res://.godot/imported/gas_cart_NormalGL_07f6089f-409b-430a-be39-5ae3eb523415.png-dcc9086363741f3eb50e357465d0b76b.etc2.ctex"]
 
 [params]
 

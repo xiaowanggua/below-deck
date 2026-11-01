@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwmydkblebs7n"
 path.s3tc="res://.godot/imported/crew_sailor_f_ORM_84456415-3d31-495a-b2ef-ab6824f7bf92.jpg-3c31271629edbe598cdd7114f7ac3fdf.s3tc.ctex"
+path.etc2="res://.godot/imported/crew_sailor_f_ORM_84456415-3d31-495a-b2ef-ab6824f7bf92.jpg-3c31271629edbe598cdd7114f7ac3fdf.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/crew_sailor_f_ORM_84456415-3d31-495a-b2ef-ab6824f7bf92.jpg"
-dest_files=["res://.godot/imported/crew_sailor_f_ORM_84456415-3d31-495a-b2ef-ab6824f7bf92.jpg-3c31271629edbe598cdd7114f7ac3fdf.s3tc.ctex"]
+dest_files=["res://.godot/imported/crew_sailor_f_ORM_84456415-3d31-495a-b2ef-ab6824f7bf92.jpg-3c31271629edbe598cdd7114f7ac3fdf.s3tc.ctex", "res://.godot/imported/crew_sailor_f_ORM_84456415-3d31-495a-b2ef-ab6824f7bf92.jpg-3c31271629edbe598cdd7114f7ac3fdf.etc2.ctex"]
 
 [params]
 

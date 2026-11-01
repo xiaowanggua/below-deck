@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7t1sk7vayf52"
 path.s3tc="res://.godot/imported/NormalGL.jpg-26209d6f69970dcf8e1cf91d636c89d8.s3tc.ctex"
+path.etc2="res://.godot/imported/NormalGL.jpg-26209d6f69970dcf8e1cf91d636c89d8.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/PaintedMetal005/NormalGL.jpg"
-dest_files=["res://.godot/imported/NormalGL.jpg-26209d6f69970dcf8e1cf91d636c89d8.s3tc.ctex"]
+dest_files=["res://.godot/imported/NormalGL.jpg-26209d6f69970dcf8e1cf91d636c89d8.s3tc.ctex", "res://.godot/imported/NormalGL.jpg-26209d6f69970dcf8e1cf91d636c89d8.etc2.ctex"]
 
 [params]
 

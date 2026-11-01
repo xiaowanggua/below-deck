@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8xdcklxv6u4m"
 path.s3tc="res://.godot/imported/Opacity.jpg-cdac03a29f9fe30c4d7313fdbd52f070.s3tc.ctex"
+path.etc2="res://.godot/imported/Opacity.jpg-cdac03a29f9fe30c4d7313fdbd52f070.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Fence008A/Opacity.jpg"
-dest_files=["res://.godot/imported/Opacity.jpg-cdac03a29f9fe30c4d7313fdbd52f070.s3tc.ctex"]
+dest_files=["res://.godot/imported/Opacity.jpg-cdac03a29f9fe30c4d7313fdbd52f070.s3tc.ctex", "res://.godot/imported/Opacity.jpg-cdac03a29f9fe30c4d7313fdbd52f070.etc2.ctex"]
 
 [params]
 

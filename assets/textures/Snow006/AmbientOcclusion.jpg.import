@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://brwmtnasi6jct"
 path.s3tc="res://.godot/imported/AmbientOcclusion.jpg-165f70a4ccc92459d1198f9f6d699bbb.s3tc.ctex"
+path.etc2="res://.godot/imported/AmbientOcclusion.jpg-165f70a4ccc92459d1198f9f6d699bbb.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Snow006/AmbientOcclusion.jpg"
-dest_files=["res://.godot/imported/AmbientOcclusion.jpg-165f70a4ccc92459d1198f9f6d699bbb.s3tc.ctex"]
+dest_files=["res://.godot/imported/AmbientOcclusion.jpg-165f70a4ccc92459d1198f9f6d699bbb.s3tc.ctex", "res://.godot/imported/AmbientOcclusion.jpg-165f70a4ccc92459d1198f9f6d699bbb.etc2.ctex"]
 
 [params]
 

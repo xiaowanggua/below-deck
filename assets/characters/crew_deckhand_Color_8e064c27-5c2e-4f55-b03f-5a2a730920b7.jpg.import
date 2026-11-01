@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqxy7ec73v4qr"
 path.s3tc="res://.godot/imported/crew_deckhand_Color_8e064c27-5c2e-4f55-b03f-5a2a730920b7.jpg-3721c9a82cb11d14871c6decaf0ea1e3.s3tc.ctex"
+path.etc2="res://.godot/imported/crew_deckhand_Color_8e064c27-5c2e-4f55-b03f-5a2a730920b7.jpg-3721c9a82cb11d14871c6decaf0ea1e3.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/crew_deckhand_Color_8e064c27-5c2e-4f55-b03f-5a2a730920b7.jpg"
-dest_files=["res://.godot/imported/crew_deckhand_Color_8e064c27-5c2e-4f55-b03f-5a2a730920b7.jpg-3721c9a82cb11d14871c6decaf0ea1e3.s3tc.ctex"]
+dest_files=["res://.godot/imported/crew_deckhand_Color_8e064c27-5c2e-4f55-b03f-5a2a730920b7.jpg-3721c9a82cb11d14871c6decaf0ea1e3.s3tc.ctex", "res://.godot/imported/crew_deckhand_Color_8e064c27-5c2e-4f55-b03f-5a2a730920b7.jpg-3721c9a82cb11d14871c6decaf0ea1e3.etc2.ctex"]
 
 [params]
 

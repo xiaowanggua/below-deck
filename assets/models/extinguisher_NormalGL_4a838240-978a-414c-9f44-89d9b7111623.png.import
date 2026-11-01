@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1ubycvsbm321"
 path.s3tc="res://.godot/imported/extinguisher_NormalGL_4a838240-978a-414c-9f44-89d9b7111623.png-8ec6261e0579fa9c1c37cc0b4ff31617.s3tc.ctex"
+path.etc2="res://.godot/imported/extinguisher_NormalGL_4a838240-978a-414c-9f44-89d9b7111623.png-8ec6261e0579fa9c1c37cc0b4ff31617.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/extinguisher_NormalGL_4a838240-978a-414c-9f44-89d9b7111623.png"
-dest_files=["res://.godot/imported/extinguisher_NormalGL_4a838240-978a-414c-9f44-89d9b7111623.png-8ec6261e0579fa9c1c37cc0b4ff31617.s3tc.ctex"]
+dest_files=["res://.godot/imported/extinguisher_NormalGL_4a838240-978a-414c-9f44-89d9b7111623.png-8ec6261e0579fa9c1c37cc0b4ff31617.s3tc.ctex", "res://.godot/imported/extinguisher_NormalGL_4a838240-978a-414c-9f44-89d9b7111623.png-8ec6261e0579fa9c1c37cc0b4ff31617.etc2.ctex"]
 
 [params]
 

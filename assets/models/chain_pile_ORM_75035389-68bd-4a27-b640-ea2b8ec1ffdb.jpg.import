@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://v2cr3ovcg6p3"
 path.s3tc="res://.godot/imported/chain_pile_ORM_75035389-68bd-4a27-b640-ea2b8ec1ffdb.jpg-3351cbcf4ce910c79bc5bd7dee12efad.s3tc.ctex"
+path.etc2="res://.godot/imported/chain_pile_ORM_75035389-68bd-4a27-b640-ea2b8ec1ffdb.jpg-3351cbcf4ce910c79bc5bd7dee12efad.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/chain_pile_ORM_75035389-68bd-4a27-b640-ea2b8ec1ffdb.jpg"
-dest_files=["res://.godot/imported/chain_pile_ORM_75035389-68bd-4a27-b640-ea2b8ec1ffdb.jpg-3351cbcf4ce910c79bc5bd7dee12efad.s3tc.ctex"]
+dest_files=["res://.godot/imported/chain_pile_ORM_75035389-68bd-4a27-b640-ea2b8ec1ffdb.jpg-3351cbcf4ce910c79bc5bd7dee12efad.s3tc.ctex", "res://.godot/imported/chain_pile_ORM_75035389-68bd-4a27-b640-ea2b8ec1ffdb.jpg-3351cbcf4ce910c79bc5bd7dee12efad.etc2.ctex"]
 
 [params]
 

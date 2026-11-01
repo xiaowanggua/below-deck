@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://tvsm6gd2g2th"
 path.s3tc="res://.godot/imported/Color.jpg-14b62cd5908dbe8da4919693b1caf979.s3tc.ctex"
+path.etc2="res://.godot/imported/Color.jpg-14b62cd5908dbe8da4919693b1caf979.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/DiamondPlate008A/Color.jpg"
-dest_files=["res://.godot/imported/Color.jpg-14b62cd5908dbe8da4919693b1caf979.s3tc.ctex"]
+dest_files=["res://.godot/imported/Color.jpg-14b62cd5908dbe8da4919693b1caf979.s3tc.ctex", "res://.godot/imported/Color.jpg-14b62cd5908dbe8da4919693b1caf979.etc2.ctex"]
 
 [params]
 

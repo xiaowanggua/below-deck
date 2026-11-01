@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmtbam78mqxtt"
 path.s3tc="res://.godot/imported/Color.jpg-8c99d964dc4fc3e0187b4cf0f75afab6.s3tc.ctex"
+path.etc2="res://.godot/imported/Color.jpg-8c99d964dc4fc3e0187b4cf0f75afab6.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/Metal022/Color.jpg"
-dest_files=["res://.godot/imported/Color.jpg-8c99d964dc4fc3e0187b4cf0f75afab6.s3tc.ctex"]
+dest_files=["res://.godot/imported/Color.jpg-8c99d964dc4fc3e0187b4cf0f75afab6.s3tc.ctex", "res://.godot/imported/Color.jpg-8c99d964dc4fc3e0187b4cf0f75afab6.etc2.ctex"]
 
 [params]
 

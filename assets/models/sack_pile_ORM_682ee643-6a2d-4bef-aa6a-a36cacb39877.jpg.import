@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://h6qeyir414ma"
 path.s3tc="res://.godot/imported/sack_pile_ORM_682ee643-6a2d-4bef-aa6a-a36cacb39877.jpg-e9947848e1165ac5feafcf0c7d6e67c2.s3tc.ctex"
+path.etc2="res://.godot/imported/sack_pile_ORM_682ee643-6a2d-4bef-aa6a-a36cacb39877.jpg-e9947848e1165ac5feafcf0c7d6e67c2.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/sack_pile_ORM_682ee643-6a2d-4bef-aa6a-a36cacb39877.jpg"
-dest_files=["res://.godot/imported/sack_pile_ORM_682ee643-6a2d-4bef-aa6a-a36cacb39877.jpg-e9947848e1165ac5feafcf0c7d6e67c2.s3tc.ctex"]
+dest_files=["res://.godot/imported/sack_pile_ORM_682ee643-6a2d-4bef-aa6a-a36cacb39877.jpg-e9947848e1165ac5feafcf0c7d6e67c2.s3tc.ctex", "res://.godot/imported/sack_pile_ORM_682ee643-6a2d-4bef-aa6a-a36cacb39877.jpg-e9947848e1165ac5feafcf0c7d6e67c2.etc2.ctex"]
 
 [params]
 

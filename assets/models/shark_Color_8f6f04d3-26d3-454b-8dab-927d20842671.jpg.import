@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://tbbgfcwx2td6"
 path.s3tc="res://.godot/imported/shark_Color_8f6f04d3-26d3-454b-8dab-927d20842671.jpg-436fef36c041b7ba9dcfc5471f3b7222.s3tc.ctex"
+path.etc2="res://.godot/imported/shark_Color_8f6f04d3-26d3-454b-8dab-927d20842671.jpg-436fef36c041b7ba9dcfc5471f3b7222.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/shark_Color_8f6f04d3-26d3-454b-8dab-927d20842671.jpg"
-dest_files=["res://.godot/imported/shark_Color_8f6f04d3-26d3-454b-8dab-927d20842671.jpg-436fef36c041b7ba9dcfc5471f3b7222.s3tc.ctex"]
+dest_files=["res://.godot/imported/shark_Color_8f6f04d3-26d3-454b-8dab-927d20842671.jpg-436fef36c041b7ba9dcfc5471f3b7222.s3tc.ctex", "res://.godot/imported/shark_Color_8f6f04d3-26d3-454b-8dab-927d20842671.jpg-436fef36c041b7ba9dcfc5471f3b7222.etc2.ctex"]
 
 [params]
 

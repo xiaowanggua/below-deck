@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://0jkcv8uhhagp"
 path.s3tc="res://.godot/imported/AmbientOcclusion.jpg-fc9ca2dc8d8ee1d36d1d56be42be86ef.s3tc.ctex"
+path.etc2="res://.godot/imported/AmbientOcclusion.jpg-fc9ca2dc8d8ee1d36d1d56be42be86ef.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/PaintedMetal012/AmbientOcclusion.jpg"
-dest_files=["res://.godot/imported/AmbientOcclusion.jpg-fc9ca2dc8d8ee1d36d1d56be42be86ef.s3tc.ctex"]
+dest_files=["res://.godot/imported/AmbientOcclusion.jpg-fc9ca2dc8d8ee1d36d1d56be42be86ef.s3tc.ctex", "res://.godot/imported/AmbientOcclusion.jpg-fc9ca2dc8d8ee1d36d1d56be42be86ef.etc2.ctex"]
 
 [params]
 

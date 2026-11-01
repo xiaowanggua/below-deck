@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ct5cawp14pn83"
 path.s3tc="res://.godot/imported/blanket_ORM_89ece50f-44d1-4271-8158-ab8dce1a5620.jpg-eefeb1b9f8d3f152282a4ade85ac1487.s3tc.ctex"
+path.etc2="res://.godot/imported/blanket_ORM_89ece50f-44d1-4271-8158-ab8dce1a5620.jpg-eefeb1b9f8d3f152282a4ade85ac1487.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/blanket_ORM_89ece50f-44d1-4271-8158-ab8dce1a5620.jpg"
-dest_files=["res://.godot/imported/blanket_ORM_89ece50f-44d1-4271-8158-ab8dce1a5620.jpg-eefeb1b9f8d3f152282a4ade85ac1487.s3tc.ctex"]
+dest_files=["res://.godot/imported/blanket_ORM_89ece50f-44d1-4271-8158-ab8dce1a5620.jpg-eefeb1b9f8d3f152282a4ade85ac1487.s3tc.ctex", "res://.godot/imported/blanket_ORM_89ece50f-44d1-4271-8158-ab8dce1a5620.jpg-eefeb1b9f8d3f152282a4ade85ac1487.etc2.ctex"]
 
 [params]
 
