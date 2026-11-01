@@ -15,6 +15,7 @@ var lay: ShipLayout
 var cur_layer := 0
 var cut := "half"            ## full, half, low: how much of the current layer's walls is drawn
 var show_above := false      ## draw the layers above the current one too
+var show_below := true       ## draw the decks below the current one (off: only this deck)
 var game_light := false
 var structure_ms := 0.0
 var items_ms := 0.0
@@ -139,6 +140,10 @@ func rebuild_structure() -> void:
 		return layer_nodes[l]
 	lay.build()
 	b._flush_batches()
+	if not show_below:
+		for l: int in layer_nodes:
+			if l < cur_layer:
+				(layer_nodes[l] as Node3D).visible = false
 	grid = ZoneGrid.new(lay)
 	structure_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	rebuilt.emit("structure")
@@ -315,7 +320,7 @@ func apply_layer_visibility() -> void:
 	for root in [items_root, crew_root, marker_root]:
 		for n in (root as Node3D).get_children():
 			var l := int((n as Node3D).get_meta(&"layer", 0))
-			(n as Node3D).visible = l == cur_layer or (l < cur_layer) or show_above
+			(n as Node3D).visible = l == cur_layer or (l < cur_layer and show_below) or (l > cur_layer and show_above)
 
 
 func item_box(id: String) -> AABB:

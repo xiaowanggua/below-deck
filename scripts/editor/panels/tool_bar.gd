@@ -198,16 +198,19 @@ func _open_view() -> void:
 					_open_view())
 				h.add_child(b)
 			v.add_child(h)
-		var shows := [["show_cones", "视野锥（选中的船员）"], ["show_all_cones", "所有船员的视野"], ["show_patrols", "巡逻线"], ["show_labels", "房间名"],
-			["show_above", "显示上面的楼层"]]
+		var shows := [["show_grid", "网格"], ["show_light_ranges", "所有灯光的照亮范围"], ["show_cones", "视野锥（选中的船员）"],
+			["show_all_cones", "所有船员的视野"], ["show_patrols", "巡逻线"], ["show_labels", "房间名"],
+			["show_below", "显示下面的楼层"], ["show_above", "显示上面的楼层"]]
 		for s: Array in shows:
 			var cb2 := CheckBox.new()
 			cb2.text = s[1]
 			var key: String = s[0]
-			cb2.button_pressed = pv.show_above if key == "show_above" else ed.get(key)
+			cb2.button_pressed = pv.get(key) if key in ["show_above", "show_below"] else ed.get(key)
 			cb2.toggled.connect(func(on: bool) -> void:
 				if key == "show_above":
 					ed.set_show_above(on)
+				elif key == "show_below":
+					ed.set_show_below(on)
 				else:
 					ed.set(key, on)
 					ed.redraw())

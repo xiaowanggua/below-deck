@@ -341,6 +341,25 @@ func _run() -> void:
 		await _frames(20)
 		_check("patrol handles", e.handles.size() == (crew.patrol as Array).size())
 		await _shot("08_crew")
+		e.preview_patrol(crew.id)
+		await _frames(30)
+		_check("patrol preview walks", not (e.get("_patrol_preview") as Dictionary).is_empty() and float(e.get("_patrol_preview").t) > 0.1)
+		e.preview_patrol(crew.id)
+		_check("patrol preview stops", (e.get("_patrol_preview") as Dictionary).is_empty())
+	# view toggles: lower decks off hides them, light ranges on draws without trouble
+	e.set_show_below(false)
+	await _frames(5)
+	var low_hidden := true
+	for it3: Dictionary in e.doc.zone().items:
+		if int(it3.layer) < e.preview.cur_layer and e.preview.item_nodes.has(it3.id):
+			low_hidden = low_hidden and not (e.preview.item_nodes[it3.id] as Node3D).visible
+	_check("lower decks can be hidden", low_hidden)
+	e.set_show_below(true)
+	e.show_light_ranges = true
+	e.redraw()
+	await _frames(5)
+	await _shot("08b_light_ranges")
+	e.show_light_ranges = false
 	# checks
 	e._validate()
 	_check("validation ran", e.issues is Array, "issues=%d" % e.issues.size())

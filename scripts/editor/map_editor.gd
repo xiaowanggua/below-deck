@@ -28,6 +28,9 @@ var show_cones := true
 var show_all_cones := false
 var show_patrols := true
 var show_labels := true
+var show_grid := true               ## 2 m deck grid, and the snap-step grid round the cursor
+var show_light_ranges := false      ## every light's footprint on the floor (selected lights always)
+var _patrol_preview := {}           ## {id, t}: a dot walking the selected crew member's route
 
 var title: TitleBar
 var toolbar: ToolBar
@@ -279,6 +282,13 @@ func set_cut(c: String) -> void:
 
 func set_game_light(on: bool) -> void:
 	preview.set_game_light(on)
+	redraw()
+
+
+func set_show_below(on: bool) -> void:
+	preview.show_below = on
+	preview.rebuild_structure()
+	preview.apply_layer_visibility()
 	redraw()
 
 
@@ -832,6 +842,11 @@ func _process(delta: float) -> void:
 	if _dirty_panels:
 		_dirty_panels = false
 		_refresh_panels()
+	if not _patrol_preview.is_empty():
+		_patrol_preview.t = float(_patrol_preview.t) + delta
+		_dirty_draw = true
+	if show_grid and snap.grid_on and (tool.id == "place" or tool.id == "path"):
+		_dirty_draw = true             # the fine grid follows the cursor
 	# keep drag readouts and handles glued to the view
 	if _dirty_draw or rig.is_dragging():
 		_dirty_draw = false
@@ -901,7 +916,7 @@ func _draw_gizmo() -> void:
 	# crew sight and patrols
 	for c: Dictionary in doc.zone().crew:
 		var l := int(c.l)
-		if l > preview.cur_layer and not preview.show_above:
+		if (l > preview.cur_layer and not preview.show_above) or (l < preview.cur_layer and not preview.show_below):
 			continue
 		var cref := EdObj.ref("crew", c.id)
 		var sel := is_selected(cref)
@@ -919,8 +934,110 @@ func _draw_gizmo() -> void:
 				gizmo.dashed(prev, p0, EditorGizmo.YEL if sel else Color(EditorGizmo.COLD, 0.35), 0.35)
 		if (show_cones and sel) or (show_all_cones and l == preview.cur_layer):
 			_cones(c)
+	if show_grid:
+		_grid_lines()
+	_light_ranges()
+	if not _patrol_preview.is_empty():
+		_patrol_dot()
 	(tool as EdTool).draw_gizmo(gizmo)
 	gizmo.commit()
+
+
+## Faint 2 m lines over the current deck (structure cells), and the finer snap step in a small
+## square round the cursor while grid snapping is on.
+func _grid_lines() -> void:
+	var g := preview.grid
+	var l := preview.cur_layer
+	var m: Array = doc.zone().layers[l].map
+	if m.is_empty():
+		return
+	var y := g.layer_y(l) + 0.02
+	var S := ZoneDefs.S
+	var x0 := ZoneDefs.X0
+	var z0 := ZoneDefs.Z0 + int(doc.zone().row0) * S
+	var w := (m[0] as String).length()
+	var h := m.size()
+	var col := Color(EditorGizmo.COLD, 0.13)
+	for c in w + 1:
+		gizmo.line(Vector3(x0 + c * S, y, z0), Vector3(x0 + c * S, y, z0 + h * S), col)
+	for r in h + 1:
+		gizmo.line(Vector3(x0, y, z0 + r * S), Vector3(x0 + w * S, y, z0 + r * S), col)
+	if not snap.grid_on or snap.step >= S or (tool.id != "place" and not rig.is_dragging() and tool.id != "path"):
+		return
+	var p: Variant = rig.on_plane(vp_mouse(), g.layer_y(l))
+	if p == null:
+		return
+	var st: float = snap.step
+	var n := clampi(int(2.0 / st), 2, 16)
+	var cx := snappedf((p as Vector3).x, st)
+	var cz := snappedf((p as Vector3).z, st)
+	var fine := Color(EditorGizmo.COLD, 0.22)
+	for i in range(-n, n + 1):
+		gizmo.line(Vector3(cx + i * st, y, cz - n * st), Vector3(cx + i * st, y, cz + n * st), fine)
+		gizmo.line(Vector3(cx - n * st, y, cz + i * st), Vector3(cx + n * st, y, cz + i * st), fine)
+
+
+## Where each light reaches on its deck: a ring for omni lights, the cone's footprint for spots.
+## Selected lights always; every light on the deck with show_light_ranges.
+func _light_ranges() -> void:
+	var g := preview.grid
+	for it: Dictionary in doc.zone().items:
+		var sel := is_selected(EdObj.ref("item", it.id))
+		if not sel and not (show_light_ranges and int(it.get("layer", 0)) == preview.cur_layer):
+			continue
+		var node: Node = preview.item_nodes.get(it.id)
+		if node == null:
+			continue
+		var fy := g.layer_y(int(it.get("layer", 0))) + 0.05
+		for li: Node in node.find_children("*", "Light3D", true, false):
+			var lp := (li as Node3D).global_position
+			var hgt := maxf(lp.y - fy, 0.05)
+			var r := 0.0
+			if li is OmniLight3D:
+				var rr := (li as OmniLight3D).omni_range
+				r = sqrt(maxf(rr * rr - hgt * hgt, 0.0))
+			elif li is SpotLight3D:
+				var sp := li as SpotLight3D
+				r = minf(hgt * tan(deg_to_rad(minf(sp.spot_angle, 85.0))), sp.spot_range)
+			if r > 0.05:
+				gizmo.circle(Vector3(lp.x, fy, lp.z), r, Color(EditorGizmo.COLD, 0.55 if sel else 0.25), 40)
+
+
+## Starts (or stops) a dot walking the crew member's patrol at walking pace, once round.
+func preview_patrol(id: String) -> void:
+	_patrol_preview = {} if _patrol_preview.get("id", "") == id else {id = id, t = 0.0}
+	redraw()
+
+
+func _patrol_points(c: Dictionary) -> Array:
+	var pts := []
+	for q: Variant in c.get("patrol", []):
+		var ql := int(q.z) if q is Vector3i else int(c.l)
+		pts.append(ZoneDefs.cell_center(doc.zone(), ql, Vector2i(q.x, q.y)) + Vector3(0, 0.08, 0))
+	if pts.size() > 2:
+		pts.append(pts[0])
+	return pts
+
+
+func _patrol_dot() -> void:
+	var c := doc.get_obj(EdObj.ref("crew", _patrol_preview.id))
+	var pts := _patrol_points(c)
+	if pts.size() < 2:
+		_patrol_preview = {}
+		return
+	var dist := float(_patrol_preview.t) * 1.35          # crew.gd WALK
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var seg := a.distance_to(b)
+		if dist <= seg:
+			var p := a.lerp(b, dist / maxf(seg, 0.001))
+			gizmo.circle(p, 0.35, EditorGizmo.YEL, 20)
+			gizmo.circle(p, 0.18, EditorGizmo.YEL, 12)
+			gizmo.line(p, p + (b - a).normalized() * 0.6, EditorGizmo.YEL)
+			return
+		dist -= seg
+	_patrol_preview = {}
 
 
 ## The crew member's sight cones on the floor, cut short by walls.

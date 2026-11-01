@@ -328,7 +328,9 @@ func _crew(r: Dictionary) -> void:
 		_edit("守门", {crew = true}, func() -> void: doc.get_obj(r).gate = val))
 	var pv := _section("巡逻", "%d 个点 · 循环" % (c.get("patrol", []) as Array).size() if not (c.get("patrol", []) as Array).is_empty() else "原地工作")
 	_note(pv, "选中船员时视口里显示巡逻点，可以直接拖动")
+	var no_patrol := (c.get("patrol", []) as Array).size() < 2
 	_actions(pv, [["画巡逻路线", func() -> void: ed.start_patrol(), &"SoftButton"],
+		["预览巡逻", func() -> void: ed.preview_patrol(c.id), &"Button", no_patrol],
 		["清除巡逻", func() -> void: _edit("清除巡逻", {crew = true}, func() -> void: doc.get_obj(r).patrol = []), &"FlatButton", (c.get("patrol", []) as Array).is_empty()]])
 	var prof: Dictionary = Crew.PROFILES.get(c.model, {})
 	if not prof.is_empty():
