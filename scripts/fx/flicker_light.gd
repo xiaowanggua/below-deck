@@ -62,6 +62,7 @@ func _process(delta: float) -> void:
 			if randf() < 0.004:
 				v = 0.0
 	for i in lights.size():
-		(lights[i] as Light3D).light_energy = _base[i] * v
+		if is_instance_valid(lights[i]):
+			(lights[i] as Light3D).light_energy = _base[i] * v
 	if material is StandardMaterial3D:
 		(material as StandardMaterial3D).emission_energy_multiplier = _mat_base * maxf(v, 0.04)

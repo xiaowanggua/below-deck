@@ -20,6 +20,7 @@ var quality_set := false               ## --quality=N was given (wins over the p
 var show_fps := false                  ## --fps / F3: frame counter in the corner
 var start_zone := ""                   ## --zone=<id>: start in this zone (the map editor's play-test)
 var start_at := Vector4.INF            ## --at=x,y,z,yaw: and here instead of its spawn point
+var editor_mode := false               ## the map editor is running: leave the mouse alone
 var _shots: Array = []
 var _shot_dir := "user://screenshots"
 var _settle := 150
@@ -41,7 +42,10 @@ func _ready() -> void:
 		if not quality_set:
 			quality = 0
 		Engine.physics_ticks_per_second = 60
-	if _shots.is_empty():
+	if OS.get_cmdline_user_args().has("--mapeditor"):
+		editor_mode = true
+		get_tree().change_scene_to_file.call_deferred("res://scenes/map_editor.tscn")
+	elif _shots.is_empty():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		_run_shots.call_deferred()
@@ -75,7 +79,7 @@ func _setup_input() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and _shots.is_empty():
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and _shots.is_empty() and not editor_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed(&"fullscreen"):
 		var w := get_window()

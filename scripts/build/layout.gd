@@ -257,7 +257,8 @@ func _register_openings() -> void:
 		for dr: Dictionary in rooms[key].doors:
 			var dp: Vector3 = dr.pos
 			var dn: Vector3 = dr.n
-			b.door_hole("x" if absf(dn.x) > 0.5 else "z", dp, float(dr.w) + 0.02, DOOR_H, 0.6)
+			if b:
+				b.door_hole("x" if absf(dn.x) > 0.5 else "z", dp, float(dr.w) + 0.02, DOOR_H, 0.6)
 	# zone bulkhead doors: ours and the next zone's (both sides cut the shared skin)
 	for oz in [zi, ZoneDefs.next_physical(zi)]:
 		if oz < 0:
@@ -267,7 +268,8 @@ func _register_openings() -> void:
 			continue
 		var p := _entry_pos(oz)
 		var dn: Vector2i = e.dir
-		b.door_hole("x" if dn.x != 0 else "z", p, DOOR_W + 0.02, DOOR_H, 0.6)
+		if b:
+			b.door_hole("x" if dn.x != 0 else "z", p, DOOR_W + 0.02, DOOR_H, 0.6)
 	# duct mouths
 	for l in L.size():
 		var m: Array = L[l].map
@@ -284,9 +286,10 @@ func _register_openings() -> void:
 				var d3 := Vector3(d.x, 0, d.y)
 				mouths.append({l = l, c = c, dir = d, pos = p, n = d3})
 				var size := Vector3(0.6, DUCT_H + 0.02, DUCT_W + 0.02) if d.x != 0 else Vector3(DUCT_W + 0.02, DUCT_H + 0.02, 0.6)
-				b.opening(p + Vector3(0, (DUCT_H + 0.02) * 0.5 - 0.01, 0), size)
+				if b:
+					b.opening(p + Vector3(0, (DUCT_H + 0.02) * 0.5 - 0.01, 0), size)
 	# windows and portholes
-	for w: Dictionary in Z.get("windows", []):
+	for w: Dictionary in (Z.get("windows", []) if b else []):
 		var l: int = w.l
 		if l >= L.size():
 			continue

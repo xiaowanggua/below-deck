@@ -27,10 +27,11 @@ func build(_b: ShipBuilder, _pos: Vector3, _yaw: float, _p: Dictionary) -> void:
 	pass
 
 
-## Local bounds, used for selection, snapping, handles and overlap checks.
+## Local bounds, used for selection, snapping, handles and overlap checks. An empty AABB means
+## "measure the built mesh instead".
 func local_box(p: Dictionary) -> AABB:
 	if box.size() != 3:
-		return AABB(Vector3(-0.25, 0, -0.25), Vector3(0.5, 0.5, 0.5))
+		return AABB()
 	var s := Vector3(_num(box[0], p), _num(box[1], p), _num(box[2], p))
 	var y0 := 0.0
 	if center:

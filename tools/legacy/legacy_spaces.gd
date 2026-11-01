@@ -33,12 +33,12 @@ static func _stack(f: Furnisher, x: float, zc: float, y: float, h: int) -> void:
 static func hold(f: Furnisher) -> void:
 	var y := -9.0
 	var columns := [
-		[-10.7, [-87.5, -81.2, -74.9, -68.6, -62.3]],
+		[-10.9, [-87.5, -81.2, -74.9, -68.6, -62.3]],
 		[-6.0, [-97.4, -82.0, -75.7, -66.1]],
 		[-3.4, [-97.4, -91.1, -82.0, -75.7, -66.1]],
 		[3.6, [-97.4, -91.1, -84.8, -73.0, -66.7]],
 		[6.2, [-97.4, -91.1, -84.8, -73.0, -66.7]],
-		[10.7, [-97.4, -91.1, -84.8, -78.5]],          # the aft slot stays clear: the stair foot is there
+		[10.9, [-97.4, -91.1, -84.8, -78.5]],          # the aft slot stays clear: the stair foot is there
 	]
 	for col: Array in columns:
 		for z0: float in col[1]:

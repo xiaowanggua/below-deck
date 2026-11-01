@@ -24,6 +24,8 @@ var _blood_seed := 0.0
 
 
 func _ready() -> void:
+	if Game.editor_mode:
+		return
 	Game.quality_changed.connect(_on_quality)
 	_on_quality(Game.quality)
 	director.state_changed.connect(func(s: String) -> void:

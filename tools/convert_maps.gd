@@ -161,16 +161,26 @@ func _items(lay: ShipLayout, z: Dictionary, zi: int) -> Array:
 	DresserTypes.get_type("walkway").dress(lay, f)
 	var out := []
 	for it: Dictionary in f.items:
-		it.layer = _layer_of(z, (it.pos as Vector3).y)
+		it.layer = _layer_of(z, it.pos)
 		it.id = "i%d" % (out.size() + 1)
 		it.erase("room")
 		out.append(it)
 	return out
 
 
-static func _layer_of(z: Dictionary, y: float) -> int:
-	var best := 0
-	for l in (z.layers as Array).size():
-		if float(z.layers[l].y) <= y + 0.05:
-			best = l
-	return best
+## The deck an item belongs to: the highest one at or below it with floor (not the open well)
+## under it, so containers stacked up through the hatch stay on the hold floor.
+static func _layer_of(z: Dictionary, p: Vector3) -> int:
+	var c := Vector2i(floori((p.x - ZoneDefs.X0) / ZoneDefs.S), floori((p.z - ZoneDefs.Z0) / ZoneDefs.S) - int(z.row0))
+	var fallback := 0
+	for l in range((z.layers as Array).size() - 1, -1, -1):
+		if float(z.layers[l].y) > p.y + 0.05:
+			continue
+		if fallback == 0:
+			fallback = l
+		var m: Array = z.layers[l].map
+		if c.y >= 0 and c.y < m.size() and c.x >= 0 and c.x < (m[c.y] as String).length():
+			var t: String = (m[c.y] as String)[c.x]
+			if ZoneDefs.walkable(t) and t != "O":
+				return l
+	return fallback

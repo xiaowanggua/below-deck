@@ -20,7 +20,12 @@ func dress(lay: ShipLayout, f: Furnisher, only: Array = []) -> void:
 		var l: int = run[0]
 		var a: Vector2i = run[1]
 		var e: Vector2i = run[2]
-		if not (_wanted(only, l, a) or _wanted(only, l, e)):
+		var stp := Vector2i(1, 0) if int(run[3]) == 0 else Vector2i(0, 1)
+		var hit := only.is_empty()
+		for i in (e - a).x + (e - a).y + 1:
+			if _wanted(only, l, a + stp * i):
+				hit = true
+		if not hit:
 			continue
 		f.layer = l
 		var axis: int = run[3]
