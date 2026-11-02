@@ -9,7 +9,7 @@ func _init() -> void:
 	id = "rotate"
 	name = "旋转"
 	icon = "rotate"
-	key = KEY_E
+	key = KEY_R
 	order = 1
 	hint = "绕选中物体拖动旋转 · 15° 一档 · Ctrl 自由角度 · 门窗半圈翻转 · 楼梯四分之一圈"
 

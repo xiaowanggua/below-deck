@@ -205,7 +205,7 @@ func _open_view() -> void:
 			var cb2 := CheckBox.new()
 			cb2.text = s[1]
 			var key: String = s[0]
-			cb2.button_pressed = pv.get(key) if key in ["show_above", "show_below"] else ed.get(key)
+			cb2.button_pressed = ed.above_pref if key == "show_above" else (pv.show_below if key == "show_below" else ed.get(key))
 			cb2.toggled.connect(func(on: bool) -> void:
 				if key == "show_above":
 					ed.set_show_above(on)

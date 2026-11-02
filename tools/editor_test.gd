@@ -230,6 +230,102 @@ func _more_tools(e: MapEditor) -> void:
 	e.set_tool("select")
 
 
+## Free camera and the game / edit rendering.
+func _camera_tests(e: MapEditor) -> void:
+	_check("3D opens in game rendering", e.render["3d"] == "game" and e.preview.game_light and e.preview.cut == "full")
+	_check("grid is off by default", not e.show_grid)
+	var mid := e.vp_container.get_global_rect().get_center()
+	var m := InputEventMouseMotion.new()
+	m.position = mid
+	m.global_position = mid
+	Input.parse_input_event(m)
+	await _frames(2)
+	# W flies forward on the level
+	var e0: Vector3 = e.rig.eye
+	await _hold(KEY_W, 20)
+	var d: Vector3 = e.rig.eye - e0
+	_check("W flies forward", Vector2(d.x, d.z).length() > 0.5 and absf(d.y) < 0.01, "moved %s" % d)
+	# E climbs
+	e0 = e.rig.eye
+	await _hold(KEY_E, 12)
+	_check("E climbs", e.rig.eye.y - e0.y > 0.3, "dy %.2f" % (e.rig.eye.y - e0.y))
+	# not while typing: a focused text box keeps the keys
+	var le := LineEdit.new()
+	e.add_child(le)
+	le.grab_focus()
+	await _frames(2)
+	e0 = e.rig.eye
+	await _hold(KEY_W, 10)
+	_check("typing does not fly", e.rig.eye.distance_to(e0) < 0.01)
+	le.queue_free()
+	e.vp_container.grab_focus()
+	# right-drag looks around
+	var y0: float = e.rig.yaw
+	var b := InputEventMouseButton.new()
+	b.button_index = MOUSE_BUTTON_RIGHT
+	b.pressed = true
+	b.position = mid - e.vp_container.get_global_rect().position
+	b.global_position = mid
+	Input.parse_input_event(b)
+	await _frames(2)
+	for i in 5:
+		var mm := InputEventMouseMotion.new()
+		mm.position = mid
+		mm.global_position = mid
+		mm.relative = Vector2(20, 0)
+		mm.button_mask = MOUSE_BUTTON_MASK_RIGHT
+		Input.parse_input_event(mm)
+		await _frames(1)
+	# the wheel while looking sets the flying speed
+	var s0: float = e.rig.speed
+	var wh := InputEventMouseButton.new()
+	wh.button_index = MOUSE_BUTTON_WHEEL_UP
+	wh.pressed = true
+	wh.position = b.position
+	wh.global_position = mid
+	wh.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	Input.parse_input_event(wh)
+	await _frames(2)
+	b = b.duplicate()
+	b.pressed = false
+	Input.parse_input_event(b)
+	await _frames(3)
+	_check("right-drag looks around", absf(wrapf(e.rig.yaw - y0, -180, 180)) > 10.0, "yaw %.1f -> %.1f" % [y0, e.rig.yaw])
+	_check("wheel while looking sets speed", e.rig.speed > s0, "%.1f -> %.1f" % [s0, e.rig.speed])
+	_check("mouse released after looking", Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	await _shot("01b_flown")
+	# Z: edit lighting with the cutaway, and back
+	await _key(KEY_Z)
+	await _frames(5)
+	_check("Z switches to edit lighting", not e.preview.game_light and e.preview.cut == "half")
+	await _shot("01c_edit_light")
+	await _key(KEY_Z)
+	await _frames(5)
+	_check("Z back to game rendering", e.preview.game_light and e.preview.cut == "full")
+	await _key(KEY_G)
+	_check("G toggles the grid", e.show_grid)
+	await _key(KEY_G)
+	# back to the spawn view for the rest of the test
+	e.switch_zone(0)
+	await _frames(20)
+
+
+func _hold(code: Key, frames: int) -> void:
+	var k := InputEventKey.new()
+	k.keycode = code
+	k.physical_keycode = code
+	k.pressed = true
+	Input.parse_input_event(k)
+	await _frames(frames)
+	var u := k.duplicate()
+	u.pressed = false
+	Input.parse_input_event(u)
+	for i in 120:                # let the camera coast to a stop
+		await _frames(1)
+		if not (get_tree().current_scene as MapEditor).rig.is_flying():
+			break
+
+
 func _run() -> void:
 	var ed: Node = null
 	for i in 600:
@@ -247,6 +343,7 @@ func _run() -> void:
 	_check("zone built", e.preview.item_nodes.size() > 50, "items=%d" % e.preview.item_nodes.size())
 	_check("crew built", e.preview.crew_nodes.size() > 0, "crew=%d" % e.preview.crew_nodes.size())
 	await _shot("01_open")
+	await _camera_tests(e)
 	# select a shelf in the paint store and frame it
 	var shelf := {}
 	for it: Dictionary in e.doc.zone().items:
@@ -279,7 +376,8 @@ func _run() -> void:
 	e.doc.undo()
 	await _frames(5)
 	var back := e.doc.find_item(shelf.id)
-	_check("undo restores", ((back.pos as Vector3) - p0).length() < 0.01 and is_equal_approx(float(ItemTypes.params_of(back).w), w0))
+	_check("undo restores", ((back.pos as Vector3) - p0).length() < 0.01 and is_equal_approx(float(ItemTypes.params_of(back).w), w0),
+		"pos %s / %s  w %.2f / %.2f  history %s" % [back.pos, p0, float(ItemTypes.params_of(back).w), w0, e.doc.undo_stack.map(func(u: Dictionary) -> String: return u.label)])
 	# a room: select and stretch east by one cell
 	var key := ""
 	for k: String in e.doc.zone().rooms:

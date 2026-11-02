@@ -28,9 +28,15 @@ var show_cones := true
 var show_all_cones := false
 var show_patrols := true
 var show_labels := true
-var show_grid := true               ## 2 m deck grid, and the snap-step grid round the cursor
+var show_grid := false              ## 2 m deck grid, and the snap-step grid round the cursor (G)
 var show_light_ranges := false      ## every light's footprint on the floor (selected lights always)
 var _patrol_preview := {}           ## {id, t}: a dot walking the selected crew member's route
+## How each view is drawn. "game": the game's environment, lights and grade, walls to full height with
+## ceilings and every deck built (fly anywhere); "edit": flat bright light and a cutaway. Z toggles.
+var render := {"3d": "game", "2d": "edit"}
+var cut_pref := {"game": "full", "edit": "half", "2d": "half"}
+var above_pref := false             ## "显示上面的楼层" as the user set it
+var _post: ColorRect
 
 var title: TitleBar
 var toolbar: ToolBar
@@ -170,6 +176,7 @@ func _build_ui() -> void:
 	vp = SubViewport.new()
 	vp.handle_input_locally = false
 	vp.msaa_3d = Viewport.MSAA_2X
+	vp.positional_shadow_atlas_size = 4096
 	vp.physics_object_picking = false
 	vp_container.add_child(vp)
 	preview = EditorPreview.new()
@@ -179,8 +186,21 @@ func _build_ui() -> void:
 	rig.name = "Rig"
 	vp.add_child(rig)
 	rig.moved.connect(redraw)
+	rig.fly_ok = _can_fly
+	rig.shell = preview.structure_root
 	gizmo = EditorGizmo.new()
 	vp.add_child(gizmo)
+	# the game's film grade over the 3D view in game rendering
+	var post_layer := CanvasLayer.new()
+	vp.add_child(post_layer)
+	_post = ColorRect.new()
+	_post.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_post.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pm := ShaderMaterial.new()
+	pm.shader = load("res://shaders/postfx.gdshader")
+	_post.material = pm
+	_post.visible = false
+	post_layer.add_child(_post)
 	overlay = EditorOverlay.new(self)
 	mid.add_child(overlay)
 	drawer = DrawerPanel.new(self)
@@ -222,13 +242,23 @@ func _open_zone() -> void:
 	preview.cur_layer = clampi(preview.cur_layer, 0, maxi((z.layers as Array).size() - 1, 0))
 	if z.has("spawn"):
 		preview.cur_layer = int(z.spawn.l)
+	_sync_view_flags()
 	preview.rebuild_all()
 	rig.set_deck(preview.grid.layer_y(preview.cur_layer))
 	var bb := _zone_bounds()
 	rig.target = Vector3(bb.get_center().x, preview.grid.layer_y(preview.cur_layer), bb.get_center().z)
-	rig.dist = clampf(maxf(bb.size.x, bb.size.z) * 0.9, 12.0, 70.0)
 	rig.ortho_size = clampf(maxf(bb.size.x, bb.size.z) * 0.75, 12.0, 90.0)
+	# 3D starts where the player would: at the spawn, at eye height
+	if z.get("spawn") is Dictionary:
+		var sp: Dictionary = z.spawn
+		var at := EdObj.xform(doc, EdObj.ref("spawn", "spawn")).origin
+		rig.stand_at(Vector3(at.x, preview.grid.layer_y(int(sp.l)), at.z), float(sp.get("yaw", 0.0)))
+	else:
+		rig.eye = bb.get_center() + Vector3(0, 12, 18)
+		rig.pitch = -35.0
 	rig.set_mode(view_mode)
+	preview.set_game_light(_is_game())
+	_post.visible = _is_game()
 	title.refresh()
 	_refresh_panels()
 	_schedule_validate()
@@ -253,7 +283,8 @@ func set_layer(l: int) -> void:
 	if l == preview.cur_layer:
 		return
 	preview.cur_layer = l
-	preview.rebuild_structure()
+	if preview.shell_depends_on_layer():
+		preview.rebuild_structure()
 	preview.apply_layer_visibility()
 	rig.set_deck(preview.grid.layer_y(l))
 	title.refresh()
@@ -265,24 +296,84 @@ func set_view_mode(m: String) -> void:
 	if m == view_mode:
 		return
 	if m == "2d":
-		rig.ortho_size = clampf(rig.dist * 0.95, 8.0, 140.0)
+		rig.target = rig.view_center_on_deck()
 	else:
-		rig.dist = clampf(rig.ortho_size * 1.05, 4.0, 160.0)
+		# step into the 3D view where the 2D view was centred
+		rig.eye = Vector3(rig.target.x, preview.grid.layer_y(preview.cur_layer) + 1.6, rig.target.z)
+		rig.pitch = -12.0
 	view_mode = m
 	rig.set_mode(m)
+	_apply_view()
 	toolbar.refresh()
+
+
+## PageUp / PageDown: in the 3D game view the camera climbs or drops a deck along with it.
+func step_layer(dl: int) -> void:
+	var from := preview.cur_layer
+	var y0 := preview.grid.layer_y(from)
+	set_layer(from + dl)
+	if view_mode == "3d" and preview.cur_layer != from and not preview.shell_depends_on_layer():
+		rig.eye.y += preview.grid.layer_y(preview.cur_layer) - y0
+		rig.set_mode("3d")
+
+
+func _is_game() -> bool:
+	return render[view_mode] == "game"
+
+
+func _view_key() -> String:
+	return "2d" if view_mode == "2d" else String(render["3d"])
+
+
+## Cutaway and decks to build for the current view and render.
+func _sync_view_flags() -> bool:
+	var c: String = cut_pref[_view_key()]
+	if view_mode == "2d" and c == "full":
+		c = "half"              # the ceilings would hide the plan
+	var above := above_pref or (view_mode == "3d" and c == "full")
+	var changed := preview.cut != c or preview.show_above != above
+	preview.cut = c
+	preview.show_above = above
+	return changed
+
+
+func _apply_view() -> void:
+	var game := _is_game()
+	preview.set_game_light(game)
+	_post.visible = game
+	if _sync_view_flags():
+		preview.rebuild_structure()
+		preview.apply_layer_visibility()
 	redraw()
+
+
+## Z: game rendering <-> edit lighting for the current view.
+func toggle_render() -> void:
+	set_game_light(not _is_game())
+	toast("游戏渲染" if _is_game() else "编辑光照")
 
 
 func set_cut(c: String) -> void:
-	preview.cut = c
-	preview.rebuild_structure()
-	redraw()
+	cut_pref[_view_key()] = c
+	_apply_view()
+
+
+## The keyboard may fly the camera: pointer over the view, no text box or dialog, no Ctrl / Cmd / Alt.
+func _can_fly() -> bool:
+	if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META) or Input.is_key_pressed(KEY_ALT):
+		return false
+	var f := get_viewport().gui_get_focus_owner()
+	if f is LineEdit or f is TextEdit or f is SpinBox:
+		return false
+	if not get_viewport().get_embedded_subwindows().is_empty():
+		return false
+	return vp_container.get_global_rect().has_point(get_global_mouse_position())
 
 
 func set_game_light(on: bool) -> void:
-	preview.set_game_light(on)
-	redraw()
+	render[view_mode] = "game" if on else "edit"
+	_apply_view()
+	toolbar.refresh()
 
 
 func set_show_below(on: bool) -> void:
@@ -293,16 +384,17 @@ func set_show_below(on: bool) -> void:
 
 
 func set_show_above(on: bool) -> void:
-	preview.show_above = on
-	preview.rebuild_structure()
-	preview.apply_layer_visibility()
-	redraw()
+	above_pref = on
+	_apply_view()
 
 
 func mode_text() -> String:
 	if view_mode == "2d":
 		return "2D 俯视 · L%d" % preview.cur_layer
-	return "3D · 剖切到 L%d · %s" % [preview.cur_layer, {"full": "全高墙", "half": "半高墙", "low": "轮廓"}[preview.cut]]
+	var look := "游戏渲染" if _is_game() else "编辑光照"
+	if preview.cut == "full":
+		return "3D · %s · 在 L%d · 飞行 %.1f m/s" % [look, preview.cur_layer, rig.speed]
+	return "3D · %s · 剖切到 L%d · %s · 飞行 %.1f m/s" % [look, preview.cur_layer, {"half": "半高墙", "low": "轮廓"}[preview.cut], rig.speed]
 
 
 # ------------------------------------------------------------------ tools
@@ -377,7 +469,11 @@ func focus_selection() -> void:
 		var b := EdObj.xform(doc, r) * EdObj.local_box(doc, r, preview.item_box(r.id) if r.k == "item" else AABB())
 		bb = b if first else bb.merge(b)
 		first = false
-	rig.focus(bb)
+	# one object: look at its front (items, crew, doors all face +Z locally)
+	var face := NAN
+	if selection.size() == 1 and selection[0].k != "room":
+		face = rad_to_deg(EdObj.xform(doc, selection[0]).basis.get_euler().y)
+	rig.focus(bb, face)
 
 
 ## Yellow handles for a single selected item / room / stairs / crew patrol.
@@ -651,9 +747,11 @@ func open_zone_settings() -> void:
 func play(from_camera := false) -> void:
 	var at := Vector4.INF
 	if from_camera:
-		var p: Variant = rig.on_plane(vp.get_visible_rect().size * 0.5, preview.grid.layer_y(preview.cur_layer))
-		if p != null:
-			at = Vector4(p.x, (p as Vector3).y + 0.1, p.z, rig.yaw)
+		var dy := preview.grid.layer_y(preview.cur_layer)
+		var p: Vector3 = rig.view_center_on_deck() if view_mode == "2d" else rig.eye
+		if view_mode == "3d" and (rig.eye.y < dy or rig.eye.y > dy + 3.5):
+			p = rig.view_center_on_deck()     # flying outside: start where the view points
+		at = Vector4(p.x, dy + 0.1, p.z, rig.yaw)
 	var pid := Playtest.run(doc, at)
 	toast("试玩已启动（进程 %d），用的是编辑器里当前的地图" % pid if pid > 0 else "试玩启动失败")
 
@@ -699,9 +797,10 @@ func _show_keys() -> void:
 	dlg.title = "快捷键"
 	var l := Label.new()
 	l.text = "\n".join([
-		"Q 选择 / 移动　E 旋转　B 画空间　P 画路径",
-		"右键拖动 环绕　中键或 Shift+右键 平移　滚轮 缩放　按住右键 WASD/QE 飞行",
-		"Tab 3D / 2D　PageUp / PageDown 换楼层　F 框住选中",
+		"V 选择 / 移动　R 旋转　B 画空间　P 画路径",
+		"3D 自由飞行：按住右键转视角　WASD 移动　E / 空格 上升　Q / C 下降　Shift 加速",
+		"　滚轮 前进后退（按住右键时调飞行速度）　中键 平移　Alt+左键 绕视图中心旋转",
+		"Tab 3D / 2D　PageUp / PageDown 换楼层　F 框住选中　Z 游戏渲染 / 编辑光照　G 网格",
 		"Ctrl+Z 撤销　Ctrl+Shift+Z 重做　Ctrl+S 保存　Ctrl+D 复制　Del 删除",
 		"方向键 微调（Alt 细调）　按住 Ctrl 暂停吸附　放置时 R 旋转 90°、Shift 连续放",
 		"F5 试玩　Shift+F5 从镜头下方试玩"])
@@ -757,7 +856,14 @@ func _drop(at: Vector2, data: Variant) -> void:
 ## Tab would move GUI focus; here it toggles 3D / 2D unless a text box is being typed in.
 func _input(ev: InputEvent) -> void:
 	var k := ev as InputEventKey
-	if k == null or not k.pressed or k.echo or k.keycode != KEY_TAB:
+	if k == null:
+		return
+	# flying keys belong to the camera while the pointer is over the view (Space would otherwise
+	# press whichever button last had focus)
+	if k.keycode in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E, KEY_C, KEY_SPACE] and not k.ctrl_pressed and not k.meta_pressed and _can_fly():
+		get_viewport().set_input_as_handled()
+		return
+	if not k.pressed or k.echo or k.keycode != KEY_TAB:
 		return
 	var f := get_viewport().gui_get_focus_owner()
 	if f is LineEdit or f is TextEdit or f is SpinBox:
@@ -787,6 +893,8 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 					doc.redo()
 				else:
 					doc.undo()
+			else:
+				toggle_render()
 		KEY_Y:
 			if ctrl:
 				doc.redo()
@@ -798,9 +906,14 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		KEY_F:
 			focus_selection()
 		KEY_PAGEUP:
-			set_layer(preview.cur_layer + 1)
+			step_layer(1)
 		KEY_PAGEDOWN:
-			set_layer(preview.cur_layer - 1)
+			step_layer(-1)
+		KEY_G:
+			if not ctrl:
+				show_grid = not show_grid
+				toast("网格：%s" % ("开" if show_grid else "关"))
+				redraw()
 		KEY_ESCAPE:
 			if tool.id != "select":
 				set_tool("select")
@@ -845,10 +958,16 @@ func _process(delta: float) -> void:
 	if not _patrol_preview.is_empty():
 		_patrol_preview.t = float(_patrol_preview.t) + delta
 		_dirty_draw = true
+	if view_mode == "3d" and preview.grid and not preview.shell_depends_on_layer():
+		var cl := preview.grid.layer_at_y(rig.eye.y - 0.3)
+		if cl != preview.cur_layer:
+			set_layer(cl)
+	if rig.is_flying():
+		_update_status()
 	if show_grid and snap.grid_on and (tool.id == "place" or tool.id == "path"):
 		_dirty_draw = true             # the fine grid follows the cursor
 	# keep drag readouts and handles glued to the view
-	if _dirty_draw or rig.is_dragging():
+	if _dirty_draw or rig.is_dragging() or rig.is_flying():
 		_dirty_draw = false
 		_draw_gizmo()
 		overlay.queue_redraw()
@@ -957,7 +1076,7 @@ func _grid_lines() -> void:
 	var z0 := ZoneDefs.Z0 + int(doc.zone().row0) * S
 	var w := (m[0] as String).length()
 	var h := m.size()
-	var col := Color(EditorGizmo.COLD, 0.13)
+	var col := Color(EditorGizmo.COLD, 0.07)
 	for c in w + 1:
 		gizmo.line(Vector3(x0 + c * S, y, z0), Vector3(x0 + c * S, y, z0 + h * S), col)
 	for r in h + 1:
@@ -971,7 +1090,7 @@ func _grid_lines() -> void:
 	var n := clampi(int(2.0 / st), 2, 16)
 	var cx := snappedf((p as Vector3).x, st)
 	var cz := snappedf((p as Vector3).z, st)
-	var fine := Color(EditorGizmo.COLD, 0.22)
+	var fine := Color(EditorGizmo.COLD, 0.12)
 	for i in range(-n, n + 1):
 		gizmo.line(Vector3(cx + i * st, y, cz - n * st), Vector3(cx + i * st, y, cz + n * st), fine)
 		gizmo.line(Vector3(cx - n * st, y, cz + i * st), Vector3(cx + n * st, y, cz + i * st), fine)

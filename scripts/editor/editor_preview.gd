@@ -74,7 +74,14 @@ func _setup_light() -> void:
 	_edit_env.ssao_enabled = true
 	_edit_env.ssao_radius = 1.2
 	_edit_env.ssao_intensity = 1.6
-	_game_env = load("res://env/ship_environment.tres")
+	# the game's environment with the same quality settings main.gd applies
+	_game_env = (load("res://env/ship_environment.tres") as Environment).duplicate()
+	var q := clampi(Game.quality, 0, 2)
+	_game_env.sdfgi_enabled = q >= 2
+	_game_env.ssil_enabled = q >= 1
+	_game_env.ssr_enabled = false
+	_game_env.ambient_light_energy = [1.15, 0.8, 0.5][q]
+	_game_env.tonemap_exposure = 1.12
 	_env = WorldEnvironment.new()
 	_env.environment = _edit_env
 	add_child(_env)
@@ -85,6 +92,11 @@ func _setup_light() -> void:
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 60.0
 	add_child(_sun)
+
+
+## The shell has to be rebuilt when the current deck changes (cutaway or decks above left off).
+func shell_depends_on_layer() -> bool:
+	return cut != "full" or not show_above
 
 
 func set_game_light(on: bool) -> void:

@@ -10,7 +10,7 @@ func _init() -> void:
 	id = "select"
 	name = "选择 / 移动"
 	icon = "select"
-	key = KEY_Q
+	key = KEY_V
 	order = 0
 	hint = "点击选择 · Shift 多选 · 拖动移动 · 拖黄色手柄改尺寸 · Ctrl 暂停吸附 · Del 删除 · Ctrl+D 复制"
 

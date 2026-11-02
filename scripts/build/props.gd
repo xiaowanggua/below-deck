@@ -621,7 +621,7 @@ static func container(b: ShipBuilder, pos: Vector3, yaw: float, mat: StringName,
 	k.push_at(pos, yaw)
 	k.surface = Kit.SURF_METAL
 	if not open:
-		k.box(mat, Vector3(0, CH * 0.5, 0), Vector3(CW, CH, CL), Basis.IDENTITY, true, 1.0)
+		k.box(mat, Vector3(0, CH * 0.5 + 0.003, 0), Vector3(CW, CH - 0.006, CL), Basis.IDENTITY, true, 1.0)   # clear of the deck
 	else:
 		var t := 0.05
 		k.box(mat, Vector3(0, t * 0.5 + 0.1, 0), Vector3(CW, t, CL), Basis.IDENTITY, true)
@@ -641,8 +641,9 @@ static func container(b: ShipBuilder, pos: Vector3, yaw: float, mat: StringName,
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			k.box(&"paint_grey", Vector3(sx * (CW * 0.5 - 0.06), CH * 0.5, sz * (CL * 0.5 - 0.06)), Vector3(0.14, CH + 0.01, 0.14), Basis.IDENTITY, false)
-			for yy: float in [0.08, CH - 0.08]:
-				k.box(&"paint_black", Vector3(sx * (CW * 0.5 - 0.08), yy, sz * (CL * 0.5 - 0.09)), Vector3(0.18, 0.12, 0.2), Basis.IDENTITY, false)
+			# castings stand 1 cm proud of the posts on every side: shared faces flickered
+			for yy: float in [0.075, CH - 0.075]:
+				k.box(&"paint_black", Vector3(sx * (CW * 0.5 - 0.075), yy, sz * (CL * 0.5 - 0.085)), Vector3(0.19, 0.13, 0.21), Basis.IDENTITY, false)
 	if not open:
 		for i in 4:
 			var x := -CW * 0.5 + 0.35 + i * 0.58
