@@ -33,8 +33,10 @@ description: Work with the running 深舱 Below Deck map editor (Godot 4) throug
 | find | 查对象 | kind, type, layer, room, near+radius, text |
 | get | 一个对象的完整数据 | ref |
 | catalog | 物件类型（参数默认值/字段/尺寸/挂载）、房间类型、布置器、检查、材质 | what, cat, text |
-| add_item / update / delete | 放、改、删 | type+pos+yaw+p / ref+set / refs |
-| paint | 改格子：C . K X O v @ # 或 room | layer, cells / rect, brush, room_type |
+| add_item / update / delete | 放物件、改对象字段、删 | type+pos+yaw+p / ref+set / refs |
+| place | 放门 / 窗 / 楼梯 / 控制台 / 入口 / 终点 / 船员 | kind, cell, dir, style/state/needs_hands…, model/patrol/role… |
+| mouth | 管道口朝哪边开 | layer, cell, dir 或「auto」 |
+| paint | 改格子：C . K X O v @ # 或 room；画到地图外会自动扩图 | layer, cells / rect, brush, room_type |
 | select / camera | 让用户看到选中；移动镜头、切视图/渲染/亮度 | refs, frame / eye, yaw, pitch, focus… |
 | validate | 地图检查（当前区或 all） | all |
 | history | 撤销/重做/历史 | undo, redo |

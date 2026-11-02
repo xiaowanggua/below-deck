@@ -142,6 +142,23 @@ func _apply_fields(r: Dictionary, o: Dictionary, fields: Dictionary) -> void:
 				o.p = p
 			"cell", "c", "dir":
 				o[k] = Vector2i(int(v[0]), int(v[1]))
+			"off":
+				var off := Vector2.ZERO
+				if v is Array and (v as Array).size() >= 2:
+					off = Vector2(float(v[0]), float(v[1]))
+				elif v is Vector2:
+					off = v
+				o.off = off
+			"patrol":
+				var pts := []
+				for q: Variant in (v if v is Array else []):
+					if q is Array and (q as Array).size() >= 3:
+						pts.append(Vector3i(int(q[0]), int(q[1]), int(q[2])))
+					elif q is Array and (q as Array).size() >= 2:
+						pts.append(Vector2i(int(q[0]), int(q[1])))
+					elif q is Vector2i or q is Vector3i:
+						pts.append(q)
+				o.patrol = pts
 			_:
 				o[k] = v
 
@@ -151,24 +168,167 @@ func delete(targets: Array) -> void:
 	edit("Agent 删除 %d 个" % refs.size(), {all = true}, func() -> void: ed.ops.delete(refs))
 
 
-## Paints deck cells: brush is a grid character (C X K . O v @ #) or "room" (+ room_type; a new
-## room unless the first cell is already in one). Returns the room key for room brushes.
-func paint(layer: int, cells: Array, brush: String, room_type := "store") -> String:
+## Paints deck cells: brush is a grid character (C X K . O v @ #) or "room" (+ room_type; continues
+## the room any of the cells already belongs to, else makes a new one). Painting past the end of
+## the map grows it first. Returns {cells, room, dropped, prepended, rows}.
+func paint(layer: int, cells: Array, brush: String, room_type := "store") -> Dictionary:
 	var cs := cells.map(func(c: Variant) -> Vector2i: return c if c is Vector2i else Vector2i(int(c[0]), int(c[1])))
 	var made := {}
-	edit("Agent 画格子", {structure = true}, func() -> void:
+	edit("Agent 画格子", {structure = true, items_all = true}, func() -> void:
+		var ext := ed.ops.extend_grid(cs)
+		var kept: Array = ext.cells
+		made.dropped = ext.get("dropped", 0)
+		made.prepended = ext.get("prepended", 0)
+		made.rows = ext.get("rows", 0)
+		if kept.is_empty():
+			return
 		var t := brush
 		if brush == "room":
 			var m: Array = doc.zone().layers[layer].map
-			var first: Vector2i = cs[0]
-			var start := (m[first.y] as String)[first.x]
+			var start := String(_char(layer, kept[0]))
+			if not ShipLayout.is_room(start):
+				for c: Vector2i in kept:            # continue a room the drag already touches
+					var u := String(_char(layer, c))
+					if ShipLayout.is_room(u):
+						start = u
+						break
 			t = start if ShipLayout.is_room(start) else ed.ops.free_letter(layer)
-			made.key = "%d:%s" % [layer, t]
-			if not doc.zone().rooms.has(made.key):
-				doc.zone().rooms[made.key] = {type = room_type}
-		ed.ops.fill_cells(layer, cs, t)
-		ed.ops.cleanup_rooms())
-	return String(made.get("key", ""))
+			made.room = "%d:%s" % [layer, t]
+			if not doc.zone().rooms.has(made.room):
+				doc.zone().rooms[made.room] = {type = room_type}
+			kept = kept.filter(func(c: Vector2i) -> bool:
+				var u := String(_char(layer, c))
+				return u == t or not (ShipLayout.is_room(u) or u == "O"))
+		ed.ops.fill_cells(layer, kept, t)
+		ed.ops.cleanup_rooms()
+		made.cells = kept.size())
+	return made
+
+
+## The deck character at l / c, "" outside the map.
+func _char(l: int, c: Vector2i) -> String:
+	var z := doc.zone()
+	if l < 0 or l >= (z.layers as Array).size():
+		return ""
+	var m: Array = z.layers[l].map
+	if c.y < 0 or c.y >= m.size() or c.x < 0 or c.x >= (m[c.y] as String).length():
+		return ""
+	return (m[c.y] as String)[c.x]
+
+
+# ------------------------------------------------------------------ fixtures
+
+## Places a door, window, stairs, console, entry, exit or crew member. `p`: layer, cell [x, y],
+## dir [x, y] (door / window / console / entry / exit / stairs), plus the kind's own fields.
+func place_fixture(kind: String, p: Dictionary) -> Dictionary:
+	var z := doc.zone()
+	var l := int(p.get("layer", ed.preview.cur_layer))
+	if l < 0 or l >= (z.layers as Array).size():
+		return {error = "layer %d does not exist" % l}
+	var cv: Variant = p.get("cell")
+	var c := Vector2i.ZERO
+	if cv is Vector2i:
+		c = cv
+	elif cv is Array and (cv as Array).size() >= 2:
+		c = Vector2i(int(cv[0]), int(cv[1]))
+	else:
+		return {error = "cell must be [x, y]"}
+	var m: Array = z.layers[l].map
+	if c.y < 0 or c.y >= m.size() or c.x < 0 or c.x >= (m[c.y] as String).length():
+		return {error = "cell (%d, %d) is outside the deck — paint there first" % [c.x, c.y]}
+	var d := Vector2i.ZERO
+	if p.get("dir") is Vector2i:
+		d = p.dir
+	elif p.get("dir") is Array and (p.dir as Array).size() >= 2:
+		d = Vector2i(int(p.dir[0]), int(p.dir[1]))
+	if kind in ["door", "window", "console", "entry", "exit"] and d == Vector2i.ZERO:
+		return {error = "dir must be [x, y] for a %s" % kind}
+	var what := {structure = true, crew = kind == "crew"}
+	var made := {}
+	edit("Agent 放置%s" % kind, what, func() -> void: made.ref = _place_into(kind, l, c, d, p))
+	if made.get("error", "") != "":
+		return {error = made.error}
+	return get_full(made.ref)
+
+
+func _place_into(kind: String, l: int, c: Vector2i, d: Vector2i, p: Dictionary) -> Variant:
+	var z := doc.zone()
+	var f: Dictionary = p.get("fields", {}) if p.get("fields") is Dictionary else {}
+	match kind:
+		"door":
+			# a door's cell is on the room side
+			if not ShipLayout.is_room(String(_char(l, c))) and ShipLayout.is_room(String(_char(l, c + d))):
+				c += d
+				d = -d
+			var o := {id = doc.new_id("d"), l = l, cell = c, dir = d, w = float(p.get("w", 1.0))}
+			for k: String in ["style", "state", "needs_hands", "lamp", "h", "sill", "leaf", "frame", "window", "open_angle", "hinge", "auto_close"]:
+				if p.has(k):
+					o[k] = p[k]
+				elif f.has(k):
+					o[k] = f[k]
+			z.doors.append(o)
+			return EdObj.ref("door", o.id)
+		"window":
+			var o := {id = doc.new_id("w"), l = l, cell = c, dir = d, kind = String(p.get("kind", "rect"))}
+			for k: String in ["w", "h", "sill", "r"]:
+				if p.has(k):
+					o[k] = p[k]
+			z.windows.append(o)
+			return EdObj.ref("window", o.id)
+		"stairs":
+			if l + 1 >= (z.layers as Array).size():
+				return {error = "stairs need a deck above"}
+			if d == Vector2i.ZERO:
+				return {error = "dir must be [x, y] for stairs"}
+			var o := {id = doc.new_id("s"), l = l, cell = c, dir = d, len = int(p.get("len", 3)), w = float(p.get("w", 1.2))}
+			for k: String in ["step", "rails"]:
+				if p.has(k):
+					o[k] = p[k]
+			z.stairs.append(o)
+			return EdObj.ref("stairs", o.id)
+		"console":
+			z.console = {l = l, cell = c, dir = d}
+			if p.get("opens") is Array:
+				z.console.opens = p.opens.duplicate()
+			return EdObj.ref("console", "console")
+		"entry", "exit":
+			var o := {l = l, cell = c, dir = d}
+			for k: String in ["to", "form", "reset", "after_unlock"]:
+				if p.has(k):
+					o[k] = p[k]
+			z[kind] = o
+			return EdObj.ref(kind, kind)
+		"crew":
+			var off := Vector2.ZERO
+			if p.get("off") is Array and (p.off as Array).size() >= 2:
+				off = Vector2(float(p.off[0]), float(p.off[1]))
+			var o := {id = doc.new_id("c"), l = l, c = c, off = off, yaw = float(p.get("yaw", 0.0)),
+				model = String(p.get("model", "deckhand")), anim = String(p.get("anim", "Idle_Loop")), patrol = []}
+			for k: String in ["role", "seat", "stats"]:
+				if p.has(k):
+					o[k] = p[k]
+			for q: Variant in (p.get("patrol", []) as Array):
+				if q is Array and (q as Array).size() >= 3:
+					o.patrol.append(Vector3i(int(q[0]), int(q[1]), int(q[2])))
+				elif q is Array and (q as Array).size() >= 2:
+					o.patrol.append(Vector2i(int(q[0]), int(q[1])))
+			z.crew.append(o)
+			return EdObj.ref("crew", o.id)
+	return {error = "unknown kind '%s' (door, window, stairs, console, entry, exit, crew)" % kind}
+
+
+## A duct mouth's opening direction: [x, y], or "auto" to infer it again.
+func set_mouth(layer: int, cell: Vector2i, dir: Variant) -> Dictionary:
+	var z := doc.zone()
+	var key := "%d,%d,%d" % [layer, cell.x, cell.y]
+	edit("Agent 管道口朝向", {structure = true}, func() -> void:
+		var m: Dictionary = z.get("mouths", {})
+		if dir is Array and (dir as Array).size() >= 2:
+			m[key] = Vector2i(int(dir[0]), int(dir[1]))
+		else:
+			m.erase(key)
+		z.mouths = m)
+	return {mouths = AgentApi.js(z.get("mouths", {}))}
 
 
 # ------------------------------------------------------------------ queries
@@ -255,6 +415,12 @@ func issues() -> Array:
 func camera(o: Dictionary) -> void:
 	if o.has("view"):
 		ed.set_view_mode(String(o.view))
+		if String(o.view) == "2d" and not o.has("target"):
+			# look at the whole zone, not wherever the old camera was
+			var bb := _zone_bounds()
+			ed.rig.target = Vector3(bb.get_center().x, ed.preview.grid.layer_y(ed.preview.cur_layer), bb.get_center().z)
+			if not o.has("ortho"):
+				ed.rig.ortho_size = clampf(maxf(bb.size.x, bb.size.z) * 0.75, 8.0, 160.0)
 	if o.has("layer"):
 		ed.set_layer(int(o.layer))
 	if o.has("render"):
@@ -279,6 +445,16 @@ func camera(o: Dictionary) -> void:
 		ed.select(refs.map(func(t: Variant) -> Dictionary: return ref_of(t)))
 		ed.focus_selection()
 	ed.redraw()
+
+
+## The open zone's footprint on the current deck (for framing).
+func _zone_bounds() -> AABB:
+	var z := doc.zone()
+	var rows := 0
+	for ly: Dictionary in z.layers:
+		rows = maxi(rows, (ly.map as Array).size())
+	var y := ed.preview.grid.layer_y(ed.preview.cur_layer)
+	return AABB(Vector3(ZoneDefs.X0, y, ZoneDefs.Z0 + int(z.row0) * ZoneDefs.S), Vector3(32, 3, rows * ZoneDefs.S))
 
 
 ## Renders and saves a picture. o: camera keys (see camera()), settle (frames, default 8),

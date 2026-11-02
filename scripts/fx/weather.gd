@@ -116,6 +116,8 @@ func _process(delta: float) -> void:
 	if cam:
 		# rain follows the view; the ship is 130 m long
 		_rain.global_position = Vector3(cam.global_position.x * 0.5, 16.0, cam.global_position.z - 14.0)
+		# and it only falls outdoors: with a deckhead or roof over the eye there is nothing to see
+		_rain.visible = not _indoors(cam.global_position)
 	if environment:
 		environment.sky_rotation = wt.basis.get_euler()
 	_update_lightning(delta)
@@ -127,6 +129,13 @@ func _process(delta: float) -> void:
 	for l in get_tree().get_nodes_in_group(&"lightning_light"):
 		var light := l as Light3D
 		light.light_energy = float(light.get_meta(&"base_energy", 0.2)) + flash * 4.0
+
+
+## Something solid above the eye (a deck, deckhead or roof): the weather is outside.
+func _indoors(p: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.2, 0), p + Vector3(0, 30, 0))
+	q.collision_mask = 1
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func _update_lightning(delta: float) -> void:

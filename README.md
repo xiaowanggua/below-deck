@@ -127,7 +127,7 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 - **MCP**：项目根目录的 `.mcp.json` 注册了 `below-deck-editor`（`python3 tools/agent/editor_bridge.py mcp`），每个命令是一个 `editor_<命令>` 工具，截图直接返回图片；编辑器没开时用 `editor_launch` 启动。
 - **命令行**：`python3 tools/agent/editor_bridge.py call status`、`… exec 脚本.gd`、`… shot 输出.png '{"focus": "item:i12"}'`、`… launch`。
 - **Skill**：`.claude/skills/below-deck-map-editor/SKILL.md` 写了命令表、坐标约定、exec 可用的函数、常用流程和项目规矩。
-- 命令（`scripts/editor/agent/commands/`，一个脚本一个，自动登记）：status、screenshot、exec（在编辑器里执行 GDScript，整段一步撤销，出错回滚）、find、get、catalog、add_item、update、delete、paint、select、camera、validate、history、save、zones（列出 / 打开 / 新建）、playtest（游戏输出用 log source=playtest 看）、log、reload（改了 `scripts/map/**` 后热重载）、help、quit。
+- 命令（`scripts/editor/agent/commands/`，一个脚本一个，自动登记）：status、screenshot、exec（在编辑器里执行 GDScript，整段一步撤销，出错回滚）、find、get、catalog、add_item、update、delete、paint（画到地图外会自动扩图）、place（门 / 窗 / 楼梯 / 控制台 / 入口 / 终点 / 船员）、mouth（管道口朝向）、select、camera、validate、history、save、zones（列出 / 打开 / 新建）、playtest（游戏输出用 log source=playtest 看）、log、reload（改了 `scripts/map/**` 后热重载）、help、quit。
 - 所有修改都在用户眼前的编辑器里发生、可以撤销，不调用 save 不会写进 `maps/`。编辑器关闭时会一并关闭它启动的试玩游戏。
 
 ## 地图格式

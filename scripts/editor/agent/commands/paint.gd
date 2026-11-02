@@ -24,5 +24,4 @@ func run(api: AgentApi, p: Dictionary) -> Variant:
 				cells.append([x, y])
 	if cells.is_empty():
 		return {error = "give cells or rect"}
-	var key := api.paint(int(p.layer), cells, String(p.brush), String(p.get("room_type", "store")))
-	return {cells = cells.size(), room = key, map = api.doc.zone().layers[int(p.layer)].map}
+	return api.paint(int(p.layer), cells, String(p.brush), String(p.get("room_type", "store")))

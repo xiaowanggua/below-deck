@@ -344,6 +344,59 @@ func _agent_tests(e: MapEditor) -> void:
 	_check("agent find", f.ok and (f.result as Array).size() == (e.doc.zone().doors as Array).size())
 	var c: Dictionary = await e.agent.call_command("catalog", {text = "shelf"})
 	_check("agent catalog", c.ok and not (c.result as Array).is_empty())
+	# paint through the agent grows the map too
+	var rows_b := (e.doc.zone().layers[1].map as Array).size()
+	var pr: Dictionary = await e.agent.call_command("paint", {layer = 1, brush = "C", rect = [2, rows_b + 1, 3, rows_b + 1]})
+	_check("agent paint grows the map", pr.ok and (e.doc.zone().layers[1].map as Array).size() == rows_b + 2, str(pr.get("result", {})))
+	e.doc.undo()
+	await _frames(3)
+	# update coerces arrays into Godot values (off was stored as an Array before)
+	var up: Dictionary = await e.agent.call_command("update", {ref = "spawn", set = {off = [0, 0]}})
+	_check("agent update coerces off", up.ok and (e.doc.zone().spawn.off is Vector2), str(up.get("result", {})))
+	e.doc.undo()
+	# placing fixtures and crew
+	var n_crew0 := (e.doc.zone().crew as Array).size()
+	var pc: Dictionary = await e.agent.call_command("place", {kind = "crew", layer = 0, cell = [2, 5], model = "deckhand", role = "guard", stats = {hp = 120}})
+	var crew_ok: bool = pc.ok and (e.doc.zone().crew as Array).size() == n_crew0 + 1
+	if crew_ok:
+		var nc: Dictionary = (e.doc.zone().crew as Array)[-1]
+		crew_ok = String(nc.get("role", "")) == "guard" and float((nc.get("stats", {}) as Dictionary).get("hp", 0.0)) == 120.0
+	_check("agent place crew", crew_ok, str(pc.get("result", {})))
+	e.doc.undo()
+	# a door on a room's corridor wall
+	var door_cell := Vector2i(-1, -1)
+	var door_dir := Vector2i.ZERO
+	var zm: Array = e.doc.zone().layers[1].map
+	for j in zm.size():
+		for i in (zm[j] as String).length():
+			var t := (zm[j] as String)[i]
+			if not ShipLayout.is_room(t):
+				continue
+			for d: Vector2i in ShipLayout.DIRS:
+				var n2 := Vector2i(i, j) + d
+				if n2.y < zm.size() and n2.x < (zm[n2.y] as String).length() and ZoneDefs.walkable((zm[n2.y] as String)[n2.x]) and not ShipLayout.is_room((zm[n2.y] as String)[n2.x]):
+					door_cell = Vector2i(i, j)
+					door_dir = d
+					break
+			if door_cell.x >= 0:
+				break
+		if door_cell.x >= 0:
+			break
+	var n_door0 := (e.doc.zone().doors as Array).size()
+	var pd: Dictionary = await e.agent.call_command("place", {kind = "door", layer = 1, cell = door_cell, dir = door_dir, style = "watertight", needs_hands = true})
+	_check("agent place door", pd.ok and (e.doc.zone().doors as Array).size() == n_door0 + 1 and String((e.doc.zone().doors as Array)[-1].get("style", "")) == "watertight", "cell %s dir %s: %s (doors %d -> %d)" % [door_cell, door_dir, str(pd), n_door0, (e.doc.zone().doors as Array).size()])
+	e.doc.undo()
+	# duct mouth direction
+	var mouth_key := ""
+	for k2: String in e.doc.zone().get("mouths", {}):
+		if int(k2.get_slice(",", 0)) == 0:
+			mouth_key = k2
+			break
+	if mouth_key != "":
+		var mc := Vector2i(int(mouth_key.get_slice(",", 1)), int(mouth_key.get_slice(",", 2)))
+		var pm: Dictionary = await e.agent.call_command("mouth", {layer = 0, cell = mc, dir = [0, 1]})
+		_check("agent mouth direction", pm.ok and (e.doc.zone().mouths[mouth_key] as Vector2i) == Vector2i(0, 1))
+		e.doc.undo()
 	var u: Dictionary = await e.agent.call_command("nope", {})
 	_check("agent unknown command", not u.ok)
 

@@ -1,6 +1,6 @@
 {
 	"format": 1,
-	"zones": ["hold", "engine", "accommodation", "bridge", "training"],
+	"zones": ["hold", "engine", "accommodation", "bridge", "training", "agent_test"],
 	"campaign": ["hold", "engine"],
 	"tutorial": "training",
 	"superstructure_row": 25,
