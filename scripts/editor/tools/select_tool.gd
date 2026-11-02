@@ -12,11 +12,12 @@ func _init() -> void:
 	icon = "select"
 	key = KEY_V
 	order = 0
-	hint = "点击选择 · Shift 多选 · 拖动移动 · Shift+拖动已选物件 上下调高度 · 拖黄色手柄改尺寸 · Ctrl 暂停吸附 · Del 删除 · Ctrl+D 复制"
+	hint = "点击选择 · Shift 多选 · 拖动移动 · 拖 X/Y/Z 箭头沿轴移动 · Shift+拖动 上下调高度 · 拖黄色手柄改尺寸 · Ctrl 暂停吸附 · Del 删除 · Ctrl+D 复制"
 
 
 func deactivate() -> void:
 	_drag = {}
+	ed.axis_hover = ""
 
 
 func input(ev: InputEvent) -> bool:
@@ -31,7 +32,16 @@ func input(ev: InputEvent) -> bool:
 		_motion()
 		return true
 	if ev is InputEventKey and ev.pressed:
-		return _key(ev as InputEventKey)
+		var k := ev as InputEventKey
+		if k.keycode == KEY_ESCAPE and _drag.get("mode", "") in ["axis", "move", "handle", "room", "waypoint"]:
+			ed.doc.cancel()
+			_drag = {}
+			ed.readout = {}
+			ed.snap.guides.clear()
+			ed.axis_hover = ""
+			ed.redraw()
+			return true
+		return _key(k)
 	return false
 
 
@@ -39,6 +49,11 @@ func _press(mb: InputEventMouseButton) -> void:
 	var h: Dictionary = ed.handle_at(mb.position)
 	if not h.is_empty():
 		_start_handle(h)
+		return
+	# Shift drags are for height; the move arrows only answer plain drags
+	var ax: String = "" if mb.shift_pressed else ed.axis_at(mb.position)
+	if ax != "":
+		_start_axis(ax, mb.position)
 		return
 	var hit: Dictionary = ed.picker.pick(mb.position)
 	var r: Dictionary = hit.get("ref", {})
@@ -67,6 +82,8 @@ func _motion() -> void:
 				_drag.mode = "box"
 		"move":
 			_update_move()
+		"axis":
+			_update_axis()
 		"handle":
 			_update_handle()
 		"room":
@@ -91,8 +108,9 @@ func _release(_mb: InputEventMouseButton) -> void:
 				ed.toggle_select((_drag.hit as Dictionary).ref)      # a Shift click without dragging
 		"box":
 			_finish_box()
-		"move", "handle", "room", "waypoint":
+		"move", "axis", "handle", "room", "waypoint":
 			ed.doc.commit(_drag.get("what", {all = true}))
+			ed.axis_hover = ""
 			ed.snap.guides.clear()
 			ed.readout = {}
 	_drag = {}
@@ -123,6 +141,48 @@ func _start_move() -> void:
 			"spawn", "exit": what.markers = true
 			_: what.structure = true
 	_drag.what = what
+
+
+## Starts dragging one of the X / Y / Z arrows of the move gizmo.
+func _start_axis(ax: String, at: Vector2) -> void:
+	var refs: Array = ed.ops.with_children(ed.selection)
+	var anchor: Dictionary = ed.selection[0]
+	var a0: Vector3 = ed.ops.anchor_of(anchor)
+	var what := {}
+	for r: Dictionary in refs:
+		match r.k:
+			"item": what.items = (what.get("items", []) as Array) + [r.id]
+			"crew": what.crew = true
+			"spawn", "exit": what.markers = true
+			_: what.structure = true
+	var seg: Dictionary = ed.axis_segment(ax, a0)
+	if seg.is_empty():
+		return
+	var px: float = maxf((seg.b as Vector2).distance_to(seg.a as Vector2), 4.0)
+	var dist: float = ed.rig.cam.global_position.distance_to(a0)
+	ed.doc.begin("沿 %s 轴移动" % ax.to_upper())
+	_drag = {mode = "axis", axis = ax, start = at, a0 = a0, anchor = anchor, refs = refs,
+		origs = ed.ops.snapshot(refs), what = what,
+		px_dir = ((seg.b as Vector2) - (seg.a as Vector2)) / px,
+		wpp = minf(ed.gizmo_len() / px, dist * 0.01)}
+	ed.axis_hover = ax
+	ed.readout = {text = "%s  0.00 m" % ax.to_upper(), at = a0}
+
+
+func _update_axis() -> void:
+	ed.snap.suspended = Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
+	var ax: String = _drag.axis
+	var dir3 := MapEditor.axis_vector(ax)
+	var delta: float = (mouse() - (_drag.start as Vector2)).dot(_drag.px_dir as Vector2) * float(_drag.wpp)
+	var a0: Vector3 = _drag.a0
+	if not ed.snap.suspended:
+		var step: float = ed.snap.step if ed.snap.grid_on else 0.05
+		var base := a0.dot(dir3) + delta
+		delta = snappedf(base, step) - a0.dot(dir3)
+	var target: Vector3 = a0 + dir3 * delta
+	ed.ops.move_group(_drag.refs, _drag.origs, _drag.anchor, target)
+	ed.live_update(_drag.what)
+	ed.readout = {text = "%s  %+.2f m" % [ax.to_upper(), delta], at = target}
 
 
 func _update_move() -> void:

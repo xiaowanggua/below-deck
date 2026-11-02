@@ -401,6 +401,49 @@ func _agent_tests(e: MapEditor) -> void:
 	_check("agent unknown command", not u.ok)
 
 
+## The X / Y / Z move arrows: hover and drag along one axis.
+func _gizmo_tests(e: MapEditor) -> void:
+	e.set_tool("select")
+	var r: Dictionary = e.selection[0]
+	var a0: Vector3 = e.ops.anchor_of(r)
+	var origin := e.vp_container.get_global_rect().position
+	var x0: Vector3 = e.doc.get_obj(r).pos
+	var sx: Dictionary = e.axis_segment("x", a0)
+	var mx: Vector2 = (sx.a as Vector2).lerp(sx.b, 0.65)
+	var m := InputEventMouseMotion.new()
+	m.position = origin + mx
+	m.global_position = origin + mx
+	Input.parse_input_event(m)
+	await _frames(3)
+	_check("move gizmo hover", e.axis_hover == "x", "hover=%s" % e.axis_hover)
+	var dx := ((sx.b as Vector2) - (sx.a as Vector2)).normalized()
+	await _drag(origin + mx, origin + mx + dx * 90.0)
+	await _frames(4)
+	var p1: Vector3 = e.doc.get_obj(r).pos
+	_check("X arrow moves on X only", absf(p1.x - x0.x) > 0.1 and absf(p1.y - x0.y) < 0.02 and absf(p1.z - x0.z) < 0.02, "%s -> %s" % [x0, p1])
+	e.doc.undo()
+	await _frames(3)
+	var sy: Dictionary = e.axis_segment("y", a0)
+	var my: Vector2 = (sy.a as Vector2).lerp(sy.b, 0.65)
+	var dy := ((sy.b as Vector2) - (sy.a as Vector2)).normalized()
+	await _drag(origin + my, origin + my + dy * 70.0)
+	await _frames(4)
+	var p2: Vector3 = e.doc.get_obj(r).pos
+	_check("Y arrow moves on Y only", absf(p2.y - x0.y) > 0.1 and absf(p2.x - x0.x) < 0.02 and absf(p2.z - x0.z) < 0.02, "%s -> %s" % [x0, p2])
+	await _shot("11b_gizmo")
+	e.doc.undo()
+	await _frames(3)
+	var room_key := ""
+	for k2: String in e.doc.zone().rooms:
+		room_key = k2
+		break
+	if room_key != "":
+		e.select([EdObj.ref("room", room_key)])
+		_check("no move gizmo on rooms", e.gizmo_anchor() == null)
+		e.select([r])
+		await _frames(2)
+
+
 ## Drag with Shift held: moves the selection vertically instead of along the floor.
 func _shift_drag(a: Vector2, b2: Vector2) -> void:
 	var sk := InputEventKey.new()
@@ -774,6 +817,7 @@ func _run() -> void:
 	_check("handle drag resizes", absf(w_after - w_before) > 0.15, "%.2f -> %.2f" % [w_before, w_after])
 	await _shot("11_resized_by_mouse")
 	e.doc.undo()
+	await _gizmo_tests(e)
 	await _more_tools(e)
 	# other zones open
 	for zi in e.doc.zones.size():

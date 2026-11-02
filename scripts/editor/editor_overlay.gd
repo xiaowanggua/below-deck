@@ -54,6 +54,24 @@ func _draw() -> void:
 			var wp := ZoneDefs.cell_center(z, ql, Vector2i(q.x, q.y)) + Vector3(0, 0.05, 0)
 			if not rig.behind(wp):
 				draw_string(font, rig.unproject(wp) + Vector2(9, -7), str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, EdTheme.SAFETY)
+	# 3-axis move gizmo (select tool, one or more props / crew)
+	var ga: Variant = ed.gizmo_anchor()
+	if ga != null:
+		for ax: String in ["x", "y", "z"]:
+			var seg: Dictionary = ed.axis_segment(ax, ga)
+			if seg.is_empty() or bool(seg.behind):
+				continue
+			var col: Color = EditorGizmo.AXIS_COL[ax]
+			if String(ed.axis_hover) == ax:
+				col = col.lightened(0.35)
+			var a2: Vector2 = seg.a
+			var b2: Vector2 = seg.b
+			draw_line(a2, b2, col, 2.0, true)
+			var dir2 := (b2 - a2).normalized()
+			var nrm := Vector2(-dir2.y, dir2.x)
+			draw_colored_polygon(PackedVector2Array([b2, b2 - dir2 * 12.0 + nrm * 5.5, b2 - dir2 * 12.0 - nrm * 5.5]), col)
+			draw_string(font, b2 + dir2 * 12.0 + Vector2(-4, 4), ax.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
+		draw_circle(rig.unproject(ga as Vector3), 3.0, Color(EdTheme.INK, 0.9))
 	# handles
 	var hover: Dictionary = ed.handle_at(ed.vp_mouse())
 	for h: Dictionary in ed.handles:

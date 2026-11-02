@@ -6,6 +6,8 @@ extends Node3D
 const YEL := Color(0.91, 0.71, 0.18)
 const COLD := Color(0.58, 0.83, 0.79)
 const RED := Color(0.9, 0.35, 0.31)
+## X / Y / Z move-arrow colours (the usual red / green / blue).
+const AXIS_COL := {x = Color(0.92, 0.36, 0.33), y = Color(0.46, 0.85, 0.4), z = Color(0.34, 0.62, 0.96)}
 
 var _top: MeshInstance3D       ## drawn over everything
 var _depth: MeshInstance3D     ## depth-tested (floor fills)

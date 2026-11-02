@@ -58,6 +58,7 @@ var _dirty_panels := false
 var _validate_t := -1.0
 var _rebuild_structure_t := -1.0
 var _hover := {}
+var axis_hover := ""             ## X / Y / Z arrow under the pointer (select tool)
 var _mouse := Vector2.ZERO        ## last pointer position over the viewport (from its events)
 var _pointer_in_vp := false       ## the pointer is over the 3D / 2D view (from its events)
 var agent: AgentBridge            ## HTTP bridge for agents (null with --no-agent)
@@ -180,6 +181,7 @@ func _build_ui() -> void:
 	vp_container.mouse_exited.connect(func() -> void:
 		_pointer_in_vp = false
 		_hover = {}
+		axis_hover = ""
 		redraw())
 	mid.add_child(vp_container)
 	vp = SubViewport.new()
@@ -551,6 +553,62 @@ func _update_handles() -> void:
 				handles.append({kind = "waypoint", ref = r, index = i, pos = ZoneDefs.cell_center(doc.zone(), ql, Vector2i(q.x, q.y)) + Vector3(0, 0.05, 0)})
 
 
+## Where the 3-axis move gizmo sits: the first selected object, for props and crew only.
+func gizmo_anchor() -> Variant:
+	if tool == null or tool.id != "select" or selection.is_empty():
+		return null
+	for r: Dictionary in selection:
+		if not r.k in ["item", "crew"]:
+			return null
+	return ops.anchor_of(selection[0])
+
+
+## World length of the arrows (grows with the camera distance, like other editors).
+func gizmo_len() -> float:
+	var a: Variant = gizmo_anchor()
+	if a == null:
+		return 1.0
+	return clampf(rig.cam.global_position.distance_to(a) * 0.14, 0.6, 4.0)
+
+
+static func axis_vector(ax: String) -> Vector3:
+	match ax:
+		"x": return Vector3.RIGHT
+		"y": return Vector3.UP
+		"z": return Vector3.BACK
+	return Vector3.ZERO
+
+
+## Screen segment of one arrow: {a, b, behind}, or {} when nothing is selected.
+func axis_segment(ax: String, anchor: Variant = null, length := -1.0) -> Dictionary:
+	var a: Variant = anchor if anchor != null else gizmo_anchor()
+	if a == null:
+		return {}
+	var l := length if length > 0.0 else gizmo_len()
+	var b: Vector3 = (a as Vector3) + axis_vector(ax) * l
+	return {a = rig.unproject(a as Vector3), b = rig.unproject(b), behind = rig.behind(b)}
+
+
+## Which arrow the pointer is on ("" when none). Points near the origin stay free for picking.
+func axis_at(screen: Vector2) -> String:
+	var a: Variant = gizmo_anchor()
+	if a == null:
+		return ""
+	if rig.unproject(a as Vector3).distance_to(screen) < 12.0:
+		return ""
+	var best := ""
+	var bd := 9.0
+	for ax: String in ["x", "y", "z"]:
+		var seg: Dictionary = axis_segment(ax, a)
+		if seg.is_empty() or bool(seg.behind):
+			continue
+		var d := Geometry2D.get_closest_point_to_segment(screen, seg.a, seg.b).distance_to(screen)
+		if d < bd:
+			bd = d
+			best = ax
+	return best
+
+
 func handle_at(screen: Vector2) -> Dictionary:
 	var best := {}
 	var bd := 11.0
@@ -840,7 +898,7 @@ func _show_keys() -> void:
 		"　滚轮 前进后退（按住右键时调飞行速度）　中键 平移　Alt+左键 绕视图中心旋转",
 		"Tab 3D / 2D　PageUp / PageDown 换楼层　F 框住选中　Z 游戏渲染 / 编辑光照　[ ] 游戏渲染亮度　G 网格",
 		"Ctrl+Z 撤销　Ctrl+Shift+Z 重做　Ctrl+S 保存　Ctrl+D 复制　Del 删除",
-		"Shift+拖动 上下调高度（墙挂、吊顶的灯也能改）　吸附菜单里的「高度」关掉后吊顶灯不再贴顶",
+		"Shift+拖动 上下调高度（墙挂、吊顶的灯也能改）　拖 X / Y / Z 箭头沿轴移动",
 		"方向键 微调（Alt 细调）　按住 Ctrl 暂停吸附　放置时 R 旋转 90°、Shift 连续放",
 		"F5 试玩　Shift+F5 从镜头下方试玩"])
 	dlg.add_child(l)
@@ -869,7 +927,11 @@ func _on_vp_input(ev: InputEvent) -> void:
 		accept_event()
 		return
 	if ev is InputEventMouseMotion:
-		_hover = picker.pick((ev as InputEventMouseMotion).position)
+		var mp := (ev as InputEventMouseMotion).position
+		_hover = picker.pick(mp)
+		var ax := axis_at(mp) if tool != null and tool.id == "select" else ""
+		if ax != axis_hover:
+			axis_hover = ax
 		_update_status()
 		redraw()
 
