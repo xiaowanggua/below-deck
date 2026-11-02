@@ -1071,6 +1071,7 @@ func _draw_gizmo() -> void:
 		_grid_lines()
 	if show_ducts:
 		_duct_lines()
+	_console_links()
 	_light_ranges()
 	if not _patrol_preview.is_empty():
 		_patrol_dot()
@@ -1110,6 +1111,30 @@ func _grid_lines() -> void:
 	for i in range(-n, n + 1):
 		gizmo.line(Vector3(cx + i * st, y, cz - n * st), Vector3(cx + i * st, y, cz + n * st), fine)
 		gizmo.line(Vector3(cx - n * st, y, cz + i * st), Vector3(cx + n * st, y, cz + i * st), fine)
+
+
+## Yellow dashes from the console to every door it opens, while the console or one of those
+## doors is selected.
+func _console_links() -> void:
+	var con: Variant = doc.zone().get("console")
+	if not con is Dictionary:
+		return
+	var targets := ZoneDefs.console_targets(doc.zone())
+	var show := false
+	for r: Dictionary in selection:
+		show = show or r.k == "console" or (r.k == "door" and targets.has(r.id))
+	if not show:
+		return
+	var a := EdObj.xform(doc, EdObj.ref("console", "console")).origin + Vector3(0, 1.2, 0)
+	for t: String in targets:
+		if t == "next_entry":
+			continue
+		var dref := EdObj.ref("door", t)
+		if doc.get_obj(dref).is_empty():
+			continue
+		var b := EdObj.xform(doc, dref).origin + Vector3(0, 1.2, 0)
+		gizmo.dashed(a, b, EditorGizmo.YEL, 0.3)
+		gizmo.circle(b, 0.35, EditorGizmo.YEL, 16)
 
 
 ## Crawl ducts of the current deck seen through the walls: a tube outline per cell, joined to its

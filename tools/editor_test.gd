@@ -488,6 +488,25 @@ func _run() -> void:
 	e.doc.undo()
 	await _frames(5)
 	e.set_layer(1)
+	# console links: tick a door, it is in the console's list; deleting the door drops it
+	var dz: Dictionary = e.doc.zone()
+	if dz.get("console") is Dictionary and not (dz.get("doors", []) as Array).is_empty():
+		var did: String = (dz.doors as Array)[0].id
+		_check("console opens the next zone by default", ZoneDefs.console_targets(dz).has("next_entry"))
+		e.select([EdObj.ref("console", "console")])
+		await _frames(5)
+		e.doc.edit("test link", {meta = true}, func() -> void:
+			var cur := ZoneDefs.console_targets(e.doc.zone())
+			cur.append(did)
+			e.doc.zone().console.opens = cur)
+		_check("door linked to the console", ZoneDefs.console_targets(e.doc.zone()).has(did))
+		await _shot("08d_console_links")
+		e.doc.edit("test delete door", {structure = true}, func() -> void: e.ops.delete([EdObj.ref("door", did)]))
+		_check("deleting a door unlinks it", not ZoneDefs.console_targets(e.doc.zone()).has(did))
+		e.doc.undo()
+		e.doc.undo()
+		await _frames(5)
+		_check("links undo", not e.doc.zone().console.has("opens"))
 	# view toggles: lower decks off hides them, light ranges on draws without trouble
 	e.set_show_below(false)
 	await _frames(5)

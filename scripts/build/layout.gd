@@ -685,7 +685,7 @@ func _doors() -> void:
 				continue
 			var state: String = dr.state if dr.state != "" else rt.door
 			var leaf := StringName(dr.leaf) if dr.leaf != "" else rt.leaf
-			b.plain_door(dr.pos, dr.n, {state = state, leaf = leaf, w = dr.w})
+			_tag_door(b.plain_door(dr.pos, dr.n, {state = state, leaf = leaf, w = dr.w}), dr)
 	var e = Z.get("entry")
 	if e != null:
 		var d: Vector2i = e.dir
@@ -712,6 +712,7 @@ func _hatch(dr: Dictionary) -> void:
 	var state: String = {"hatch_open": "open", "hatch": "closed", "frame": "", "exit": "locked"}.get(dr.kind, "closed")
 	var o := {w = float(dr.get("w", DOOR_W)), h = DOOR_H + 0.05, sill = 0.1, state = state, leaf = &"paint_grey", frame = &"frame_paint", no_leaf = state == ""}
 	var door := b.ship_door(dr.pos, dr.n, o)
+	_tag_door(door, dr)
 	if door and dr.kind == "exit":
 		door.add_to_group(&"zone_exit")
 	if door and dr.kind == "hatch":
@@ -719,6 +720,15 @@ func _hatch(dr: Dictionary) -> void:
 	if dr.kind != "frame":
 		# a caged lamp over the hatch on the room side
 		b.cage_lamp((dr.pos as Vector3) + (dr.n as Vector3) * (T * 0.5 + 0.02) + Vector3(0, DOOR_H + 0.42, 0), dr.n, LIGHT, 1.0, 5.0, false, "dying" if dr.kind == "exit" else "on")
+
+
+## Built doors carry their map id so a console can find the ones it opens.
+func _tag_door(door: Node3D, dr: Dictionary) -> void:
+	if door == null:
+		return
+	door.add_to_group(&"zone_door")
+	door.set_meta(&"zone", zi)
+	door.set_meta(&"door_id", String(dr.get("id", "")))
 
 
 func _console() -> void:

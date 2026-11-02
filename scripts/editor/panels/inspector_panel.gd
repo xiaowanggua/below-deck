@@ -356,11 +356,12 @@ func _fixture(r: Dictionary) -> void:
 				kinds.append([k, EdObj.DOOR_KINDS[k]])
 			_add(v, ChoiceField.new("kind", "类型", o.get("kind", ""), kinds), func(_k: String, val: Variant) -> void:
 				_edit("门的类型", {structure = true}, func() -> void: doc.get_obj(r).kind = val))
-			_add(v, ChoiceField.new("state", "状态", o.get("state", ""), [["", "按房间类型"], ["open", "开着"], ["closed", "关着"], ["ajar", "半开"]]), func(_k: String, val: Variant) -> void:
+			_add(v, ChoiceField.new("state", "状态", o.get("state", ""), [["", "按房间类型"], ["open", "开着"], ["closed", "关着"], ["ajar", "半开"], ["locked", "锁着（只能由控制台打开）"]]), func(_k: String, val: Variant) -> void:
 				_edit("门的状态", {structure = true}, func() -> void: doc.get_obj(r).state = val))
 			_add(v, NumField.new("w", "宽", float(o.get("w", 1.0)), 0.7, 1.7, 0.05, " m"), func(_k: String, val: Variant) -> void:
 				_edit("门宽", {structure = true}, func() -> void: doc.get_obj(r).w = val))
 			_note(v, "拖动门会吸到最近的墙段上")
+			_door_link(o)
 		"window":
 			_add(v, ChoiceField.new("kind", "类型", o.get("kind", "rect"), [["rect", "方窗"], ["porthole", "舷窗"]]), func(_k: String, val: Variant) -> void:
 				_edit("窗的类型", {structure = true}, func() -> void: doc.get_obj(r).kind = val))
@@ -374,13 +375,69 @@ func _fixture(r: Dictionary) -> void:
 			_add(v, NumField.new("yaw", "朝向", float(o.yaw), -180.0, 180.0, 1.0, "°"), func(_k: String, val: Variant) -> void:
 				_edit("出生朝向", {markers = true}, func() -> void: doc.get_obj(r).yaw = val))
 		"console":
-			_note(v, "宿主按住 E 操作它，打开通往下一区的水密门")
+			_note(v, "宿主按住 E 操作它；操作完成后打开下面勾选的门，HUD 指向第一扇")
+			_console_links(o)
 		"entry":
 			_note(v, "从上一区进来的水密门；进来后存档，身后的门封死")
 		"exit":
 			_note(v, "训练关的终点：走到这里黑场进入第一区")
 	var av := _section("操作")
 	_actions(av, [["删除", func() -> void: ed.delete_selection(), &"FlatButton", r.k == "spawn"]])
+
+
+## The console's links: which doors open when it has been worked.
+func _console_links(con: Dictionary) -> void:
+	var doc: MapDoc = ed.doc
+	var z := doc.zone()
+	var targets := ZoneDefs.console_targets(z)
+	var custom := con.has("opens")
+	var lv := _section("联动：操作完成后打开", "自定义" if custom else "默认")
+	var nz := ZoneDefs.next_zone(doc.zi)
+	var opts := []
+	if nz >= 0:
+		opts.append(["next_entry", "下一区（%s）的入口水密门" % ZoneDefs.zone(nz).get("name", ZoneDefs.id_of(nz))])
+	for d: Dictionary in z.get("doors", []):
+		var room := EdObj.space_name(z, int(d.l), d.cell)
+		opts.append([String(d.id), "%s %s · %s" % [EdObj.DOOR_KINDS.get(d.get("kind", ""), "门"), d.id, room]])
+	for op: Array in opts:
+		var id: String = op[0]
+		_add(lv, BoolField.new("link_" + id, "", targets.has(id), op[1]), func(_k: String, on: Variant) -> void:
+			_edit("控制台联动", {meta = true}, func() -> void:
+				var cur := ZoneDefs.console_targets(doc.zone())
+				if on and not cur.has(id):
+					cur.append(id)
+				elif not on:
+					cur.erase(id)
+				doc.zone().console.opens = cur))
+	if targets.is_empty():
+		_note(lv, "⚠ 什么都不打开：操作完控制台不会有任何反应")
+	if custom:
+		_actions(lv, [["恢复默认（下一区入口 + 所有出口门）", func() -> void:
+			_edit("控制台联动", {meta = true}, func() -> void: (doc.zone().console as Dictionary).erase("opens"))]])
+	_note(lv, "选中控制台时，视口里用黄色虚线连到它打开的门")
+
+
+## A door's side of the link: whether the zone's console opens it.
+func _door_link(d: Dictionary) -> void:
+	var doc: MapDoc = ed.doc
+	var z := doc.zone()
+	var lv := _section("联动")
+	if not z.get("console") is Dictionary:
+		_note(lv, "这个区没有控制台；锁着的门永远打不开")
+		return
+	var id := String(d.get("id", ""))
+	var linked := ZoneDefs.console_targets(z).has(id)
+	_add(lv, BoolField.new("linked", "", linked, "由本区控制台打开"), func(_k: String, on: Variant) -> void:
+		_edit("控制台联动", {meta = true}, func() -> void:
+			var cur := ZoneDefs.console_targets(doc.zone())
+			if on and not cur.has(id):
+				cur.append(id)
+			elif not on:
+				cur.erase(id)
+			doc.zone().console.opens = cur))
+	_actions(lv, [["选中控制台", func() -> void: ed.select([EdObj.ref("console", "console")]), &"Button"]])
+	if d.get("kind", "") == "exit" and not linked:
+		_note(lv, "⚠ 出口门没有控制台打开，会一直锁着")
 
 
 # ------------------------------------------------------------------ rooms and cells

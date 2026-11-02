@@ -144,12 +144,7 @@ func _tutorial_tick() -> void:
 		elif con and not unlocked.get(cur, false):
 			_set_objective(con.global_position + Vector3(0, 1.3, 0), true, true, con)
 		if unlocked.get(cur, false):
-			_exit_open = true
-			for d in get_tree().get_nodes_in_group(&"zone_exit"):
-				d.set(&"state", "closed")
-				d.call(&"interact")
-				Sfx.play_at("bulkhead_open", (d as Node3D).global_position + Vector3(0, 1.2, 0), 2.0)
-				_set_objective(_door_mid(d as Node3D), true, true, d)
+			_exit_open = true          # console_unlocked opened the doors and set the objective
 			tip.emit(["舱门已开启，穿过高亮的舱门"])
 	var ex: Dictionary = z.exit
 	var ep := ZoneDefs.cell_center(z, ex.l, ex.cell)
@@ -320,12 +315,35 @@ func zone_at(p: Vector3) -> int:
 	return best
 
 
+## The zone's console has been worked: open what it is linked to (ZoneDefs.console_targets, set
+## in the map editor) and point the HUD at the first door it opened.
 func console_unlocked(zi: int) -> void:
 	unlocked[zi] = true
 	Sfx.play_2d("alarm_short", -14.0)
-	var nz := next_zone(zi)
-	if ship.zones.has(nz):
-		_open_bulkhead(nz)
+	var first: Node3D = null
+	for t: String in ZoneDefs.console_targets(ZoneDefs.zone(zi)):
+		if t == "next_entry":
+			var nz := next_zone(zi)
+			if ship.zones.has(nz):
+				_open_bulkhead(nz)
+			continue
+		var d := _zone_door(zi, t)
+		if d == null:
+			continue
+		d.set(&"state", "closed")
+		d.call(&"interact")
+		Sfx.play_at("bulkhead_open", d.global_position + Vector3(0, 1.2, 0), 2.0)
+		if first == null:
+			first = d
+	if first:
+		_set_objective(_door_mid(first), true, true, first)
+
+
+func _zone_door(zi: int, id: String) -> Node3D:
+	for d in get_tree().get_nodes_in_group(&"zone_door"):
+		if int(d.get_meta(&"zone", -1)) == zi and String(d.get_meta(&"door_id", "")) == id:
+			return d as Node3D
+	return null
 
 
 func _console_of(zi: int) -> Node3D:

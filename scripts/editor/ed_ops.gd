@@ -122,6 +122,10 @@ func delete(refs: Array) -> void:
 	for r: Dictionary in gone:
 		if r.k in ["item", "crew", "door", "window", "stairs", "console", "entry", "exit"]:
 			doc().remove_obj(r)
+		if r.k == "door":
+			var con: Variant = doc().zone().get("console")
+			if con is Dictionary and (con as Dictionary).has("opens"):
+				(con.opens as Array).erase(r.id)
 		elif r.k == "room":
 			fill_cells(int(r.id.get_slice(":", 0)), EdObj.room_cells(doc(), r.id), "#")
 

@@ -106,6 +106,20 @@ static func next_physical(zi: int) -> int:
 	return zi + 1
 
 
+## What a zone's console opens when it is unlocked: door ids of that zone, and "next_entry" for the
+## next zone's entry bulkhead. A console without an `opens` list keeps the original behaviour:
+## the next zone's entry plus every exit-kind door of its own zone.
+static func console_targets(zone: Dictionary) -> Array:
+	var c: Variant = zone.get("console")
+	if c is Dictionary and (c as Dictionary).has("opens"):
+		return ((c as Dictionary).opens as Array).duplicate()
+	var out := ["next_entry"]
+	for d: Dictionary in zone.get("doors", []):
+		if d.get("kind", "") == "exit":
+			out.append(String(d.get("id", "")))
+	return out
+
+
 static func cell_center(zone: Dictionary, layer: int, c: Vector2i) -> Vector3:
 	var y: float = (zone.layers[layer] as Dictionary).y
 	return Vector3(X0 + (c.x + 0.5) * S, y, Z0 + (int(zone.row0) + c.y + 0.5) * S)
