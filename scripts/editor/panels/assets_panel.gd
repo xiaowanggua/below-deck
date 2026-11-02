@@ -4,7 +4,7 @@ extends VBoxContainer
 ## item type grouped by category, and every model under assets/models. New item scripts appear
 ## here by themselves.
 
-const CAT_ORDER := ["家具", "设施", "机械", "货物", "灯光", "贴花", "特效", "管线"]
+const CAT_ORDER := ["交互", "家具", "设施", "机械", "货物", "灯光", "贴花", "装饰", "特效", "管线"]
 
 var ed: Node
 var search: LineEdit

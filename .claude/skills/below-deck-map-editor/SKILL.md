@@ -96,8 +96,13 @@ await screenshot({...}) / issues() / log(v) / refresh()`；`api.doc.zone()` 是�
 4. `screenshot` 确认 → 告诉用户 → 用户同意后 `save`。
 5. 要看游戏里的效果：`playtest`，然后 `log source=playtest problems=true` 看报错。
 
-新物件类型：在 `scripts/map/items/<分类>/` 写一个 `extends ItemType` 的脚本（参考
-`items/cargo/barrel.gd`），然后 `reload`，`catalog text=<id>` 确认，`add_item` 放出来截图看。
+新物件类型：在 `scripts/map/items/<分类>/`（交互 interactive、家具 furniture、设施 fittings、
+机械 machinery、货物 cargo、装饰 decor、管线 runs、灯光 lights、贴花 decals、特效 fx）写一个
+`extends ItemType` 的脚本（参考 `items/cargo/barrel.gd`），然后 `reload`，`catalog text=<id>` 确认，
+`add_item` 放出来截图看。带交互的物件在 build 末尾调用
+`ItemType.interact(b, pos, yaw, "switch", 碰撞盒, 碰撞盒中心)`（宿主按 E 用）。
+用 `godot --headless --path . res://tools/items_audit.tscn` 检查所有物件，或用
+`godot --path . res://tools/item_gallery.tscn -- --cat=交互 --out=/tmp/g.png` 摆进展厅看。
 房间类型（`scripts/map/rooms/`）、检查（`scripts/map/checks/`）、命令（`scripts/editor/agent/commands/`）同理。
 
 ## 项目规矩（用户定的）

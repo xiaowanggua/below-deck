@@ -75,6 +75,50 @@ static func _num(v: Variant, p: Dictionary) -> float:
 	return float(v)
 
 
+## Adds the interactive part of an interactive item (E to work it; host only): see ItemInteract.
+## kind: switch, alarm, keypad, intercom, valve, fire, winch, hoist. box / box_center are local
+## (metres, +Z towards the room) and decide what the player's ray can hit.
+static func interact(b: ShipBuilder, pos: Vector3, yaw: float, kind: String, box: Vector3, box_center: Vector3, opts := {}) -> void:
+	if b == null or b.dyn_root == null:
+		return
+	var n := ItemInteract.new()
+	n.name = "Interact_%s_%d" % [kind, b.dyn_root.get_child_count()]
+	n.kind = kind
+	n.mats = b.mats
+	n.box = box
+	n.box_center = box_center
+	n.position = pos
+	n.rotation.y = deg_to_rad(yaw)
+	if opts.has("on"):
+		n.on = bool(opts.on)
+	if opts.has("led_at"):
+		n.led_at = opts.led_at
+	b.dyn_root.add_child(n)
+
+
+## Registers a gameplay marker at a world point: an Area3D in the group `tag` (and
+## "item_marker") with a box shape, for systems added later (switches, alarms, climbing, noise).
+## It has no collision layer, so it never affects movement or picking.
+static func marker(b: ShipBuilder, pos: Vector3, tag: String, size := Vector3(0.4, 0.4, 0.4)) -> void:
+	if b == null or b.dyn_root == null:
+		return
+	var a := Area3D.new()
+	a.name = "Marker_%s" % tag
+	a.add_to_group(StringName(tag))
+	a.add_to_group(&"item_marker")
+	a.set_meta(&"tag", tag)
+	a.position = pos
+	a.collision_layer = 0
+	a.collision_mask = 0
+	a.monitoring = false
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = size
+	cs.shape = sh
+	a.add_child(cs)
+	b.dyn_root.add_child(a)
+
+
 ## Colour from a map-file value: [r, g, b(, a)], "#rrggbb" or a Color.
 static func col(v: Variant) -> Color:
 	if v is Color:

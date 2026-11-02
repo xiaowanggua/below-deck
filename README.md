@@ -74,7 +74,7 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 - `maps/ship.json` 区的列表、正式流程顺序（`campaign`）、教学关；`maps/zones/<id>.json` 每个区一份地图（格式见下文）；`maps/prefabs/` 编辑器保存的预制件。
 - `scripts/build/zones.gd`（`ZoneDefs`）读入地图并提供查询；`scripts/map/map_io.gd` 负责 JSON 读写。
 - `scripts/build/layout.gd` 按地图生成：墙体为"格点立柱 + 墙段"（避免共面 Z-fighting），墙从楼板下沿砌到上层楼板（封住缝隙防漏光），区与区相邻的墙各建半厚；楼板、门窗、楼梯、栏杆、爬行管道（含格栅与漏光），然后逐个建出地图里的物件。
-- `scripts/map/items/**` 每种物件一个脚本（72 种）；`scripts/map/rooms/` 每种房间类型一个脚本（材质、门的默认值，以及编辑器"按类型自动摆一次"用的摆法）；`scripts/map/dressers/` 走廊管线、货舱走道这类一次性布置工具；`scripts/map/checks/` 每条地图检查一个脚本。四个文件夹都是自动登记：放进去就能用。
+- `scripts/map/items/**` 每种物件一个脚本（108 种，分类：交互、家具、设施、机械、货物、灯光、管线、贴花、装饰、特效、模型）；其中 `交互` 类的物件带一个 `ItemInteract` 工作部件，宿主按 E 能开关、发声、亮灯（本体没有手）；`scripts/map/rooms/` 每种房间类型一个脚本（材质、门的默认值，以及编辑器"按类型自动摆一次"用的摆法）；`scripts/map/dressers/` 走廊管线、货舱走道这类一次性布置工具；`scripts/map/checks/` 每条地图检查一个脚本。四个文件夹都是自动登记：放进去就能用。
 - `scripts/editor/**` 地图编辑器（见下文）；`exterior.gd` 船体、甲板集装箱、船艏。
 - `scripts/core/director.gd` 区域流式加载、检查点、噪声与目击判定、失败/胜利。
 - `scripts/actors/crew.gd` 船员 AI（工作/巡逻、确认度、疑惑、调查、戒备、搜索、战斗、查看管口、对宿主起疑）；`crew_body.gd` 角色、动画树、手枪/枪套、寄生纹理与断臂；`crew_modifier.gd` 头部注视、挣扎颤动、手臂消耗。
@@ -140,6 +140,8 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 - `items`：每行一个 `{id, type, layer, pos, yaw, seed, p, parent?, anchor?}`。`type` 对应 `scripts/map/items/` 里的脚本，`p` 是该物件的参数（没写的取类型默认值），`seed` 固定该物件自己的随机细节，所以改动别处不会让它变样。
 
 ## 扩展
+- **可交互物件**：放在 `scripts/map/items/interactive/`，在 `build()` 最后调用 `ItemType.interact(b, pos, yaw, kind, 碰撞盒, 碰撞盒中心, {on = true})`（kind：switch / alarm / keypad / intercom / valve / fire / winch / hoist）。会得到一个宿主能用 E 操作的碰撞体、状态灯、点击声和开关状态（`ItemInteract` 节点，挂在 `interactable` 组，本体没有手用不了）。以后的控制台、任务逻辑可以直接找这些组。
+- **物件画廊**：`godot --path . res://tools/item_gallery.tscn -- --cat=交互 --out=/tmp/g.png`（或 `--ids=barrel,crate`）把所有物件摆在展厅里截图，用来检查新物件是否正常。
 - **新物件**：在 `scripts/map/items/<分类>/` 新建一个脚本，`extends ItemType`，在 `_init()` 里填 `id`、`name`、`cat`、`mount`（floor / wall / ceiling / surface）、`params`（默认参数）、`ui`（属性面板字段）、`box`（尺寸，可引用参数名）、`handles`（可拖动的参数），实现 `build(b, pos, yaw, p)`。编辑器素材栏和游戏会自动识别。参考 `items/cargo/barrel.gd`。
 - **新的门行为**：门已经是 `style` + `state` + `needs_hands` 等独立字段；要加新的行为（比如刷卡门），在 `layout.gd` 的 `_doors()` 里按字段建门，并给门节点挂一个组，游戏侧按组处理。
 - **新房间类型**：`scripts/map/rooms/` 新建 `extends RoomType` 的脚本，设 `id`、`name`、`color`、`floor`、`wall`、`door`；可选的 `furnish(rb, f)` 写"按类型自动摆一次"的摆法（`RoomBox` 分配墙面空位，`Furnisher.emit` 产出物件）。变体可以 `extends` 另一个房间脚本再调用 `super()`。
@@ -162,6 +164,8 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 - `godot --path . -- --allzones --shoteye=1.6 --shots="名字:x,y,z,yaw,pitch;..." --out=/tmp/shots`：定点截图（`--allzones` 一次建好所有区，`--shoteye` 抬高镜头且船员不感知）。`tools/contact.gd` 拼接截图。
 - `godot --path . -- --zone=engine [--at=x,y,z,yaw] [--maps=目录]`：直接进入某个区（可指定位置、换一套地图目录），编辑器试玩用的就是这个。
 - `godot --headless --path . res://tools/map_check.tscn`：对所有区运行地图检查，有错误时返回 1。
+- `godot --headless --path . res://tools/items_audit.tscn`：检查所有物件类型的元数据和构建（含交互部件的开关），有错误时返回 1。
+- `godot --path . res://tools/item_gallery.tscn -- --cat=交互 --out=/tmp/g.png`：把所有物件（或一个分类、`--ids=a,b`）摆进展厅截图，检查外观。
 - `godot --path . res://scenes/map_editor.tscn -- --qa=res://tools/editor_test.gd --out=/tmp/ed`：地图编辑器测试（真实鼠标点击、拖动、手柄，所有工具、预制件、撤销、2D/3D、试玩导出），过程截图存到 `--out`。
 - `godot --path . -- --qa=res://tools/startup_probe.gd`：记录启动后几秒内的每一个慢帧（查卡顿用）；`--steptimes` 打印建造每一步的耗时。
 - `godot --headless --path . res://tools/convert_maps.tscn`：把旧的手写地图（`tools/legacy/`）转换成 `maps/` 下的文件。这是一次性的迁移工具，重新运行会覆盖编辑器里做的修改。
