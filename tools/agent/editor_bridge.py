@@ -122,11 +122,13 @@ each command is one undo step; nothing is written to maps/ until editor_save. Wh
 "here", "this corner", "this room" or "around this", call editor_context first: it returns the camera
 pose, the point under the middle of the view (focus), the selection and a screenshot. Then place
 things there with editor_add_item (focus.pos) or editor_scatter (type, around="view"). Editor changes
-from commands are immediate, and the editor also picks up scripts / map files written on disk by
-itself within about 1.5 s. Use editor_exec to run GDScript inside the editor (body of func run(api, ed)),
-editor_validate to run the map checks, editor_reload after writing item / room scripts under
-scripts/map/. See the skill .claude/skills/below-deck-map-editor/SKILL.md for the data model and
-recipes."""
+from commands are immediate, and the editor also picks up item / room / dresser / check / command
+scripts and maps/*.json written on disk by itself within about 1.5 s. If a change touches the builders
+(scripts/build), the editor's own UI / tools, shaders, scenes, new models or project settings, RESTART
+is required: tell the user first, wait for approval and for them to save, then quit and launch.
+Use editor_exec to run GDScript inside the editor (body of func run(api, ed)), editor_validate to run
+the map checks, editor_reload after writing item / room scripts under scripts/map/. See the skill
+.claude/skills/below-deck-map-editor/SKILL.md for the data model and recipes."""
 
 
 def _tool_list():
