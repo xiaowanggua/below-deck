@@ -56,29 +56,8 @@ func _throw(screen: Vector2) -> void:
 	var t := ItemTypes.get_type(type)
 	if t == null:
 		return
-	var bb := t.local_box(t.params)
-	var rad := maxf(bb.size.x, bb.size.z) * 0.55 if bb.size != Vector3.ZERO else 0.35
-	var placed: Array[Vector3] = []
-	var made := []
 	ed.doc.begin("散布 %s" % t.name)
-	for i in count:
-		for attempt in 12:
-			var a := randf() * TAU
-			var d := sqrt(randf()) * radius
-			var q := (p as Vector3) + Vector3(cos(a) * d, 0, sin(a) * d)
-			if placed.any(func(o: Vector3) -> bool: return o.distance_to(q) < rad * 2.0):
-				continue
-			var cell = ed.preview.grid.cell_of(q)
-			if not ZoneDefs.walkable(ed.preview.grid.ch(l, cell)) or ed.preview.grid.ch(l, cell) == "O":
-				continue
-			var yaw := randf_range(-180.0, 180.0) if spin_yaw else 0.0
-			var sn: Dictionary = ed.snap.item(Vector3(q.x, y, q.z), yaw, bb, l, t.mount, [])
-			var pos: Vector3 = sn.pos
-			pos.x = q.x
-			pos.z = q.z
-			made.append(ed.ops.add_item(type, pos, yaw, l))
-			placed.append(q)
-			break
+	var made: Array = ed.ops.scatter_into(type, p as Vector3, l, count, radius, spin_yaw)
 	ed.doc.commit({items_all = true})
 	ed.select(made)
 

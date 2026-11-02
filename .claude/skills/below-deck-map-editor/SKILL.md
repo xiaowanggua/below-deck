@@ -28,6 +28,8 @@ description: Work with the running 深舱 Below Deck map editor (Godot 4) throug
 | 命令 | 做什么 | 常用参数 |
 |---|---|---|
 | status | 打开的区域、楼层、视图/相机、选中、未保存、问题数、最近历史 | — |
+| context | 用户当前视角：相机、准星落点 focus.pos、选中 + 截图 | shot, max_width |
+| scatter | 在“这里”（around="view"）撒一把物件 | type, count, radius |
 | screenshot | 截图（默认只截视口；MCP 直接返回图片） | eye, yaw, pitch, focus, view, render, brightness, layer, cut, ui |
 | exec | 在编辑器里跑 GDScript（一步撤销，出错回滚） | code, label, undo, keep_on_error |
 | find | 查对象 | kind, type, layer, room, near+radius, text |
@@ -87,6 +89,16 @@ set_fields(ref, {...}) / delete([refs]) / paint(layer, cells, brush, room_type) 
 await screenshot({...}) / issues() / log(v) / refresh()`；`api.doc.zone()` 是当前区域的字典
 （就是地图文件的数据），`ed` 是编辑器（`ed.preview`、`ed.rig`、`ed.ops`、`ed.select()`…），
 以及 `ItemTypes`、`RoomTypes`、`ZoneDefs`、`MapIO`、`MapValidator`。
+
+## 用户说“这里”时
+
+1. 调 `context`：拿到 `camera`（eye/yaw/pitch/forward）、`focus.pos`（准星打到的地方）、`selection` 和截图。
+2. 看截图确认位置；放东西用 `scatter {type, count, radius}`（默认 around="view"），或用
+   `add_item {type, pos: focus.pos, yaw}`；改选中物就用返回的 ref。
+3. 改完 `validate` + 截图给用户看，用户同意再 `save`。
+
+编辑器会自己发现磁盘上的物件 / 房间 / 检查 / agent 命令脚本和 maps/*.json（约 1.5 秒）。改
+`scripts/build`、`scripts/editor` 的非命令代码、着色器、场景或新增 `.glb` 需要导入并重启编辑器。
 
 ## 常用流程
 

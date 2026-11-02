@@ -331,6 +331,67 @@ func set_mouth(layer: int, cell: Vector2i, dir: Variant) -> Dictionary:
 	return {mouths = AgentApi.js(z.get("mouths", {}))}
 
 
+## Throws items of one type around a point (default: what the user is looking at, see focus_point).
+func scatter(type: String, around: Variant, count := 4, radius := 1.5, spin := true, p := {}) -> Dictionary:
+	var center := vec3(around)
+	var out := {}                 # lambdas assign captured locals by value: hand the result back in a dict
+	edit("Agent 散布 %s" % type, {items_all = true}, func() -> void:
+		out.made = ed.ops.scatter_into(type, center, ed.preview.cur_layer, count, radius, spin, p))
+	var made: Array = out.get("made", [])
+	if made.is_empty():
+		return {error = "nothing could be placed around %s (is it on the deck?)" % center}
+	return {placed = made.size(), ids = made.map(func(r: Dictionary) -> String: return r.id)}
+
+
+# ------------------------------------------------------------------ view context
+
+## What the user is looking at: camera pose, the point the view centre hits (focus_point), the
+## selection, the zone and (optionally) a screenshot. This is the first thing an agent should read
+## when the user says "here" / "this room".
+func context(p := {}) -> Dictionary:
+	var z := doc.zone()
+	var ctr := Vector2(ed.vp.get_visible_rect().size) * 0.5
+	var focus := focus_point()
+	var d := {
+		zone = {id = doc.ids[doc.zi], name = z.get("name", ""), layer = ed.preview.cur_layer,
+			layers = (z.layers as Array).size()},
+		view = ed.view_mode, render = ed.render[ed.view_mode], cut = ed.preview.cut, brightness = ed.preview.brightness,
+		tool = ed.tool.id,
+		camera = {eye = js(ed.rig.eye), yaw = ed.rig.yaw, pitch = ed.rig.pitch,
+			forward = js(ed.rig.forward())} if ed.view_mode == "3d" else {target = js(ed.rig.target), ortho = ed.rig.ortho_size},
+		focus = focus,
+		selection = ed.selection.map(func(r: Dictionary) -> Dictionary:
+			var o := describe(r)
+			o.data = js(doc.get_obj(r))
+			return o),
+	}
+	if p.get("shot", true):
+		var shot := await screenshot({inline = true, max_width = int(p.get("max_width", 1024)), ui = false, settle = int(p.get("settle", 6))})
+		d.shot = {path = shot.path, width = shot.width, height = shot.height, png_base64 = shot.get("png_base64", "")}
+	return d
+
+
+## The world point under the middle of the view: what the user is pointing at. On the floor (or on
+## an object) in 3D, the centre cell in 2D. {pos, ref, label, room} or {pos} when it is empty space.
+func focus_point() -> Dictionary:
+	var ctr := Vector2(ed.vp.get_visible_rect().size) * 0.5
+	if ed.view_mode == "2d":
+		var g := ed.preview.grid
+		var c := g.cell_of(ed.rig.target)
+		var pos := g.center(ed.preview.cur_layer, c)
+		return {pos = js(pos), cell = [c.x, c.y], room = EdObj.space_name(doc.zone(), ed.preview.cur_layer, c)}
+	var hit: Dictionary = ed.picker.pick(ctr)
+	if hit.is_empty():
+		return {pos = js(ed.rig.view_center_on_deck()), room = ""}
+	var ref: Dictionary = hit.get("ref", {})
+	var at: Vector3 = hit.get("point", ed.rig.view_center_on_deck())
+	var out := {pos = js(at), room = EdObj.space_name(doc.zone(), ed.preview.cur_layer, ed.preview.grid.cell_of(at))}
+	if not ref.is_empty() and ref.k != "cell":
+		out.ref = ref
+		out.label = EdObj.label(doc, ref)
+	return out
+
+
 # ------------------------------------------------------------------ queries
 
 ## Objects of the open zone. Filter keys: kind, type, layer, room ("layer:letter"), near [x,y,z]

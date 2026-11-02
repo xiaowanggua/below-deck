@@ -129,8 +129,10 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 - **MCP**：项目根目录的 `.mcp.json` 注册了 `below-deck-editor`（`python3 tools/agent/editor_bridge.py mcp`），每个命令是一个 `editor_<命令>` 工具，截图直接返回图片；编辑器没开时用 `editor_launch` 启动。
 - **命令行**：`python3 tools/agent/editor_bridge.py call status`、`… exec 脚本.gd`、`… shot 输出.png '{"focus": "item:i12"}'`、`… launch`。
 - **Skill**：`.claude/skills/below-deck-map-editor/SKILL.md` 写了命令表、坐标约定、exec 可用的函数、常用流程和项目规矩。
-- 命令（`scripts/editor/agent/commands/`，一个脚本一个，自动登记）：status、screenshot、exec（在编辑器里执行 GDScript，整段一步撤销，出错回滚）、find、get、catalog、add_item、update、delete、paint（画到地图外会自动扩图）、place（门 / 窗 / 楼梯 / 控制台 / 入口 / 终点 / 船员）、mouth（管道口朝向）、select、camera、validate、history、save、zones（列出 / 打开 / 新建）、playtest（游戏输出用 log source=playtest 看）、log、reload（改了 `scripts/map/**` 后热重载）、help、quit。
+- 命令（`scripts/editor/agent/commands/`，一个脚本一个，自动登记）：status、context（当前视角：相机 / 准星落点 / 选中 / 截图）、scatter（在“这里”撒一把物件）、screenshot、exec（在编辑器里执行 GDScript，整段一步撤销，出错回滚）、find、get、catalog、add_item、update、delete、paint（画到地图外会自动扩图）、place（门 / 窗 / 楼梯 / 控制台 / 入口 / 终点 / 船员）、mouth（管道口朝向）、select、camera、validate、history、save、zones（列出 / 打开 / 新建）、playtest（游戏输出用 log source=playtest 看）、log、reload（改了 `scripts/map/**` 后热重载）、help、quit。
 - 所有修改都在用户眼前的编辑器里发生、可以撤销，不调用 save 不会写进 `maps/`。编辑器关闭时会一并关闭它启动的试玩游戏。
+- **“这里”怎么理解**：用户说“这里多放点油桶”时，agent 先调 `context` 拿到相机、准星落点（`focus.pos`）和截图，再用 `scatter`（`around="view"`）或 `add_item`（pos = focus.pos）来放。
+- **实时载入外部修改**：编辑器盯着 `scripts/map/items|rooms|dressers|checks`、`scripts/editor/agent/commands` 和 `maps/*.json`，agent 或别的工具改了文件后约 1.5 秒内自动重扫并重建；地图文件在没有未保存改动时自动重新载入（有未保存改动只提示，不覆盖）。改构建器、编辑器自身 UI / 工具、着色器、场景或新增模型需要重启编辑器（Godot 不能在运行时替换这些脚本或导入新资源），检测到时会提示；文件菜单也有“检查外部修改”。
 
 ## 地图格式
 `maps/zones/<id>.json`：
@@ -148,6 +150,7 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 - **新的门行为**：门已经是 `style` + `state` + `needs_hands` 等独立字段；要加新的行为（比如刷卡门），在 `layout.gd` 的 `_doors()` 里按字段建门，并给门节点挂一个组，游戏侧按组处理。
 - **新房间类型**：`scripts/map/rooms/` 新建 `extends RoomType` 的脚本，设 `id`、`name`、`color`、`floor`、`wall`、`door`；可选的 `furnish(rb, f)` 写"按类型自动摆一次"的摆法（`RoomBox` 分配墙面空位，`Furnisher.emit` 产出物件）。变体可以 `extends` 另一个房间脚本再调用 `super()`。
 - **新检查**：`scripts/map/checks/` 新建 `extends MapCheck` 的脚本，`run(ctx)` 返回 `issue(...)` 列表。
+- **新增模型 / 场景**：把 `.glb` 放进 `assets/models/` 后需要让 Godot 导入（`godot --headless --path . --import`）并重启编辑器，运行中的编辑器不会自动导入新资源；场景（`scenes/*.tscn`）同理。
 - **新 agent 命令**：`scripts/editor/agent/commands/` 新建 `extends AgentCommand` 的脚本（`id`、`description`、`params`、`run(api, p)`），MCP 工具列表会自动出现。
 - **新编辑器工具**：`scripts/editor/tools/` 新建 `extends EdTool` 的脚本（`id`、`name`、`key`、`order`，按需实现 `input`、`draw_gizmo`、`draw_overlay`、`options`）。
 - **新材质**：在 `MatLib.DEFS` 加一行（贴图集 + 着色器参数）。

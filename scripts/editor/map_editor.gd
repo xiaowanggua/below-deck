@@ -62,6 +62,7 @@ var axis_hover := ""             ## X / Y / Z arrow under the pointer (select to
 var _mouse := Vector2.ZERO        ## last pointer position over the viewport (from its events)
 var _pointer_in_vp := false       ## the pointer is over the 3D / 2D view (from its events)
 var agent: AgentBridge            ## HTTP bridge for agents (null with --no-agent)
+var live: LiveReload             ## picks up script / map files written by an agent or another tool
 
 
 func _ready() -> void:
@@ -94,6 +95,11 @@ func _ready() -> void:
 		agent = AgentBridge.new()
 		agent.name = "AgentBridge"
 		add_child(agent)
+	if not OS.get_cmdline_user_args().has("--no-live"):
+		live = LiveReload.new()
+		live.name = "LiveReload"
+		live.ed = self
+		add_child(live)
 
 
 func _load_tools() -> void:
@@ -854,7 +860,8 @@ func _exit_tree() -> void:
 
 func menus() -> Array:
 	return [
-		["文件", [["保存全部", save, "Ctrl+S"], ["重新载入（放弃未保存的改动）", func() -> void:
+		["文件", [["保存全部", save, "Ctrl+S"], ["检查外部修改（脚本 / 地图）", func() -> void: if live: live.check(true), ""],
+			["重新载入（放弃未保存的改动）", func() -> void:
 			doc.load_all()
 			_open_zone(), ""], [], ["区域设置…", open_zone_settings, ""], ["退出编辑器", func() -> void: get_tree().quit(), ""]]],
 		["编辑", [["撤销", func() -> void: doc.undo(), "Ctrl+Z"], ["重做", func() -> void: doc.redo(), "Ctrl+Shift+Z"], [],

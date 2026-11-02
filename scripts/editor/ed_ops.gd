@@ -418,6 +418,39 @@ func _shift_rows(n: int) -> void:
 		c.patrol = pts
 
 
+## Throws `count` items of `type` around a world point, kept apart and resting on the floor or on
+## whatever is below; returns their refs. Callers wrap this in begin / commit.
+func scatter_into(type: String, center: Vector3, layer: int, count: int, radius: float, spin := true, p := {}) -> Array:
+	var t := ItemTypes.get_type(type)
+	if t == null:
+		return []
+	var bb := t.local_box(ItemTypes.params_of({type = type, p = p}))
+	var rad := maxf(bb.size.x, bb.size.z) * 0.55 if bb.size != Vector3.ZERO else 0.35
+	var floor_y := grid().layer_y(layer)
+	var placed: Array[Vector3] = []
+	var made := []
+	for i in count:
+		for attempt in 12:
+			var a := randf() * TAU
+			var d := sqrt(randf()) * radius
+			var q := center + Vector3(cos(a) * d, 0, sin(a) * d)
+			if placed.any(func(o: Vector3) -> bool: return o.distance_to(q) < rad * 2.0):
+				continue
+			var cell := grid().cell_of(q)
+			var ch := grid().ch(layer, cell)
+			if not ZoneDefs.walkable(ch) or ch == "O":
+				continue
+			var yaw := randf_range(-180.0, 180.0) if spin else 0.0
+			var sn: Dictionary = ed.snap.item(Vector3(q.x, floor_y, q.z), yaw, bb, layer, t.mount, [])
+			var pos: Vector3 = sn.pos
+			pos.x = q.x
+			pos.z = q.z
+			made.append(add_item(type, pos, yaw, layer, p))
+			placed.append(q)
+			break
+	return made
+
+
 ## Adds an item of `type` at pos / yaw; returns its ref.
 func add_item(type: String, pos: Vector3, yaw: float, layer: int, p := {}) -> Dictionary:
 	var it := {id = doc().new_id("i"), type = type, layer = layer, pos = pos, yaw = yaw, seed = randi() & 0x7fffffff, p = p.duplicate(true)}

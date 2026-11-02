@@ -397,6 +397,35 @@ func _agent_tests(e: MapEditor) -> void:
 		var pm: Dictionary = await e.agent.call_command("mouth", {layer = 0, cell = mc, dir = [0, 1]})
 		_check("agent mouth direction", pm.ok and (e.doc.zone().mouths[mouth_key] as Vector2i) == Vector2i(0, 1))
 		e.doc.undo()
+	# current view context: camera, focus point, selection and an inline screenshot
+	e.set_layer(0)
+	await _frames(5)
+	var cx: Dictionary = await e.agent.call_command("context", {shot = true, max_width = 320})
+	var shot: Dictionary = cx.result.get("shot", {}) if cx.ok else {}
+	_check("agent context has camera / focus / shot", cx.ok and cx.result.has("camera") and cx.result.has("focus") and String(shot.get("png_base64", "")) != "",
+		"focus=%s" % str(cx.result.get("focus", {})))
+	# scatter around a known floor point (the same command an agent uses for "here, a few barrels")
+	e.set_layer(0)
+	var centre: Vector3 = e.preview.grid.center(0, Vector2i(3, 5))
+	var n_b0 := (e.doc.zone().items as Array).size()
+	var sc: Dictionary = await e.agent.call_command("scatter", {type = "barrel", around = [centre.x, centre.y, centre.z], count = 3, radius = 1.0})
+	_check("agent scatter places barrels", sc.ok and (e.doc.zone().items as Array).size() == n_b0 + 3, str(sc.get("result", {})))
+	e.doc.undo()
+	await _frames(3)
+	# live reload: a script written to disk shows up without restarting
+	var live_path := "res://scripts/map/items/cargo/live_test_item.gd"
+	var lf := FileAccess.open(live_path, FileAccess.WRITE)
+	if lf:
+		lf.store_string("@tool\nextends ItemType\n\nfunc _init():\n\tid = \"live_test_item\"\n\tname = \"测试\"\n\tcat = \"货物\"\n\tmount = \"floor\"\n\tbox = [0.2, 0.2, 0.2]\n")
+		lf.close()
+	if e.live:
+		e.live.check(true)
+	_check("live reload picks up a new item script", ItemTypes.get_type("live_test_item") != null)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(live_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(live_path + ".uid"))
+	if e.live:
+		e.live.check(true)
+	_check("live reload drops a deleted item script", ItemTypes.get_type("live_test_item") == null)
 	var u: Dictionary = await e.agent.call_command("nope", {})
 	_check("agent unknown command", not u.ok)
 
