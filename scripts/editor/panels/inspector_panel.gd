@@ -492,6 +492,16 @@ func _items_in_room(key: String) -> Array:
 
 
 ## Crawl duct cell: its network, which way a mouth opens, and quick conversions.
+## The grid character at l / c, or "" outside the zone (cells can be picked just past the edge).
+func _grid_char(z: Dictionary, l: int, c: Vector2i) -> String:
+	if l < 0 or l >= (z.layers as Array).size():
+		return ""
+	var m: Array = z.layers[l].map
+	if c.y < 0 or c.y >= m.size() or c.x < 0 or c.x >= (m[c.y] as String).length():
+		return ""
+	return (m[c.y] as String)[c.x]
+
+
 func _duct(l: int, c: Vector2i, ch: String) -> void:
 	var doc: MapDoc = ed.doc
 	var net: Array = ed.duct_network(l, c)
@@ -554,7 +564,7 @@ func _cell(r: Dictionary) -> void:
 		acts.append([dd.name, func() -> void: ed.run_dresser(dd, [[l, c]]), &"SoftButton"])
 	acts.append(["整个区域都布置", func() -> void: ed.run_dresser_menu()])
 	_actions(v, acts)
-	var ch := (doc.zone().layers[l].map[c.y] as String)[c.x]
+	var ch := _grid_char(doc.zone(), l, c)
 	if ch == "v" or ch == "@":
 		_duct(l, c, ch)
 	var v2 := _section("格子")
