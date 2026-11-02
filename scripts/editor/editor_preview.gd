@@ -17,6 +17,9 @@ var cut := "half"            ## full, half, low: how much of the current layer's
 var show_above := false      ## draw the layers above the current one too
 var show_below := true       ## draw the decks below the current one (off: only this deck)
 var game_light := false
+var brightness := 1.0        ## game rendering only: 1 = as in the game, higher lifts the shadows
+var _base_ambient := 0.5
+var _base_fog := 0.016
 var structure_ms := 0.0
 var items_ms := 0.0
 
@@ -82,6 +85,8 @@ func _setup_light() -> void:
 	_game_env.ssr_enabled = false
 	_game_env.ambient_light_energy = [1.15, 0.8, 0.5][q]
 	_game_env.tonemap_exposure = 1.12
+	_base_ambient = _game_env.ambient_light_energy
+	_base_fog = _game_env.volumetric_fog_density
 	_env = WorldEnvironment.new()
 	_env.environment = _edit_env
 	add_child(_env)
@@ -92,6 +97,16 @@ func _setup_light() -> void:
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 60.0
 	add_child(_sun)
+
+
+## Brighter game rendering for editing in the dark: shadows lift most (ambient), the exposure a
+## little, and the haze thins so the room still reads like the game.
+func set_brightness(v: float) -> void:
+	brightness = clampf(v, 1.0, 5.0)
+	var b := brightness
+	_game_env.ambient_light_energy = _base_ambient * b * b
+	_game_env.tonemap_exposure = 1.12 * (1.0 + (b - 1.0) * 0.35)
+	_game_env.volumetric_fog_density = _base_fog / (1.0 + (b - 1.0) * 0.6)
 
 
 ## The shell has to be rebuilt when the current deck changes (cutaway or decks above left off).

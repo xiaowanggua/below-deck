@@ -121,6 +121,18 @@ func _more_tools(e: MapEditor) -> void:
 	await _key(KEY_Z, true)
 	await _frames(5)
 	_check("Ctrl+Z undoes the paint", (e.doc.zone().rooms as Dictionary).size() == rooms0)
+	# paint a crawl duct run along the drag path
+	pt.set("brush", 6)
+	await _drag(_cell_screen(e, 1, Vector2i(9, 24)), _cell_screen(e, 1, Vector2i(12, 24)))
+	await _frames(5)
+	var dm: Array = e.doc.zone().layers[1].map
+	var run_ok := true
+	for x in range(9, 13):
+		run_ok = run_ok and (dm[24] as String)[x] == "v"
+	_check("duct brush paints a run", run_ok, str(dm[24]))
+	e.doc.undo()
+	await _frames(3)
+	pt.set("brush", 0)
 	# draw a pipe along the corridor
 	e.set_tool("path")
 	var path: EdTool = e.tools.path
@@ -444,6 +456,38 @@ func _run() -> void:
 		_check("patrol preview walks", not (e.get("_patrol_preview") as Dictionary).is_empty() and float(e.get("_patrol_preview").t) > 0.1)
 		e.preview_patrol(crew.id)
 		_check("patrol preview stops", (e.get("_patrol_preview") as Dictionary).is_empty())
+	# ducts: picked through the wall in 3D, and a mouth's direction can be set
+	e.set_layer(0)
+	await _frames(5)
+	var mo: Dictionary = {}
+	for m2: Dictionary in e.preview.lay.mouths:
+		if int(m2.l) == 0:
+			mo = m2
+			break
+	var n3: Vector3 = mo.n
+	var mp: Vector3 = mo.pos
+	e.rig.eye = mp + n3 * 3.0 + Vector3(0, 1.4, 0)
+	e.rig.yaw = rad_to_deg(atan2(n3.x, n3.z))
+	e.rig.pitch = -20.0
+	e.rig.set_mode("3d")
+	await _frames(10)
+	var behind := e.preview.grid.center(0, mo.c)
+	var hit: Dictionary = e.picker.pick(e.rig.unproject(Vector3(behind.x, e.preview.grid.layer_y(0) + 0.3, behind.z) - n3 * 0.2))
+	var want := "0,%d,%d" % [(mo.c as Vector2i).x, (mo.c as Vector2i).y]
+	_check("duct picked through the wall", not hit.is_empty() and hit.ref.k == "cell" and hit.ref.id == want, str(hit.get("ref", {})))
+	e.select([EdObj.ref("cell", want)])
+	await _frames(5)
+	await _shot("08c_duct")
+	var flip := -(mo.dir as Vector2i)
+	e.doc.edit("test mouth", {structure = true}, func() -> void:
+		var mm: Dictionary = e.doc.zone().get("mouths", {})
+		mm[want] = flip
+		e.doc.zone().mouths = mm)
+	await _frames(5)
+	_check("mouth direction is editable", e.preview.lay._mouth_dir(0, mo.c) == flip)
+	e.doc.undo()
+	await _frames(5)
+	e.set_layer(1)
 	# view toggles: lower decks off hides them, light ranges on draws without trouble
 	e.set_show_below(false)
 	await _frames(5)

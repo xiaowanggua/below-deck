@@ -434,6 +434,55 @@ func _items_in_room(key: String) -> Array:
 	return out
 
 
+## Crawl duct cell: its network, which way a mouth opens, and quick conversions.
+func _duct(l: int, c: Vector2i, ch: String) -> void:
+	var doc: MapDoc = ed.doc
+	var net: Array = ed.duct_network(l, c)
+	var mouths := net.filter(func(q: Vector2i) -> bool: return (doc.zone().layers[l].map[q.y] as String)[q.x] == "@")
+	var v := _section("爬行管道", "%d 格 · %d 个管道口" % [net.size(), mouths.size()])
+	_note(v, "本体从管道口钻进，同一网络内任意管道口都能钻出。视口里管道透过墙显示，点墙脚就能选到")
+	if mouths.size() < 2:
+		_note(v, "⚠ 这段管道只有 %d 个管道口，进去就只能原路返回" % mouths.size())
+	var key := "%d,%d,%d" % [l, c.x, c.y]
+	if ch == "@":
+		# which floor cells it could open onto
+		var names := {Vector2i(0, -1): "北（船首）", Vector2i(0, 1): "南（船尾）", Vector2i(1, 0): "东（右舷）", Vector2i(-1, 0): "西（左舷）"}
+		var opts := [["auto", "自动（正好一格地板时）"]]
+		for d: Vector2i in ShipLayout.DIRS:
+			var u: String = ed.preview.lay.ch(l, c + d)
+			if ZoneDefs.walkable(u) and u != "O":
+				opts.append(["%d,%d" % [d.x, d.y], "朝" + String(names[d])])
+		var md: Dictionary = doc.zone().get("mouths", {})
+		var cur := "auto"
+		if md.has(key):
+			cur = "%d,%d" % [(md[key] as Vector2i).x, (md[key] as Vector2i).y]
+		_add(v, ChoiceField.new("dir", "开口朝向", cur, opts), func(_k: String, val: Variant) -> void:
+			_edit("管道口朝向", {structure = true}, func() -> void:
+				var mm: Dictionary = doc.zone().get("mouths", {})
+				if String(val) == "auto":
+					mm.erase(key)
+				else:
+					var parts := String(val).split(",")
+					mm[key] = Vector2i(int(parts[0]), int(parts[1]))
+				doc.zone().mouths = mm))
+		if ed.preview.lay._mouth_dir(l, c) == Vector2i.ZERO:
+			_note(v, "⚠ 打不开：四周没有地板，或者有好几格地板——选一个朝向")
+	var acts := []
+	if ch == "v":
+		acts.append(["改成管道口", func() -> void: _set_cell(l, c, "@", "改成管道口"), &"SoftButton"])
+	else:
+		acts.append(["改成普通管道", func() -> void: _set_cell(l, c, "v", "改成管道"), &"SoftButton"])
+	acts.append(["填成实心", func() -> void: _set_cell(l, c, "#", "删除管道"), &"FlatButton"])
+	_actions(v, acts)
+
+
+func _set_cell(l: int, c: Vector2i, t: String, label: String) -> void:
+	_edit(label, {structure = true}, func() -> void:
+		ed.ops.set_cell(l, c, t)
+		if t != "@":
+			(ed.doc.zone().get("mouths", {}) as Dictionary).erase("%d,%d,%d" % [l, c.x, c.y]))
+
+
 func _cell(r: Dictionary) -> void:
 	var doc: MapDoc = ed.doc
 	var parts: PackedStringArray = (r.id as String).split(",")
@@ -448,5 +497,8 @@ func _cell(r: Dictionary) -> void:
 		acts.append([dd.name, func() -> void: ed.run_dresser(dd, [[l, c]]), &"SoftButton"])
 	acts.append(["整个区域都布置", func() -> void: ed.run_dresser_menu()])
 	_actions(v, acts)
+	var ch := (doc.zone().layers[l].map[c.y] as String)[c.x]
+	if ch == "v" or ch == "@":
+		_duct(l, c, ch)
 	var v2 := _section("格子")
-	_note(v2, "用「画空间」工具（B）改格子类型")
+	_note(v2, "用「画空间」工具（B）改格子类型；画笔选「爬行管道」「管道口」时沿拖动路径画")

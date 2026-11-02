@@ -198,7 +198,35 @@ func _open_view() -> void:
 					_open_view())
 				h.add_child(b)
 			v.add_child(h)
-		var shows := [["show_grid", "网格"], ["show_light_ranges", "所有灯光的照亮范围"], ["show_cones", "视野锥（选中的船员）"],
+		# brightness of the game rendering
+		var bh := HBoxContainer.new()
+		var bl := Label.new()
+		bl.text = "亮度"
+		bl.custom_minimum_size.x = 44
+		bl.theme_type_variation = &"Muted"
+		bh.add_child(bl)
+		var sl := HSlider.new()
+		sl.min_value = 1.0
+		sl.max_value = 5.0
+		sl.step = 0.25
+		sl.value = pv.brightness
+		sl.custom_minimum_size.x = 150
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var bv := Label.new()
+		bv.text = "×%.2f" % pv.brightness
+		bv.theme_type_variation = &"Mono"
+		sl.value_changed.connect(func(val: float) -> void:
+			pv.set_brightness(val)
+			bv.text = "×%.2f" % val
+			ed.redraw())
+		bh.add_child(sl)
+		bh.add_child(bv)
+		v.add_child(bh)
+		var bn := Label.new()
+		bn.text = "游戏渲染下提亮暗处（[ ] 键），×1 和游戏一样"
+		bn.theme_type_variation = &"Muted"
+		v.add_child(bn)
+		var shows := [["show_grid", "网格"], ["show_ducts", "爬行管道（透过墙显示，可点选）"], ["show_light_ranges", "所有灯光的照亮范围"], ["show_cones", "视野锥（选中的船员）"],
 			["show_all_cones", "所有船员的视野"], ["show_patrols", "巡逻线"], ["show_labels", "房间名"],
 			["show_below", "显示下面的楼层"], ["show_above", "显示上面的楼层"]]
 		for s: Array in shows:

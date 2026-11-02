@@ -91,6 +91,12 @@ func pick(screen: Vector2) -> Dictionary:
 			best = {ref = ref, point = o + d * t2, t = t2}
 	# the shell: anything nearer than the object hit wins and selects the deck cell
 	var surf := _shell_hit(o, d)
+	# crawl ducts are seen through the walls: a duct just behind the wall that was hit is picked
+	if ed.show_ducts and ed.view_mode == "3d":
+		var dh := _duct_hit(o, d)
+		var wall_t: float = float(surf.t) if not surf.is_empty() else INF
+		if not dh.is_empty() and float(dh.t) < bt and float(dh.t) < wall_t + 1.3:
+			return dh
 	if not surf.is_empty() and float(surf.t) < bt - 0.2:
 		return surf
 	if not best.is_empty():
@@ -103,6 +109,27 @@ func pick(screen: Vector2) -> Dictionary:
 	if p != null:
 		return {ref = _cell_ref(pv.cur_layer, p), point = p, t = o.distance_to(p)}
 	return {}
+
+
+func _duct_hit(o: Vector3, d: Vector3) -> Dictionary:
+	var pv: EditorPreview = ed.preview
+	var l := pv.cur_layer
+	var m: Array = ed.doc.zone().layers[l].map
+	var y := pv.grid.layer_y(l)
+	var best := {}
+	var bt := INF
+	var box := AABB(Vector3(-ZoneDefs.S * 0.5, 0, -ZoneDefs.S * 0.5), Vector3(ZoneDefs.S, ShipLayout.DUCT_H, ZoneDefs.S))
+	for j in m.size():
+		for i in (m[j] as String).length():
+			if not (m[j] as String)[i] in ["v", "@"]:
+				continue
+			var c := Vector2i(i, j)
+			var p := pv.grid.center(l, c)
+			var t := ray_box(o, d, Transform3D(Basis.IDENTITY, Vector3(p.x, y, p.z)), box)
+			if t >= 0.0 and t < bt:
+				bt = t
+				best = {ref = EdObj.ref("cell", "%d,%d,%d" % [l, i, j]), point = o + d * t, t = t}
+	return best
 
 
 func _shell_hit(o: Vector3, d: Vector3) -> Dictionary:

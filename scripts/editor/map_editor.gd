@@ -30,6 +30,7 @@ var show_patrols := true
 var show_labels := true
 var show_grid := false              ## 2 m deck grid, and the snap-step grid round the cursor (G)
 var show_light_ranges := false      ## every light's footprint on the floor (selected lights always)
+var show_ducts := true              ## crawl ducts drawn through the walls, and clickable there
 var _patrol_preview := {}           ## {id, t}: a dot walking the selected crew member's route
 ## How each view is drawn. "game": the game's environment, lights and grade, walls to full height with
 ## ceilings and every deck built (fly anywhere); "edit": flat bright light and a cutaway. Z toggles.
@@ -58,6 +59,7 @@ var _validate_t := -1.0
 var _rebuild_structure_t := -1.0
 var _hover := {}
 var _mouse := Vector2.ZERO        ## last pointer position over the viewport (from its events)
+var _pointer_in_vp := false       ## the pointer is over the 3D / 2D view (from its events)
 
 
 func _ready() -> void:
@@ -170,6 +172,7 @@ func _build_ui() -> void:
 	vp_container.gui_input.connect(_on_vp_input)
 	vp_container.set_drag_forwarding(Callable(), _can_drop, _drop)
 	vp_container.mouse_exited.connect(func() -> void:
+		_pointer_in_vp = false
 		_hover = {}
 		redraw())
 	mid.add_child(vp_container)
@@ -347,6 +350,13 @@ func _apply_view() -> void:
 	redraw()
 
 
+## [ / ]: brightness of the game rendering (1x = the game).
+func set_brightness(v: float) -> void:
+	preview.set_brightness(v)
+	toast("亮度 ×%.2f" % preview.brightness if preview.brightness != 1.0 else "亮度 ×1（和游戏一样）")
+	redraw()
+
+
 ## Z: game rendering <-> edit lighting for the current view.
 func toggle_render() -> void:
 	set_game_light(not _is_game())
@@ -367,7 +377,7 @@ func _can_fly() -> bool:
 		return false
 	if not get_viewport().get_embedded_subwindows().is_empty():
 		return false
-	return vp_container.get_global_rect().has_point(get_global_mouse_position())
+	return _pointer_in_vp or vp_container.has_focus()
 
 
 func set_game_light(on: bool) -> void:
@@ -391,7 +401,7 @@ func set_show_above(on: bool) -> void:
 func mode_text() -> String:
 	if view_mode == "2d":
 		return "2D 俯视 · L%d" % preview.cur_layer
-	var look := "游戏渲染" if _is_game() else "编辑光照"
+	var look := ("游戏渲染" + (" ×%.1f 亮度" % preview.brightness if preview.brightness > 1.0 else "")) if _is_game() else "编辑光照"
 	if preview.cut == "full":
 		return "3D · %s · 在 L%d · 飞行 %.1f m/s" % [look, preview.cur_layer, rig.speed]
 	return "3D · %s · 剖切到 L%d · %s · 飞行 %.1f m/s" % [look, preview.cur_layer, {"half": "半高墙", "low": "轮廓"}[preview.cut], rig.speed]
@@ -800,7 +810,7 @@ func _show_keys() -> void:
 		"V 选择 / 移动　R 旋转　B 画空间　P 画路径",
 		"3D 自由飞行：按住右键转视角　WASD 移动　E / 空格 上升　Q / C 下降　Shift 加速",
 		"　滚轮 前进后退（按住右键时调飞行速度）　中键 平移　Alt+左键 绕视图中心旋转",
-		"Tab 3D / 2D　PageUp / PageDown 换楼层　F 框住选中　Z 游戏渲染 / 编辑光照　G 网格",
+		"Tab 3D / 2D　PageUp / PageDown 换楼层　F 框住选中　Z 游戏渲染 / 编辑光照　[ ] 游戏渲染亮度　G 网格",
 		"Ctrl+Z 撤销　Ctrl+Shift+Z 重做　Ctrl+S 保存　Ctrl+D 复制　Del 删除",
 		"方向键 微调（Alt 细调）　按住 Ctrl 暂停吸附　放置时 R 旋转 90°、Shift 连续放",
 		"F5 试玩　Shift+F5 从镜头下方试玩"])
@@ -819,6 +829,7 @@ func vp_mouse() -> Vector2:
 func _on_vp_input(ev: InputEvent) -> void:
 	if ev is InputEventMouse:
 		_mouse = (ev as InputEventMouse).position
+		_pointer_in_vp = true
 	if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
 		vp_container.grab_focus()
 	if rig.handle(ev):
@@ -909,6 +920,9 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 			step_layer(1)
 		KEY_PAGEDOWN:
 			step_layer(-1)
+		KEY_BRACKETLEFT, KEY_BRACKETRIGHT:
+			if not ctrl:
+				set_brightness(preview.brightness + (0.5 if k.keycode == KEY_BRACKETRIGHT else -0.5))
 		KEY_G:
 			if not ctrl:
 				show_grid = not show_grid
@@ -1055,6 +1069,8 @@ func _draw_gizmo() -> void:
 			_cones(c)
 	if show_grid:
 		_grid_lines()
+	if show_ducts:
+		_duct_lines()
 	_light_ranges()
 	if not _patrol_preview.is_empty():
 		_patrol_dot()
@@ -1094,6 +1110,78 @@ func _grid_lines() -> void:
 	for i in range(-n, n + 1):
 		gizmo.line(Vector3(cx + i * st, y, cz - n * st), Vector3(cx + i * st, y, cz + n * st), fine)
 		gizmo.line(Vector3(cx - n * st, y, cz + i * st), Vector3(cx + n * st, y, cz + i * st), fine)
+
+
+## Crawl ducts of the current deck seen through the walls: a tube outline per cell, joined to its
+## neighbours, and each mouth with an arrow out through its grille. The selected duct's network is
+## drawn brighter.
+func _duct_lines() -> void:
+	var g := preview.grid
+	var l := preview.cur_layer
+	var m: Array = doc.zone().layers[l].map
+	var y := g.layer_y(l)
+	var hi := {}
+	for r: Dictionary in selection:
+		if r.k == "cell" and int((r.id as String).get_slice(",", 0)) == l:
+			for c: Vector2i in duct_network(l, Vector2i(int((r.id as String).get_slice(",", 1)), int((r.id as String).get_slice(",", 2)))):
+				hi[c] = true
+	var mouth_dir := {}
+	for mo: Dictionary in preview.lay.mouths:
+		if int(mo.l) == l:
+			mouth_dir[mo.c] = mo.dir
+	var w := ShipLayout.DUCT_W * 0.5
+	var h := ShipLayout.DUCT_H
+	for j in m.size():
+		for i in (m[j] as String).length():
+			var t := (m[j] as String)[i]
+			if t != "v" and t != "@":
+				continue
+			var c := Vector2i(i, j)
+			var p := g.center(l, c)
+			var col := Color(EditorGizmo.COLD, 0.8 if hi.has(c) else 0.3)
+			for yy: float in [y + 0.02, y + h]:
+				gizmo.line(p + Vector3(-w, yy - p.y, -w), p + Vector3(w, yy - p.y, -w), col)
+				gizmo.line(p + Vector3(w, yy - p.y, -w), p + Vector3(w, yy - p.y, w), col)
+				gizmo.line(p + Vector3(w, yy - p.y, w), p + Vector3(-w, yy - p.y, w), col)
+				gizmo.line(p + Vector3(-w, yy - p.y, w), p + Vector3(-w, yy - p.y, -w), col)
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var n := c + d
+				if n.y < m.size() and n.x < (m[n.y] as String).length() and (m[n.y] as String)[n.x] in ["v", "@"]:
+					var a := p + Vector3(d.x, 0, d.y) * w
+					var b := g.center(l, n) - Vector3(d.x, 0, d.y) * w
+					a.y = y + h * 0.5
+					b.y = a.y
+					gizmo.line(a, b, col)
+			if t == "@" and mouth_dir.has(c):
+				var d3 := Vector3((mouth_dir[c] as Vector2i).x, 0, (mouth_dir[c] as Vector2i).y)
+				var a2 := p + Vector3(0, h * 0.5 - (p.y - y), 0)
+				var b2 := a2 + d3 * (ZoneDefs.S * 0.5 + 0.5)
+				var mc := Color(EditorGizmo.YEL, 0.9 if hi.has(c) else 0.55)
+				gizmo.line(a2, b2, mc)
+				var side := Vector3(-d3.z, 0, d3.x) * 0.18
+				gizmo.line(b2, b2 - d3 * 0.25 + side, mc)
+				gizmo.line(b2, b2 - d3 * 0.25 - side, mc)
+			elif t == "@":
+				gizmo.circle(p + Vector3(0, h * 0.5 - (p.y - y), 0), 0.4, Color(EditorGizmo.RED, 0.8), 16)
+
+
+## Every duct cell joined to c on deck l (c included when it is a duct).
+func duct_network(l: int, c: Vector2i) -> Array:
+	var m: Array = doc.zone().layers[l].map
+	var out := []
+	var seen := {}
+	var stack := [c]
+	while not stack.is_empty():
+		var q: Vector2i = stack.pop_back()
+		if seen.has(q) or q.y < 0 or q.y >= m.size() or q.x < 0 or q.x >= (m[q.y] as String).length():
+			continue
+		seen[q] = true
+		if not (m[q.y] as String)[q.x] in ["v", "@"]:
+			continue
+		out.append(q)
+		for d: Vector2i in ShipLayout.DIRS:
+			stack.append(q + d)
+	return out
 
 
 ## Where each light reaches on its deck: a ring for omni lights, the cone's footprint for spots.

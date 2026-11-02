@@ -417,7 +417,7 @@ func _walls(l: int) -> void:
 	if l == cut_layer and cut_h > 0.0:
 		y1 = minf(y1, y + cut_h)
 	var m: Array = e.map
-	var posts := {}       # Vector2i vertex -> material
+	var posts := {}       # Vector2i vertex -> true
 	for j in m.size():
 		for i in 16:
 			var c := Vector2i(i, j)
@@ -436,8 +436,8 @@ func _walls(l: int) -> void:
 				if kind == "rail":
 					_rail(l, c, t, n, u)
 					continue
-				var mat_c := wall_mat(l, t)
-				var mat_n := wall_mat(l, u) if both else mat_c
+				var mat_c := face_mat(l, t, u)
+				var mat_n := face_mat(l, u, t) if both else mat_c
 				var half := 0
 				if kind == "half":
 					half = 1
@@ -445,12 +445,66 @@ func _walls(l: int) -> void:
 					mat_n = &"wall_ext"
 				_emit_wall(l, c, d, y0, y1, mat_c, mat_n, half)
 				for v in _edge_vertices(c, d):
-					if not posts.has(v):
-						posts[v] = mat_c
+					posts[v] = true
 	for v: Vector2i in posts:
-		var px := ZoneDefs.X0 + v.x * S
-		var pz := ZoneDefs.Z0 + (int(Z.row0) + v.y) * S
-		k.aabb(posts[v], Vector3(px - T * 0.5, y0, pz - T * 0.5), Vector3(px + T * 0.5, y1, pz + T * 0.5), true)
+		_post(l, v, y0, y1)
+
+
+## Material of the wall face that faces cell t, with u on the other side. A room or corridor seen
+## from a walkway or big space is painted like a corridor, so its paint (and the band along the
+## foot) runs round the whole block instead of changing at the corners; the open-space paint is
+## kept for bulkheads and the hull.
+func face_mat(l: int, t: String, u: String) -> StringName:
+	if (t == "K" or t == ".") and ZoneDefs.walkable(u) and u != "K" and u != "." and u != "O":
+		return wall_mat(l, "C")
+	return wall_mat(l, t)
+
+
+## Corner post at grid vertex v. Each quarter takes the paint of the cell it stands in, so corners
+## carry the same paint and band as the walls meeting there (one box when all four agree).
+func _post(l: int, v: Vector2i, y0: float, y1: float) -> void:
+	var px := ZoneDefs.X0 + v.x * S
+	var pz := ZoneDefs.Z0 + (int(Z.row0) + v.y) * S
+	var quads := [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]
+	var mats := []
+	for q: Vector2i in quads:
+		var c := v + q
+		var t := ch(l, c)
+		mats.append(_post_quarter_mat(l, c, t, q) if ZoneDefs.walkable(t) else &"")
+	# solid quarters are hidden inside walls: borrow a neighbour's paint (exterior skin on the hull)
+	for i in 4:
+		if mats[i] != &"":
+			continue
+		var c2 := v + (quads[i] as Vector2i)
+		for jn: int in [i ^ 1, i ^ 2]:
+			if mats[jn] != &"":
+				var w := v + (quads[jn] as Vector2i)
+				mats[i] = &"wall_ext" if outside_edge(l, w, c2 - w) else mats[jn]
+				break
+		if mats[i] == &"":
+			mats[i] = mats[3 - i] if mats[3 - i] != &"" else &"wall_paint"
+	var same := true
+	for i in 4:
+		same = same and mats[i] == mats[0]
+	if same:
+		k.aabb(mats[0], Vector3(px - T * 0.5, y0, pz - T * 0.5), Vector3(px + T * 0.5, y1, pz + T * 0.5), true)
+		return
+	for i in 4:
+		var q2: Vector2i = quads[i]
+		var x0 := px - T * 0.5 if q2.x < 0 else px
+		var z0 := pz - T * 0.5 if q2.y < 0 else pz
+		k.aabb(mats[i], Vector3(x0, y0, z0), Vector3(x0 + T * 0.5, y1, z0 + T * 0.5), true)
+
+
+## The paint a post quarter standing in cell c shows: what the two walls of c meeting at the post
+## show towards c (q: which quarter of the post, i.e. which corner of c it is).
+func _post_quarter_mat(l: int, c: Vector2i, t: String, q: Vector2i) -> StringName:
+	if t == "K" or t == ".":
+		for d: Vector2i in [Vector2i(1 if q.x < 0 else -1, 0), Vector2i(0, 1 if q.y < 0 else -1)]:
+			var u := ch(l, c + d)
+			if ZoneDefs.walkable(u) and u != "K" and u != "." and u != "O" and _edge_kind(l, c, t, c + d, u) == "wall":
+				return wall_mat(l, "C")
+	return wall_mat(l, t)
 
 
 ## "" none, "wall", "half" (shared with another zone), "outside" (exterior skin), "rail".

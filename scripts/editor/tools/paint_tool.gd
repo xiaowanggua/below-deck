@@ -1,7 +1,8 @@
 extends EdTool
 ## Paint the deck grid: drag a rectangle of cells on the current deck with the chosen brush. A room
 ## brush started inside a room extends that room, otherwise it makes a new room of the chosen type.
-## Walls, floors and railings rebuild from the cells.
+## Walls, floors and railings rebuild from the cells. The duct brushes paint along the drag path
+## instead (ducts are runs, not rectangles).
 
 const BRUSHES := [["房间", "room"], ["走廊", "C"], ["大厅 / 楼梯井", "X"], ["机舱 / 货舱大空间", "K"], ["格栅步道", "."],
 	["挑空（通到下层）", "O"], ["爬行管道", "v"], ["管道口", "@"], ["实心（擦除）", "#"]]
@@ -17,7 +18,7 @@ func _init() -> void:
 	icon = "room"
 	key = KEY_B
 	order = 10
-	hint = "在当前层拖出矩形填格子 · 2 m 一格 · 房间画笔从已有房间开始画会扩展它"
+	hint = "在当前层拖出矩形填格子 · 2 m 一格 · 房间画笔从已有房间开始画会扩展它 · 管道画笔沿拖动路径画"
 
 
 func options(box: HBoxContainer) -> void:
@@ -42,7 +43,7 @@ func input(ev: InputEvent) -> bool:
 		var mb := ev as InputEventMouseButton
 		var c: Variant = _cell(mb.position)
 		if mb.pressed and c != null:
-			_drag = {a = c, b = c}
+			_drag = {a = c, b = c, path = [c]}
 		elif not mb.pressed and not _drag.is_empty():
 			_apply()
 			_drag = {}
@@ -52,6 +53,14 @@ func input(ev: InputEvent) -> bool:
 		var c2: Variant = _cell(mouse())
 		if c2 != null:
 			_drag.b = c2
+			var path: Array = _drag.path
+			if path.is_empty() or path[-1] != c2:
+				# fill gaps so a fast drag still makes a connected run (steps along x, then z)
+				var last: Vector2i = path[-1] if not path.is_empty() else c2
+				while last != c2:
+					last += Vector2i(signi(c2.x - last.x), 0) if last.x != c2.x else Vector2i(0, signi(c2.y - last.y))
+					if not path.has(last):
+						path.append(last)
 		ed.redraw()
 		return true
 	return false
@@ -71,10 +80,15 @@ func _apply() -> void:
 	var z: Dictionary = ed.doc.zone()
 	var m: Array = z.layers[l].map
 	var cells := []
-	for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
-		for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
-			if y >= 0 and y < m.size() and x >= 0 and x < (m[y] as String).length():
-				cells.append(Vector2i(x, y))
+	if _is_run():
+		for c: Vector2i in _drag.get("path", []):
+			if c.y >= 0 and c.y < m.size() and c.x >= 0 and c.x < (m[c.y] as String).length():
+				cells.append(c)
+	else:
+		for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
+			for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
+				if y >= 0 and y < m.size() and x >= 0 and x < (m[y] as String).length():
+					cells.append(Vector2i(x, y))
 	if cells.is_empty():
 		return
 	var t: String = BRUSHES[brush][1]
@@ -103,11 +117,25 @@ func _apply() -> void:
 		ed.toast("新建%s %d 格：从素材库拖一扇门到它的墙上" % [RoomTypes.get_type(room_type).name, cells.size()])
 
 
+func _is_run() -> bool:
+	return BRUSHES[brush][1] in ["v", "@"]
+
+
 func draw_gizmo(g: EditorGizmo) -> void:
 	var gr: ZoneGrid = ed.preview.grid
 	var l: int = ed.preview.cur_layer
 	var y := gr.layer_y(l) + 0.06
 	var c: Variant = _cell(mouse())
+	if _is_run():
+		var cells: Array = _drag.get("path", [c] if c != null else [])
+		for cc: Vector2i in cells:
+			var q0 := gr.center(l, cc) - Vector3(ZoneDefs.S, 0, ZoneDefs.S) * 0.5
+			q0.y = y
+			var q1 := q0 + Vector3(ZoneDefs.S, 0, ZoneDefs.S)
+			g.fan([q0, Vector3(q1.x, y, q0.z), q1, Vector3(q0.x, y, q1.z)], Color(EditorGizmo.YEL, 0.22))
+		if not _drag.is_empty():
+			ed.readout = {text = "%d 格管道" % cells.size(), at = gr.center(l, cells[-1])}
+		return
 	var a: Vector2i = _drag.get("a", c if c != null else Vector2i.ZERO)
 	var b: Vector2i = _drag.get("b", a)
 	if c == null and _drag.is_empty():
