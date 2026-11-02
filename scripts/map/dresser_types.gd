@@ -25,5 +25,10 @@ static func all() -> Dictionary:
 	return _types
 
 
+## Forget the scanned types (the next lookup scans again).
+static func reset() -> void:
+	_types.clear()
+
+
 static func get_type(id: String) -> Dresser:
 	return all().get(id)

@@ -14,6 +14,11 @@ var lay: ShipLayout
 var boxes := {}           ## item id -> world AABB (from the editor, else from the type's bounds)
 
 
+## Forget the loaded checks (the next run loads them again).
+static func reset() -> void:
+	_checks.clear()
+
+
 static func checks() -> Array:
 	if _checks.is_empty():
 		var seen := {}

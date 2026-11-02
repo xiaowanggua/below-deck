@@ -21,6 +21,12 @@ static func all() -> Dictionary:
 
 
 ## Type ids sorted by category, then name (palette order).
+## Forget the scanned types (the next lookup scans again — used after scripts change on disk).
+static func reset() -> void:
+	_types.clear()
+	_order.clear()
+
+
 static func ids() -> Array[String]:
 	all()
 	return _order

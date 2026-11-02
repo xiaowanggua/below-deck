@@ -100,9 +100,13 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 
 **吸附与挂接**：结构固定按 2 m 格；物件可以吸附网格（步长可调）、地面或其他物件顶面、其他物件边缘、墙面。放在别的物件上面就成为它的子物件（移动桌子时工具箱跟着走），贴墙放置就记住贴的是哪面墙（拉伸房间时墙上的东西跟着移动）。
 
+**爬行管道**：「画空间」（B）选「爬行管道」「管道口」画笔，按住沿路径拖。3D 里管道透过墙显示（视图里可关），点墙脚就能选中；属性面板显示这段管道连着几个管道口、设置管道口朝哪边开、在管道 / 管道口 / 实心之间转换。
+
+**控制台联动**：选中控制台，在「联动」里勾选它操作完成后打开哪些门（包括下一区的入口水密门），视口里用黄色虚线连到这些门；选中门也能勾「由本区控制台打开」。门可以设成「锁着」，只能由控制台打开。不勾任何东西时保持原来的规则（下一区入口 + 所有出口门）。
+
 **门、窗、楼梯、船员**都是独立物体，直接放置并在属性面板改参数；选中船员会显示视野锥（按墙体遮挡画出），可拖动巡逻点，"预览巡逻"让一个圆点按船员步速走一圈。
 
-**渲染**：3D 默认是游戏渲染：游戏的环境、灯光、雾和调色，墙到顶、有天花板，所有楼层都建出来，看到的和游戏里基本一样；打开编辑器时镜头站在出生点。按 Z 切换到编辑光照（明亮平光 + 半高剖切，方便看布局），再按一次切回。2D 默认编辑光照。
+**渲染**：3D 默认是游戏渲染：游戏的环境、灯光、雾和调色，墙到顶、有天花板，所有楼层都建出来，看到的和游戏里基本一样；打开编辑器时镜头站在出生点。按 Z 切换到编辑光照（明亮平光 + 半高剖切，方便看布局），再按一次切回。游戏渲染太暗时用 [ ] 键（或视图里的「亮度」）提亮暗处，×1 和游戏一样。2D 默认编辑光照。
 
 **视图**（工具栏右侧"视图"）：墙体全高 / 半高 / 轮廓剖切，编辑光照 / 游戏光照，网格（默认关闭，G 键开关；2 m 结构格很淡，放置和拖动时光标周围显示吸附步长的细格），灯光照亮范围（选中的灯总是显示），视野锥、巡逻线、房间名，显示上 / 下面的楼层。
 
@@ -112,16 +116,25 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 
 **检查**：编辑时自动运行 `scripts/map/checks/` 下的所有检查（物件伸进墙体、挡门、挡住管道口、房间没有门、楼梯落脚点、船员站位等），问题以图钉标在视口里；在状态栏的"问题"抽屉中点击一条即可选中并框住对应物件。
 
+## Agent 接口
+编辑器运行时在 `127.0.0.1` 上开一个只接受本机连接的 HTTP 接口（端口和随机令牌写在 `.godot/agent_bridge.json`，编辑器关闭时删除；`--no-agent` 启动可关掉），让 agent 在不关闭编辑器的情况下看画面、改地图、跑 GDScript、调试：
+- **MCP**：项目根目录的 `.mcp.json` 注册了 `below-deck-editor`（`python3 tools/agent/editor_bridge.py mcp`），每个命令是一个 `editor_<命令>` 工具，截图直接返回图片；编辑器没开时用 `editor_launch` 启动。
+- **命令行**：`python3 tools/agent/editor_bridge.py call status`、`… exec 脚本.gd`、`… shot 输出.png '{"focus": "item:i12"}'`、`… launch`。
+- **Skill**：`.claude/skills/below-deck-map-editor/SKILL.md` 写了命令表、坐标约定、exec 可用的函数、常用流程和项目规矩。
+- 命令（`scripts/editor/agent/commands/`，一个脚本一个，自动登记）：status、screenshot、exec（在编辑器里执行 GDScript，整段一步撤销，出错回滚）、find、get、catalog、add_item、update、delete、paint、select、camera、validate、history、save、zones（列出 / 打开 / 新建）、playtest（游戏输出用 log source=playtest 看）、log、reload（改了 `scripts/map/**` 后热重载）、help、quit。
+- 所有修改都在用户眼前的编辑器里发生、可以撤销，不调用 save 不会写进 `maps/`。编辑器关闭时会一并关闭它启动的试玩游戏。
+
 ## 地图格式
 `maps/zones/<id>.json`：
 - `layers`：每层的 `y`（楼板高度）、可选的 `h`（层高）和 `rows`（网格，1 格 = 2 m，行号从 `row0` 往船尾数）。字符：`#` 实心 `C` 走廊 `X` 甲板 `K` 大空间 `.` 走道格栅 `O` 挑空 `v` `@` 爬行管道，小写字母是房间（`rooms` 里以 `"层:字母"` 为键给出类型）。
-- `doors` / `windows` / `stairs`：所在格、朝向和参数；`mouths` 管道口；`console`、`entry`、`exit`、`spawn`；`crew`（层、格、朝向、模型、动作、可选巡逻点）；`tips` 教学提示。
+- `doors` / `windows` / `stairs`：所在格、朝向和参数；`mouths` 管道口的开口朝向；`console`（可带 `opens`：操作完成后打开的门 id，`"next_entry"` = 下一区入口）、`entry`、`exit`、`spawn`；`crew`（层、格、朝向、模型、动作、可选巡逻点）；`tips` 教学提示。
 - `items`：每行一个 `{id, type, layer, pos, yaw, seed, p, parent?, anchor?}`。`type` 对应 `scripts/map/items/` 里的脚本，`p` 是该物件的参数（没写的取类型默认值），`seed` 固定该物件自己的随机细节，所以改动别处不会让它变样。
 
 ## 扩展
 - **新物件**：在 `scripts/map/items/<分类>/` 新建一个脚本，`extends ItemType`，在 `_init()` 里填 `id`、`name`、`cat`、`mount`（floor / wall / ceiling / surface）、`params`（默认参数）、`ui`（属性面板字段）、`box`（尺寸，可引用参数名）、`handles`（可拖动的参数），实现 `build(b, pos, yaw, p)`。编辑器素材栏和游戏会自动识别。参考 `items/cargo/barrel.gd`。
 - **新房间类型**：`scripts/map/rooms/` 新建 `extends RoomType` 的脚本，设 `id`、`name`、`color`、`floor`、`wall`、`door`；可选的 `furnish(rb, f)` 写"按类型自动摆一次"的摆法（`RoomBox` 分配墙面空位，`Furnisher.emit` 产出物件）。变体可以 `extends` 另一个房间脚本再调用 `super()`。
 - **新检查**：`scripts/map/checks/` 新建 `extends MapCheck` 的脚本，`run(ctx)` 返回 `issue(...)` 列表。
+- **新 agent 命令**：`scripts/editor/agent/commands/` 新建 `extends AgentCommand` 的脚本（`id`、`description`、`params`、`run(api, p)`），MCP 工具列表会自动出现。
 - **新编辑器工具**：`scripts/editor/tools/` 新建 `extends EdTool` 的脚本（`id`、`name`、`key`、`order`，按需实现 `input`、`draw_gizmo`、`draw_overlay`、`options`）。
 - **新材质**：在 `MatLib.DEFS` 加一行（贴图集 + 着色器参数）。
 

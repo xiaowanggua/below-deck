@@ -78,6 +78,16 @@ func commit(what := {}) -> void:
 	changed.emit(what)
 
 
+## True when the edit in progress has changed the zone.
+func has_changes() -> bool:
+	return not _pending.is_empty() and str(zone()) != str(_pending)
+
+
+## Ends an edit that changed nothing (no history entry, nothing to rebuild).
+func drop() -> void:
+	_pending = {}
+
+
 ## Drops an edit in progress and puts the zone back as it was.
 func cancel() -> void:
 	if _pending.is_empty():
@@ -157,6 +167,24 @@ func save_all() -> Error:
 func save_ship() -> Error:
 	ship.zones = ids
 	return MapIO.save_json(dir.path_join("ship.json"), ship)
+
+
+## A blank zone (one deck with a corridor unless `layers` [{y, h}] says otherwise), opened.
+func new_zone(zid: String, zname: String, layers := []) -> void:
+	var lays := []
+	for ly: Variant in (layers if not layers.is_empty() else [{y = -9.0, h = 4.0}]):
+		var rows := []
+		for j in 10:
+			rows.append("#" + "C".repeat(14) + "#" if j == 5 else "#".repeat(16))
+		lays.append({y = float(ly.get("y", -9.0)), h = float(ly.get("h", 4.0)), map = rows})
+	var n := zones.size()
+	var nzd := {id = zid, name = zname, row0 = 200 + n * 20, style = "lower", flags = {}, layers = lays,
+		rooms = {}, mouths = {}, doors = [], windows = [], stairs = [], crew = [], items = [], console = null, entry = null, exit = null,
+		spawn = {l = 0, cell = Vector2i(2, 5), yaw = 0.0, off = Vector2.ZERO}, tips = {}, tips_touch = {}, event_tips = {}, event_tips_touch = {}}
+	zones.append(nzd)
+	ids.append(zid)
+	dirty[zones.size() - 1] = true
+	switch_to(zones.size() - 1)
 
 
 ## A copy of every zone (with unsaved edits) under `to`, for play-testing.

@@ -322,6 +322,32 @@ func _camera_tests(e: MapEditor) -> void:
 	await _frames(20)
 
 
+## The agent bridge, called in-process (the HTTP side is exercised by tools/agent/editor_bridge.py).
+func _agent_tests(e: MapEditor) -> void:
+	if e.agent == null or not e.agent.is_running():
+		_check("agent bridge running", false)
+		return
+	_check("agent bridge running", FileAccess.file_exists("res://.godot/agent_bridge.json"), "port %d" % e.agent.port)
+	var st: Dictionary = await e.agent.call_command("status", {})
+	_check("agent status", st.ok and st.result.has("zone"))
+	var n0 := (e.doc.zone().items as Array).size()
+	var ex: Dictionary = await e.agent.call_command("exec", {code = "var id := api.add_item(\"barrel\", [0.0, -9.0, -75.0], 0.0, 0)\napi.log(id)\nreturn id", label = "agent test"})
+	_check("agent exec places an item", ex.ok and String(ex.result.result) != "" and (e.doc.zone().items as Array).size() == n0 + 1, str(ex))
+	_check("agent exec is one undo step", e.doc.undo_stack[-1].label == "agent test")
+	var bad: Dictionary = await e.agent.call_command("exec", {code = "api.add_item(\"barrel\", [1.0, -9.0, -75.0])\nvar x = null\nx.oops()"})
+	_check("agent exec rolls back on error", bad.ok and bool(bad.result.rolled_back) and (e.doc.zone().items as Array).size() == n0 + 1)
+	var sh: Dictionary = await e.agent.call_command("screenshot", {focus = "item:" + String(ex.result.result), max_width = 480})
+	_check("agent screenshot", sh.ok and FileAccess.file_exists(String(sh.result.path)), str(sh.get("result", {})))
+	var h: Dictionary = await e.agent.call_command("history", {undo = 1})
+	_check("agent undo", h.ok and (e.doc.zone().items as Array).size() == n0)
+	var f: Dictionary = await e.agent.call_command("find", {kind = "door"})
+	_check("agent find", f.ok and (f.result as Array).size() == (e.doc.zone().doors as Array).size())
+	var c: Dictionary = await e.agent.call_command("catalog", {text = "shelf"})
+	_check("agent catalog", c.ok and not (c.result as Array).is_empty())
+	var u: Dictionary = await e.agent.call_command("nope", {})
+	_check("agent unknown command", not u.ok)
+
+
 func _hold(code: Key, frames: int) -> void:
 	var k := InputEventKey.new()
 	k.keycode = code
@@ -593,5 +619,6 @@ func _run() -> void:
 	await _frames(30)
 	await _shot("10_engine_game_light")
 	e.set_game_light(false)
+	await _agent_tests(e)
 	print("editor test: %d/%d passed" % [_pass, _pass + _fail])
 	get_tree().quit()

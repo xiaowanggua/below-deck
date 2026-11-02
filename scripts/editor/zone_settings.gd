@@ -133,17 +133,8 @@ static func open(ed: Node) -> void:
 		while doc.ids.has("zone_%d" % n):
 			n += 1
 		var zid := "zone_%d" % n
-		var rows := []
-		for j in 10:
-			rows.append("#" + "C".repeat(14) + "#" if j == 5 else "#".repeat(16))
-		var nzd := {id = zid, name = "新区域 %d" % n, row0 = 200 + n * 20, style = "lower", flags = {}, layers = [{y = -9.0, h = 4.0, map = rows}],
-			rooms = {}, mouths = {}, doors = [], windows = [], stairs = [], crew = [], items = [], console = null, entry = null, exit = null,
-			spawn = {l = 0, cell = Vector2i(2, 5), yaw = 0.0, off = Vector2.ZERO}, tips = {}, tips_touch = {}, event_tips = {}, event_tips_touch = {}}
-		doc.zones.append(nzd)
-		doc.ids.append(zid)
-		doc.dirty[doc.zones.size() - 1] = true
 		dlg.queue_free()
-		doc.switch_to(doc.zones.size() - 1)
+		doc.new_zone(zid, "新区域 %d" % n)
 		ed.toast("新建 %s：画好后在区域设置里勾上“参与战役”" % zid))
 	v.add_child(nz)
 	ed.add_child(dlg)

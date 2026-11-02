@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "below-deck-editor": {
+      "command": "python3",
+      "args": ["tools/agent/editor_bridge.py", "mcp"]
+    }
+  }
+}

@@ -74,7 +74,10 @@ static func hold(f: Furnisher) -> void:
 		f.beam(Vector3(x, -0.5 - 0.25, -77.0), Vector3(0.18, 0.5, 36.0))
 	for i in 15:
 		for sx: float in [-1.0, 1.0]:
-			f.beam(Vector3(sx * 13.8, -6.75, -97.0 + i * 3.0), Vector3(0.14, 4.4, 0.12))
+			var bz := -97.0 + i * 3.0
+			if (sx < 0.0 and is_equal_approx(bz, -91.0)) or (sx > 0.0 and is_equal_approx(bz, -67.0)):
+				continue                                    # duct grilles open here
+			f.beam(Vector3(sx * 13.8, -6.75, bz), Vector3(0.14, 4.4, 0.12))
 	# high-bay lights hanging from the hatch covers; one dead, one flickering
 	var bays := [Vector3(-6, 0, -88), Vector3(6, 0, -88), Vector3(-6, 0, -74), Vector3(6, 0, -74), Vector3(0, 0, -64)]
 	for i in bays.size():

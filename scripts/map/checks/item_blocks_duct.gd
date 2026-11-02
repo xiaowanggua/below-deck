@@ -5,7 +5,7 @@ extends MapCheck
 ## itself is an error (a table only warns: there is room to crawl under it); anything else within a
 ## metre in front of it is a warning.
 
-const SKIP_CATS := ["贴花", "灯光", "管线", "特效"]
+const SKIP_CATS := ["贴花", "灯光", "特效"]   # pipes and beams count: a frame in front of a grille blocks it
 const REACH := 0.9          ## how far in front of the grille must stay free
 const TIGHT := 0.4          ## closer than this the grille is covered
 

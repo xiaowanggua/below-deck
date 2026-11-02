@@ -60,6 +60,7 @@ var _rebuild_structure_t := -1.0
 var _hover := {}
 var _mouse := Vector2.ZERO        ## last pointer position over the viewport (from its events)
 var _pointer_in_vp := false       ## the pointer is over the 3D / 2D view (from its events)
+var agent: AgentBridge            ## HTTP bridge for agents (null with --no-agent)
 
 
 func _ready() -> void:
@@ -87,6 +88,11 @@ func _ready() -> void:
 	_open_zone()
 	assets.build()
 	prefab_panel.build()
+	# agent bridge: commands over HTTP on 127.0.0.1 (see scripts/editor/agent/agent_bridge.gd)
+	if not OS.get_cmdline_user_args().has("--no-agent"):
+		agent = AgentBridge.new()
+		agent.name = "AgentBridge"
+		add_child(agent)
 
 
 func _load_tools() -> void:
@@ -784,6 +790,10 @@ func toggle_drawer(page: String) -> void:
 
 # ------------------------------------------------------------------ menus
 
+func _exit_tree() -> void:
+	Playtest.shutdown()
+
+
 func menus() -> Array:
 	return [
 		["文件", [["保存全部", save, "Ctrl+S"], ["重新载入（放弃未保存的改动）", func() -> void:
@@ -798,8 +808,26 @@ func menus() -> Array:
 		["工具", [["布置走廊设施（整个区域）", func() -> void: run_dresser(DresserTypes.get_type("corridor"), []), ""],
 			["布置步道笼灯（整个区域）", func() -> void: run_dresser(DresserTypes.get_type("walkway"), []), ""], [],
 			["从出生点试玩", func() -> void: play(), "F5"], ["从镜头下方试玩", func() -> void: play(true), "Shift+F5"]]],
-		["帮助", [["快捷键", _show_keys, "F1"]]],
+		["帮助", [["快捷键", _show_keys, "F1"], ["Agent 接口…", _show_agent, ""]]],
 	]
+
+
+func _show_agent() -> void:
+	var dlg := AcceptDialog.new()
+	dlg.title = "Agent 接口"
+	var l := Label.new()
+	if agent and agent.is_running():
+		l.text = "\n".join(["运行中：http://127.0.0.1:%d（只接受本机连接，令牌在 .godot/agent_bridge.json）" % agent.port,
+			"%d 个命令：%s" % [agent.commands.size(), ", ".join(agent.commands.keys())],
+			"", "MCP：项目根目录的 .mcp.json 已注册 below-deck-editor（python3 tools/agent/editor_bridge.py mcp）",
+			"命令行：python3 tools/agent/editor_bridge.py call status",
+			"Skill：.claude/skills/below-deck-map-editor/SKILL.md"])
+	else:
+		l.text = "没有运行（用 --no-agent 启动，或端口被占用）"
+	dlg.add_child(l)
+	add_child(dlg)
+	dlg.popup_centered()
+	dlg.confirmed.connect(func() -> void: dlg.queue_free())
 
 
 func _show_keys() -> void:
