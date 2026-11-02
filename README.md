@@ -104,6 +104,10 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 
 **控制台联动**：选中控制台，在「联动」里勾选它操作完成后打开哪些门（包括下一区的入口水密门），视口里用黄色虚线连到这些门；选中门也能勾「由本区控制台打开」。门可以设成「锁着」，只能由控制台打开。不勾任何东西时保持原来的规则（下一区入口 + 所有出口门）。
 
+**门**：类型（普通门 / 水密门 / 门框）、状态（开 / 关 / 半开 / 锁着）、宽度和门叶材质在面板上直接改；"更多设置"里有高度、门槛、门框材质、门叶窗、开门角度、铰链左右、自动回关、需宿主双手打开、门顶灯。水密门锁着时用控制台联动打开。旧地图里的"舱门 / 出口门"类型会在读取时自动换算成这些字段。
+
+**窗和楼梯**：窗可调宽、高、窗台高度（舷窗调半径）；楼梯可调长度、宽度、台阶高和栏杆（两侧 / 单侧 / 没有）。
+
 **门、窗、楼梯、船员**都是独立物体，直接放置并在属性面板改参数；选中船员会显示视野锥（按墙体遮挡画出），可拖动巡逻点，"预览巡逻"让一个圆点按船员步速走一圈。
 
 **渲染**：3D 默认是游戏渲染：游戏的环境、灯光、雾和调色，墙到顶、有天花板，所有楼层都建出来，看到的和游戏里基本一样；打开编辑器时镜头站在出生点。按 Z 切换到编辑光照（明亮平光 + 半高剖切，方便看布局），再按一次切回。游戏渲染太暗时用 [ ] 键（或视图里的「亮度」）提亮暗处，×1 和游戏一样。2D 默认编辑光照。
@@ -113,6 +117,8 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 **预制件**：选中一组物件后点"存为预制件"，以后从预制件页签整组放下；整间房间也可以存，放进大小不同的房间时贴墙的东西会对齐到新墙上。
 
 **随机只用来"生成一次"**：散布笔刷、阵列、随机微调（选中的物件各挪几厘米、转几度）、"工具"菜单里的走廊设施 / 步道笼灯布置、选中空房间时的"按类型自动摆一次"（用房间类型脚本里的摆法），结果都是普通物件和坐标，生成后随意修改，不会再变。
+
+**画到地图外**：「画空间」拖出当前地图范围时会自动扩图：往后画会加行；往前画会在顶部加行并整体下移地图（`row0` 和所有行号一起平移），已有东西的世界位置不变。整个扩图是一步撤销。左右方向船体固定 16 格（32 m），超出船宽的格子会提示并跳过。
 
 **检查**：编辑时自动运行 `scripts/map/checks/` 下的所有检查（物件伸进墙体、挡门、挡住管道口、房间没有门、楼梯落脚点、船员站位等），问题以图钉标在视口里；在状态栏的"问题"抽屉中点击一条即可选中并框住对应物件。
 
@@ -126,12 +132,16 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 
 ## 地图格式
 `maps/zones/<id>.json`：
+- 区域之间的连接由位置决定：`ship.json` 里 `zones` 的顺序 + 每个区域的 `row0` 让相邻区域在整船网格上首尾相接，`entry` 是共用墙上的那扇门。没有"链接字段"。训练关不在船体网格上，用 `exit` 终点标记（`to`）切换区域。
 - `layers`：每层的 `y`（楼板高度）、可选的 `h`（层高）和 `rows`（网格，1 格 = 2 m，行号从 `row0` 往船尾数）。字符：`#` 实心 `C` 走廊 `X` 甲板 `K` 大空间 `.` 走道格栅 `O` 挑空 `v` `@` 爬行管道，小写字母是房间（`rooms` 里以 `"层:字母"` 为键给出类型）。
-- `doors` / `windows` / `stairs`：所在格、朝向和参数；`mouths` 管道口的开口朝向；`console`（可带 `opens`：操作完成后打开的门 id，`"next_entry"` = 下一区入口）、`entry`、`exit`、`spawn`；`crew`（层、格、朝向、模型、动作、可选巡逻点）；`tips` 教学提示。
+- `doors`：所在格、朝向，加 `style`（plain / watertight / frame）、`state`、`needs_hands`、`lamp`，以及 `w`、`h`、`sill`、`leaf`、`frame`、`window`、`open_angle`、`hinge`、`auto_close`（用不到的键就不写）。
+- `windows` / `stairs`：所在格、朝向和参数（窗 `w/h/sill` 或舷窗 `r`；楼梯 `len/w/step/rails`）；`mouths` 管道口的开口朝向；`console`（可带 `opens`：操作完成后打开的门 id，`"next_entry"` = 下一区入口）、`entry`、`exit`（`to` 目标区域、`form` 到达形态、`reset` 重置击杀、`after_unlock`）、`spawn`；`crew`（层、格、朝向、模型、动作、可选巡逻点）；`tips` 教学提示。
+- `crew`：`{id, l, c, off, yaw, model, anim, patrol, seat?, role?, stats?}`；`role` 是自由标记（如 `gate`、`guard`），`stats` 覆盖模型档案里的血量 / 移速等。
 - `items`：每行一个 `{id, type, layer, pos, yaw, seed, p, parent?, anchor?}`。`type` 对应 `scripts/map/items/` 里的脚本，`p` 是该物件的参数（没写的取类型默认值），`seed` 固定该物件自己的随机细节，所以改动别处不会让它变样。
 
 ## 扩展
 - **新物件**：在 `scripts/map/items/<分类>/` 新建一个脚本，`extends ItemType`，在 `_init()` 里填 `id`、`name`、`cat`、`mount`（floor / wall / ceiling / surface）、`params`（默认参数）、`ui`（属性面板字段）、`box`（尺寸，可引用参数名）、`handles`（可拖动的参数），实现 `build(b, pos, yaw, p)`。编辑器素材栏和游戏会自动识别。参考 `items/cargo/barrel.gd`。
+- **新的门行为**：门已经是 `style` + `state` + `needs_hands` 等独立字段；要加新的行为（比如刷卡门），在 `layout.gd` 的 `_doors()` 里按字段建门，并给门节点挂一个组，游戏侧按组处理。
 - **新房间类型**：`scripts/map/rooms/` 新建 `extends RoomType` 的脚本，设 `id`、`name`、`color`、`floor`、`wall`、`door`；可选的 `furnish(rb, f)` 写"按类型自动摆一次"的摆法（`RoomBox` 分配墙面空位，`Furnisher.emit` 产出物件）。变体可以 `extends` 另一个房间脚本再调用 `super()`。
 - **新检查**：`scripts/map/checks/` 新建 `extends MapCheck` 的脚本，`run(ctx)` 返回 `issue(...)` 列表。
 - **新 agent 命令**：`scripts/editor/agent/commands/` 新建 `extends AgentCommand` 的脚本（`id`、`description`、`params`、`run(api, p)`），MCP 工具列表会自动出现。

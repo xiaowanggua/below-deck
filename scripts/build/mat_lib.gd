@@ -69,7 +69,32 @@ const DEFS := {
 	&"ice": {tex = "Ice002", s = 0.6, metal_mul = 0.0, tint = Color(0.75, 0.85, 0.9), desat = 0.7, rough_mul = 0.6, rough_add = 0.1, grime = 0.0},
 }
 
+## Chinese names for the materials the editor lists; anything else shows its id.
+const MATERIAL_LABELS := {
+	"wall_paint": "油漆舱壁", "wall_paint_clean": "干净油漆", "wall_mint": "薄荷绿", "wall_ext": "船壳", "wall_hold": "货舱舱壁",
+	"wall_frost": "结霜舱壁", "floor_paint": "油漆地板", "floor_paint_dry": "油漆地板（干）", "floor_red": "红地板",
+	"floor_frost": "结霜地板", "diamond": "花纹钢板", "diamond_dark": "暗花纹钢板", "deck_ext": "外甲板",
+	"grating": "格栅", "grating_rust": "锈格栅", "roof": "顶板", "ceiling_paint": "漆天花板", "ceiling_hold": "货舱顶",
+	"frame_paint": "结构漆", "plates": "钢板", "plates_dark": "暗钢板", "corrugated": "波纹钢", "rust": "锈蚀钢板",
+	"rust_plates": "锈板", "tiles_white": "白瓷砖", "tiles_checker": "棋盘格瓷砖", "paint_grey": "灰漆", "paint_green": "绿漆",
+	"paint_blue": "蓝漆", "paint_black": "黑漆", "paint_red": "红漆", "paint_yellow": "黄漆", "pipe_paint": "管道漆",
+	"stainless": "不锈钢", "galv": "镀锌钢", "metal_rusty": "锈钢", "wood": "木", "fabric": "布", "leather": "皮革",
+	"rubber": "橡胶", "plastic": "塑料", "cardboard": "纸板", "cardboard_frost": "冻纸箱", "steel_frost": "结霜钢", "ice": "冰",
+}
+
 static var _decks: Array = []
+
+
+## [[id, label], ...] of every material in DEFS, sorted by id (for editor choice fields).
+static func material_options(empty_label := "") -> Array:
+	var out := []
+	if empty_label != "":
+		out.append(["", empty_label])
+	var names := DEFS.keys()
+	names.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	for m: StringName in names:
+		out.append([String(m), MATERIAL_LABELS.get(String(m), String(m))])
+	return out
 
 var _cache := {}
 var _noise: Texture2D

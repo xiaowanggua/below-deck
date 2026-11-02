@@ -69,21 +69,21 @@
 	],
 	"rooms": {"0:a": {"type": "training"}, "0:b": {"type": "training"}, "0:c": {"type": "training"}},
 	"doors": [
-		{"id": "d1", "l": 0, "cell": [7, 5], "dir": [0, 1], "kind": "hatch_open", "w": 1},
-		{"id": "d2", "l": 0, "cell": [7, 7], "dir": [0, -1], "kind": "frame", "w": 1},
-		{"id": "d3", "l": 0, "cell": [7, 12], "dir": [0, 1], "kind": "hatch", "w": 1},
-		{"id": "d4", "l": 0, "cell": [7, 14], "dir": [0, -1], "kind": "frame", "w": 1},
-		{"id": "d5", "l": 0, "cell": [7, 22], "dir": [0, 1], "kind": "exit", "w": 1}
+		{"id": "d1", "l": 0, "cell": [7, 5], "dir": [0, 1], "w": 1, "style": "watertight", "state": "open"},
+		{"id": "d2", "l": 0, "cell": [7, 7], "dir": [0, -1], "w": 1, "style": "frame"},
+		{"id": "d3", "l": 0, "cell": [7, 12], "dir": [0, 1], "w": 1, "style": "watertight", "needs_hands": true, "state": "closed"},
+		{"id": "d4", "l": 0, "cell": [7, 14], "dir": [0, -1], "w": 1, "style": "frame"},
+		{"id": "d5", "l": 0, "cell": [7, 22], "dir": [0, 1], "w": 1, "style": "watertight", "state": "locked", "lamp": "dying"}
 	],
 	"windows": [],
 	"stairs": [{"id": "s1", "l": 0, "cell": [7, 18], "dir": [-1, 0], "len": 3, "w": 1.2}],
-	"console": {"l": 0, "cell": [5, 22], "dir": [0, 1]},
-	"exit": {"l": 0, "cell": [8, 24]},
+	"console": {"l": 0, "cell": [5, 22], "dir": [0, 1], "opens": ["d5"]},
+	"exit": {"l": 0, "cell": [8, 24], "to": "hold", "form": "monster", "reset": true, "after_unlock": true},
 	"spawn": {"l": 0, "cell": [7, 1], "yaw": 180, "off": [0, 0.2]},
 	"crew": [
 		{"id": "c1", "l": 0, "c": [7, 11], "yaw": 90, "model": "bosun", "anim": "Idle_Loop", "patrol": [[4, 11], [10, 11]]},
-		{"id": "c2", "l": 0, "c": [7, 15], "yaw": 0, "model": "deckhand", "anim": "Idle_Loop", "patrol": [[7, 14], [7, 16]], "gate": true},
-		{"id": "c3", "l": 0, "c": [9, 18], "off": [-0.6, 0], "yaw": 90, "model": "engineer", "anim": "Idle_Loop", "patrol": [[9, 18, 0], [4, 18, 1]], "gate": true}
+		{"id": "c2", "l": 0, "c": [7, 15], "yaw": 0, "model": "deckhand", "anim": "Idle_Loop", "patrol": [[7, 14], [7, 16]], "role": "gate"},
+		{"id": "c3", "l": 0, "c": [9, 18], "off": [-0.6, 0], "yaw": 90, "model": "engineer", "anim": "Idle_Loop", "patrol": [[9, 18, 0], [4, 18, 1]], "role": "gate"}
 	],
 	"items": [
 		{"id": "i1", "type": "pipe_run", "layer": 0, "pos": [-1.88, -26.72, -51.35], "yaw": 0, "seed": 188014316, "p": {"pts": [[0, 0, 0], [5.76, 0, 0]], "r": 0.075, "mat": "fabric", "ceil": 0.36, "step": 1.5, "flanges": false, "tint": [0.88, 0.87, 0.82]}},

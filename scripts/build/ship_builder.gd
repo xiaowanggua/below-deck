@@ -236,10 +236,11 @@ func ship_door(pos: Vector3, n: Vector3, o := {}) -> Node3D:
 	k.pop()
 	if o.get("no_leaf", false):
 		return null
+	var db := b.rotated(Vector3.UP, PI) if String(o.get("hinge", "left")) == "right" else b
 	var door: Node3D = ShipDoorScript.new()
 	door.name = "Door_%d" % dyn_root.get_child_count()
-	door.position = pos + b * Vector3(-w * 0.5, 0, depth * 0.5)
-	door.basis = b
+	door.position = pos + db * Vector3(-w * 0.5, 0, depth * 0.5)
+	door.basis = db
 	door.set(&"width", w)
 	door.set(&"height", h)
 	door.set(&"sill", sill)
@@ -247,6 +248,7 @@ func ship_door(pos: Vector3, n: Vector3, o := {}) -> Node3D:
 	door.set(&"leaf_material", o.get("leaf", &"wall_paint_clean"))
 	door.set(&"window", o.get("window", false))
 	door.set(&"open_angle", o.get("open_angle", 100.0))
+	door.set(&"auto_close", o.get("auto_close", false))
 	door.set(&"mats", mats)
 	dyn_root.add_child(door)
 	return door
@@ -256,19 +258,22 @@ func ship_door(pos: Vector3, n: Vector3, o := {}) -> Node3D:
 ## pos = centre of the opening at floor level, n = direction the leaf swings into.
 func plain_door(pos: Vector3, n: Vector3, o := {}) -> Node3D:
 	var w: float = o.get("w", 0.8)
-	var h := 2.0
+	var h: float = o.get("h", 2.0)
 	var depth := 0.34
+	var frame_mat: StringName = o.get("frame", &"frame_paint")
+	var hinge_right := String(o.get("hinge", "left")) == "right"
 	var bs := facing(n)
 	k.push(Transform3D(bs, pos))
 	for sx: float in [-1.0, 1.0]:
-		k.box(&"frame_paint", Vector3(sx * (w * 0.5 + 0.04), h * 0.5, 0), Vector3(0.08, h, depth), Basis.IDENTITY, true)
-	k.box(&"frame_paint", Vector3(0, h + 0.04, 0), Vector3(w + 0.16, 0.08, depth), Basis.IDENTITY, false)
+		k.box(frame_mat, Vector3(sx * (w * 0.5 + 0.04), h * 0.5, 0), Vector3(0.08, h, depth), Basis.IDENTITY, true)
+	k.box(frame_mat, Vector3(0, h + 0.04, 0), Vector3(w + 0.16, 0.08, depth), Basis.IDENTITY, false)
 	k.box(&"stainless", Vector3(0, 0.006, 0), Vector3(w, 0.012, depth), Basis.IDENTITY, false)
 	k.pop()
+	var db := bs.rotated(Vector3.UP, PI) if hinge_right else bs
 	var door: Node3D = ShipDoorScript.new()
 	door.name = "Door_%d" % dyn_root.get_child_count()
-	door.position = pos + bs * Vector3(-w * 0.5, 0, depth * 0.5 - 0.01)
-	door.basis = bs
+	door.position = pos + db * Vector3(-w * 0.5, 0, depth * 0.5 - 0.01)
+	door.basis = db
 	door.set(&"width", w)
 	door.set(&"height", h)
 	door.set(&"sill", 0.0)
@@ -276,6 +281,8 @@ func plain_door(pos: Vector3, n: Vector3, o := {}) -> Node3D:
 	door.set(&"state", o.get("state", "closed"))
 	door.set(&"leaf_material", o.get("leaf", &"wall_paint_clean"))
 	door.set(&"open_angle", o.get("open_angle", 95.0))
+	door.set(&"window", o.get("window", false))
+	door.set(&"auto_close", o.get("auto_close", false))
 	door.set(&"mats", mats)
 	dyn_root.add_child(door)
 	return door

@@ -57,8 +57,14 @@ description: Work with the running 深舱 Below Deck map editor (Godot 4) throug
 - ref：`item:i12`、`crew:c3`、`door:d2`、`window:w1`、`stairs:s1`、`room:1:a`、`cell:1,4,20`、
   `console`、`entry`、`exit`、`spawn`。
 - 关系不存储：物件放在另一个物件顶面就是它的子物件（一起移动），贴墙就跟着那面墙（拉伸房间时）。
+- 区域连接靠位置：`ship.json` 的 `zones` 顺序 + 每个区的 `row0` 让相邻区首尾相接，`entry` 是共用墙上的门；
+  没有链接字段。训练关不在网格上，用 `exit` 标记切换（`to` 目标区、`form` 到达形态、`reset`、`after_unlock`）。
 - 控制台联动：`zone.console.opens` = 门 id 列表，加 `"next_entry"` 表示下一区入口水密门；没有这个
   键时 = 下一区入口 + 所有出口门（`ZoneDefs.console_targets`）。
+- 门：`style`（plain / watertight / frame）、`state`（open / closed / ajar / locked）、`needs_hands`、
+  `lamp`，以及 `w/h/sill/leaf/frame/window/open_angle/hinge/auto_close`。旧文件里的 `kind` 读取时自动换算。
+- 船员：`role` 是自由标记（`gate` 等），`stats` 覆盖 `Crew.PROFILES`（hp、speed、burst、aim…）。
+- 画到地图外会自动扩图（行方向），`ed.ops.extend_grid(cells)` 是底层；左右不超船体 16 格。
 
 ## exec 脚本
 

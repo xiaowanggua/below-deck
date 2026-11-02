@@ -23,8 +23,8 @@ func run(ctx: MapValidator) -> Array:
 		if targets.is_empty():
 			out.append(issue("warn", "控制台什么都不打开", at, {k = "console", id = "console"}, int(con.l)))
 	for d: Dictionary in ctx.z.get("doors", []):
-		var locked: bool = d.get("kind", "") == "exit" or d.get("state", "") == "locked"
+		var locked: bool = d.get("state", "") == "locked"
 		if locked and not (con is Dictionary and targets.has(String(d.get("id", "")))):
 			var p := ZoneDefs.cell_center(ctx.z, int(d.l), d.cell) + Vector3((d.dir as Vector2i).x, 0, (d.dir as Vector2i).y) * ZoneDefs.S * 0.5
-			out.append(issue("warn", "%s %s 是锁着的，但没有控制台打开它" % ["出口门" if d.get("kind", "") == "exit" else "门", d.get("id", "")], p, {k = "door", id = d.get("id", "")}, int(d.l)))
+			out.append(issue("warn", "%s %s 是锁着的，但没有控制台打开它" % ["门", d.get("id", "")], p, {k = "door", id = d.get("id", "")}, int(d.l)))
 	return out

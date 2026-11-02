@@ -9,11 +9,13 @@ extends Node3D
 @export var state := "closed"
 @export var open_angle := 100.0
 @export var window := false
+@export var auto_close := false          ## swings shut by itself a few seconds after being opened
 @export var style := "watertight"       ## watertight (rounded, dogs) or plain
 @export var leaf_material: StringName = &"wall_paint_clean"
 
 var mats: MatLib
 var angle := 0.0
+var _open_t := 0.0
 var target := 0.0
 var _vel := 0.0
 var _body: AnimatableBody3D
@@ -145,6 +147,14 @@ func _play(snd: String, pitch := 1.0) -> void:
 func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
+	if auto_close and state == "open":
+		_open_t += delta
+		if _open_t > 3.0 and target > 5.0:
+			target = 0.0
+			state = "closed"
+			_open_t = 0.0
+	elif state != "open":
+		_open_t = 0.0
 	if state == "ajar":
 		# an unlatched door wanders with the roll of the ship
 		_ajar_phase += delta

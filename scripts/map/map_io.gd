@@ -86,6 +86,7 @@ static func zone_from_json(d: Dictionary) -> Dictionary:
 	for o in d.get("doors", []):
 		var dd: Dictionary = _fixture(o)
 		dd.w = float(dd.get("w", 1.0))
+		_door_from_kind(dd)
 		z.doors.append(dd)
 	for o in d.get("windows", []):
 		z.windows.append(_fixture(o))
@@ -106,6 +107,15 @@ static func zone_from_json(d: Dictionary) -> Dictionary:
 		for q: Array in cr.get("patrol", []):
 			pts.append(Vector3i(int(q[0]), int(q[1]), int(q[2])) if q.size() > 2 else Vector2i(int(q[0]), int(q[1])))
 		cr.patrol = pts
+		# the old tutorial-only `gate` flag is a role now
+		if not cr.has("role") and bool(cr.get("gate", false)):
+			cr.role = "gate"
+		cr.erase("gate")
+		cr.role = String(cr.get("role", ""))
+		if cr.role == "":
+			cr.erase("role")
+		if not (cr.get("stats", {}) as Dictionary) is Dictionary or (cr.get("stats", {}) as Dictionary).is_empty():
+			cr.erase("stats")
 		z.crew.append(cr)
 	for it: Dictionary in d.get("items", []):
 		var o := it.duplicate(true)
@@ -117,6 +127,29 @@ static func zone_from_json(d: Dictionary) -> Dictionary:
 			o.p = {}
 		z.items.append(o)
 	return z
+
+
+## Door files used to carry a `kind` that mixed look, behaviour and initial state (hatch needs the
+## host's hands, exit is locked, hatch_open starts open, frame has no leaf). Those are separate
+## fields now; a kind still in an old file is folded in when it is loaded.
+static func _door_from_kind(d: Dictionary) -> void:
+	var kind := String(d.get("kind", ""))
+	if kind == "":
+		d.erase("kind")
+		return
+	if not d.has("style"):
+		d.style = "frame" if kind == "frame" else "watertight"
+	match kind:
+		"hatch_open":
+			d.state = "open"
+		"hatch":
+			d.needs_hands = true
+			if not d.has("state"):
+				d.state = "closed"
+		"exit":
+			d.state = "locked"
+			d.lamp = "dying"
+	d.erase("kind")
 
 
 static func _cell(v: Vector2i) -> Array:
@@ -186,7 +219,15 @@ static func zone_to_json(z: Dictionary) -> Dictionary:
 						for q in v:
 							pts.append([q.x, q.y, q.z] if q is Vector3i else [q.x, q.y])
 						o.patrol = pts
-				"seat", "gate":
+				"gate":
+					pass                      # replaced by role
+				"role":
+					if String(v) != "":
+						o[k] = v
+				"stats":
+					if v is Dictionary and not (v as Dictionary).is_empty():
+						o[k] = v
+				"seat":
 					if v:
 						o[k] = v
 				_: o[k] = v

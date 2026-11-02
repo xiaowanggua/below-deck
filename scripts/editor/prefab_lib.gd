@@ -93,8 +93,21 @@ func _rel_item(it: Dictionary, origin: Vector3) -> Dictionary:
 
 
 func _rel_crew(c: Dictionary, world: Vector3, origin: Vector3) -> Dictionary:
+	var doc: MapDoc = ed.doc
 	var p := world - origin
-	return {pos = [snappedf(p.x, 0.01), 0, snappedf(p.z, 0.01)], yaw = c.yaw, model = c.model, anim = c.anim}
+	var out := {pos = [snappedf(p.x, 0.01), 0, snappedf(p.z, 0.01)], yaw = c.yaw, model = c.model, anim = c.anim}
+	for k: String in ["role", "seat", "stats"]:
+		if c.has(k):
+			out[k] = (c[k] as Variant).duplicate(true) if c[k] is Dictionary or c[k] is Array else c[k]
+	# patrol points relative to the crew member (so the group can be dropped anywhere)
+	var pts := []
+	for q: Variant in c.get("patrol", []):
+		var ql := int(q.z) if q is Vector3i else int(c.l)
+		var wp := ZoneDefs.cell_center(doc.zone(), ql, Vector2i(q.x, q.y))
+		pts.append([snappedf(wp.x - origin.x, 0.01), snappedf(wp.z - origin.z, 0.01), ql - int(c.l)])
+	if not pts.is_empty():
+		out.patrol = pts
+	return out
 
 
 ## Which room wall the item stands against: {side, t (from the wall's start), inset} or {}.
@@ -126,6 +139,14 @@ func place(data: Dictionary, pos: Vector3, yaw: float, layer: int) -> Array:
 		var cc := g.center(layer, cell)
 		var cr := {id = doc.new_id("c"), l = layer, c = cell, off = Vector2(wp.x - cc.x, wp.z - cc.z), yaw = wrapf(float(c.yaw) + yaw, -180.0, 180.0),
 			model = c.model, anim = c.anim, patrol = []}
+		for k: String in ["role", "seat", "stats"]:
+			if c.has(k):
+				cr[k] = (c[k] as Variant).duplicate(true) if c[k] is Dictionary or c[k] is Array else c[k]
+		for q: Variant in c.get("patrol", []):
+			var pw := pos + b * Vector3(float(q[0]), 0, float(q[1]))
+			var pc := g.cell_of(pw)
+			var dl := int(q[2]) if (q as Array).size() > 2 else 0
+			cr.patrol.append(Vector3i(pc.x, pc.y, layer + dl) if dl != 0 else Vector2i(pc.x, pc.y))
 		doc.zone().crew.append(cr)
 		out.append(EdObj.ref("crew", cr.id))
 	return out

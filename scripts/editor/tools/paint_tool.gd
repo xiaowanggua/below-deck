@@ -93,9 +93,17 @@ func _apply() -> void:
 		return
 	var t: String = BRUSHES[brush][1]
 	ed.doc.begin("画%s" % BRUSHES[brush][0])
+	# painting past the end of the map grows it (fill is solid; the new cells come back)
+	var ext: Dictionary = ed.ops.extend_grid(cells)
+	cells = ext.cells
+	m = z.layers[l].map
+	if int(ext.dropped) > 0:
+		ed.toast("船体宽 16 格：左右超出船宽的 %d 格没有画" % int(ext.dropped))
 	var new_key := ""
 	if t == "room":
-		var start := (m[a.y] as String)[a.x] if a.y >= 0 and a.y < m.size() and a.x >= 0 and a.x < (m[a.y] as String).length() else "#"
+		var start := "#"
+		if a.y >= 0 and a.y < m.size() and a.x >= 0 and a.x < (m[a.y] as String).length():
+			start = (m[a.y] as String)[a.x]
 		if ShipLayout.is_room(start):
 			t = start
 		else:
@@ -111,7 +119,7 @@ func _apply() -> void:
 			var u: String = (m[c.y] as String)[c.x]
 			return u == t or not (ShipLayout.is_room(u) or u == "O"))
 	ed.ops.fill_cells(l, cells, t)
-	ed.doc.commit({structure = true})
+	ed.doc.commit({structure = true, items_all = true})
 	if new_key != "":
 		ed.select([EdObj.ref("room", new_key)])
 		ed.toast("新建%s %d 格：从素材库拖一扇门到它的墙上" % [RoomTypes.get_type(room_type).name, cells.size()])

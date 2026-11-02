@@ -109,7 +109,10 @@ var _retries := 0
 func setup(zi: int, d: Dictionary, pos: Vector3, pts: Array[Vector3]) -> void:
 	zone = zi
 	model_id = d.get("model", "deckhand")
-	prof = PROFILES.get(model_id, PROFILES["engineer"])
+	prof = (PROFILES.get(model_id, PROFILES["engineer"]) as Dictionary).duplicate(true)
+	var over: Variant = d.get("stats")
+	if over is Dictionary:
+		prof.merge(over, true)          # per-crew overrides from the map editor
 	max_hp = float(prof.hp)
 	hp = max_hp
 	home = pos

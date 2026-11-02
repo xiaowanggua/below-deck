@@ -41,21 +41,23 @@ func build() -> void:
 	var q := search.text.strip_edges().to_lower()
 	var groups := []
 	groups.append(["门窗与玩法", [
-		[{kind = "door", door_kind = ""}, "普通门", "door", "door"],
-		[{kind = "door", door_kind = "hatch"}, "舱门（需宿主）", "door:hatch", "door"],
-		[{kind = "door", door_kind = "hatch_open"}, "舱门（常开）", "door:hatch_open", "door"],
-		[{kind = "door", door_kind = "frame"}, "门框", "door:frame", "door"],
-		[{kind = "door", door_kind = "exit"}, "出口门", "door:exit", "door"],
+		[{kind = "door", style = "plain"}, "普通门", "door", "door"],
+		[{kind = "door", style = "watertight"}, "水密门", "door:watertight", "door"],
+		[{kind = "door", style = "watertight", needs_hands = true}, "水密门（需宿主）", "door:hands", "door"],
+		[{kind = "door", style = "watertight", state = "open"}, "水密门（常开）", "door:open", "door"],
+		[{kind = "door", style = "frame"}, "门框", "door:frame", "door"],
+		[{kind = "door", style = "watertight", state = "locked", lamp = "dying"}, "水密门（锁着）", "door:locked", "door"],
 		[{kind = "window", window_kind = "rect"}, "方窗", "window", "window"],
 		[{kind = "window", window_kind = "porthole"}, "舷窗", "window:porthole", "window"],
 		[{kind = "stairs"}, "楼梯", "stairs", "stairs"],
 		[{kind = "console"}, "控制台", "console", "console"],
 		[{kind = "entry"}, "区域入口门", "entry", "door"],
 		[{kind = "spawn"}, "出生点", "spawn", "spawn"],
-		[{kind = "exit"}, "训练关出口", "exit", "exit"]]])
+		[{kind = "exit"}, "关卡终点（切换区域）", "exit", "exit"]]])
 	var crew := []
-	for m in EdObj.MODELS:
-		crew.append([{kind = "crew", model = m, anim = "Idle_Loop"}, EdObj.MODELS[m], "crew:" + m, "person"])
+	var crew_models := EdObj.crew_models()
+	for m: String in crew_models:
+		crew.append([{kind = "crew", model = m, anim = "Idle_Loop"}, crew_models[m], "crew:" + m, "person"])
 	groups.append(["船员", crew])
 	var by_cat := {}
 	for id in ItemTypes.ids():

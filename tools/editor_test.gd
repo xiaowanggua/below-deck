@@ -349,6 +349,14 @@ func _agent_tests(e: MapEditor) -> void:
 
 
 func _hold(code: Key, frames: int) -> void:
+	# keep the pointer over the view so the camera takes the keys
+	var e := get_tree().current_scene as MapEditor
+	var mid := e.vp_container.get_global_rect().get_center()
+	var mm0 := InputEventMouseMotion.new()
+	mm0.position = mid - e.vp_container.get_global_rect().position
+	mm0.global_position = mid
+	Input.parse_input_event(mm0)
+	await _frames(2)
 	var k := InputEventKey.new()
 	k.keycode = code
 	k.physical_keycode = code
@@ -533,6 +541,45 @@ func _run() -> void:
 		e.doc.undo()
 		await _frames(5)
 		_check("links undo", not e.doc.zone().console.has("opens"))
+	# painting past the end of the map grows it; painting before row 0 shifts the map, not the world
+	var l1 := 1
+	var rows0 := (e.doc.zone().layers[l1].map as Array).size()
+	var ext: Dictionary = {}
+	e.doc.begin("extend test")
+	ext = e.ops.extend_grid([Vector2i(2, rows0 + 1), Vector2i(3, rows0 + 1)])
+	e.ops.fill_cells(l1, ext.cells, "C")
+	e.doc.commit({structure = true})
+	var grown: Array = e.doc.zone().layers[l1].map
+	_check("painting beyond the map grows it", grown.size() == rows0 + 2 and (grown[rows0 + 1] as String)[2] == "C",
+		"rows %d -> %d" % [rows0, grown.size()])
+	await _frames(5)
+	e.doc.undo()
+	await _frames(3)
+	_check("growing the map undoes", (e.doc.zone().layers[l1].map as Array).size() == rows0)
+	var dref := EdObj.ref("door", (e.doc.zone().doors as Array)[0].id)
+	var before_pos: Vector3 = EdObj.xform(e.doc, dref).origin
+	var row00: int = int(e.doc.zone().row0)
+	e.doc.begin("prepend test")
+	ext = e.ops.extend_grid([Vector2i(2, -2)])
+	e.doc.commit({structure = true})
+	await _frames(5)
+	var after_pos: Vector3 = EdObj.xform(e.doc, dref).origin
+	_check("prepending rows keeps the world in place", int(e.doc.zone().row0) == row00 - 2 and before_pos.distance_to(after_pos) < 0.01,
+		"row0 %d -> %d, moved %.2f" % [row00, int(e.doc.zone().row0), before_pos.distance_to(after_pos)])
+	e.doc.undo()
+	await _frames(3)
+	_check("prepending undoes", int(e.doc.zone().row0) == row00)
+	# crew: the old gate flag is a free role now; a door's look, state and behaviour are fields
+	e.doc.edit("role test", {crew = true}, func() -> void: (e.doc.zone().crew as Array)[0].role = "guard")
+	_check("crew role is data", String((e.doc.zone().crew as Array)[0].get("role", "")) == "guard")
+	e.doc.undo()
+	e.doc.edit("door style test", {structure = true}, func() -> void:
+		(e.doc.zone().doors as Array)[0].style = "watertight"
+		(e.doc.zone().doors as Array)[0].state = "locked")
+	await _frames(3)
+	_check("door style/state are fields", String(e.doc.zone().doors[0].get("style", "")) == "watertight" and String(e.doc.zone().doors[0].get("state", "")) == "locked")
+	e.doc.undo()
+	await _frames(3)
 	# view toggles: lower decks off hides them, light ranges on draws without trouble
 	e.set_show_below(false)
 	await _frames(5)

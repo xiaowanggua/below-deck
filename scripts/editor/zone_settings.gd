@@ -22,14 +22,33 @@ static func open(ed: Node) -> void:
 	var style := ChoiceField.new("style", "风格", z.get("style", "upper"), [["lower", "下层（货舱 / 机舱的钢板与舱壁）"], ["upper", "上层（生活区的油漆墙面）"]])
 	style.changed.connect(func(_k: String, val: Variant) -> void: doc.edit("区域风格", {structure = true}, func() -> void: doc.zone().style = val))
 	v.add_child(style)
+	# how this zone connects: the ship's order and each zone's row0 place zones side by side
+	var zi := doc.zi
+	var prev_id := ZoneDefs.id_of(zi - 1) if zi > 0 else ""
+	var next_id := ZoneDefs.id_of(zi + 1) if zi + 1 < ZoneDefs.count() else ""
+	var camp_i := ZoneDefs.campaign.find(zi)
+	var camp_next := ZoneDefs.id_of(ZoneDefs.campaign[camp_i + 1]) if camp_i >= 0 and camp_i + 1 < ZoneDefs.campaign.size() else ""
+	var e: Variant = z.get("entry")
+	var conn := ["船体顺序：上一区 %s · 下一区 %s（相邻区的 row0 相接，entry 就是共用墙上的门）" % [prev_id if prev_id != "" else "无", next_id if next_id != "" else "无"]]
+	if zi == ZoneDefs.tutorial:
+		conn.append("训练关不在船体网格上：用“终点”标记切到目标区域")
+	if e is Dictionary:
+		conn.append("入口：格 (%d, %d) 方向 %s；玩家从这里进入本区，身后的门会封死" % [int((e as Dictionary).cell.x), int((e as Dictionary).cell.y) + int(z.get("row0", 0)), str((e as Dictionary).dir)])
+	if camp_next != "":
+		conn.append("战役里本区之后是 %s（控制台的“下一区入口”打开它的 entry）" % camp_next)
+	var cl := Label.new()
+	cl.text = "\n".join(conn)
+	cl.theme_type_variation = &"Muted"
+	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(cl)
 	var flags: Dictionary = z.get("flags", {})
-	var of := ChoiceField.new("open_floor", "大空间地板", flags.get("open_floor", "diamond_dark"), [["diamond_dark", "暗花纹钢板"], ["plates_dark", "暗钢板"], ["diamond", "花纹钢板"], ["grating", "格栅"]])
+	var of := ChoiceField.new("open_floor", "大空间地板", flags.get("open_floor", "diamond_dark"), MatLib.material_options())
 	of.changed.connect(func(_k: String, val: Variant) -> void: doc.edit("大空间地板", {structure = true}, func() -> void:
 		var f: Dictionary = doc.zone().get("flags", {})
 		f.open_floor = val
 		doc.zone().flags = f))
 	v.add_child(of)
-	var ow := ChoiceField.new("open_wall", "大空间墙面", flags.get("open_wall", "wall_paint"), [["wall_paint", "油漆舱壁"], ["wall_hold", "货舱舱壁"], ["wall_paint_clean", "干净油漆"]])
+	var ow := ChoiceField.new("open_wall", "大空间墙面", flags.get("open_wall", "wall_paint"), MatLib.material_options())
 	ow.changed.connect(func(_k: String, val: Variant) -> void: doc.edit("大空间墙面", {structure = true}, func() -> void:
 		var f: Dictionary = doc.zone().get("flags", {})
 		f.open_wall = val

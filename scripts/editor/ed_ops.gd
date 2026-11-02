@@ -344,6 +344,80 @@ func items_on_wall(key: String, side: String) -> Dictionary:
 	return out
 
 
+## Grows the deck grid so the given cells exist: rows before the first or after the last are
+## added (filled solid) to every layer, and when rows are added at the top the whole map shifts
+## down (row0 and every stored row reference) so nothing already placed moves in the world.
+## Columns are the hull's width and are not grown. Returns {cells (kept), dropped}.
+func extend_grid(cells: Array) -> Dictionary:
+	var z := doc().zone()
+	var layers: Array = z.layers
+	var width := 16
+	for ly: Dictionary in layers:
+		if not (ly.map as Array).is_empty():
+			width = maxi(width, ((ly.map as Array)[0] as String).length())
+	var keep := []
+	for c: Vector2i in cells:
+		if c.x >= 0 and c.x < width:
+			keep.append(c)
+	if keep.is_empty():
+		return {cells = [], dropped = cells.size()}
+	var mn := 0
+	var mx := 0
+	for c: Vector2i in keep:
+		mn = mini(mn, c.y)
+		mx = maxi(mx, c.y)
+	var rows_now := 0
+	for ly: Dictionary in layers:
+		rows_now = maxi(rows_now, (ly.map as Array).size())
+	var prepend := maxi(-mn, 0)
+	if prepend > 0:
+		_shift_rows(prepend)
+		mx += prepend
+	var target := maxi(mx + 1, prepend + rows_now if prepend > 0 else mx + 1)
+	for ly: Dictionary in layers:
+		var m: Array = ly.map
+		while m.size() < target:
+			m.append("#".repeat(maxi(((m[0] as String).length() if not m.is_empty() else width), width)))
+		ly.map = m
+	return {cells = keep, dropped = cells.size() - keep.size(), prepended = prepend, rows = target}
+
+
+## Moves every stored row reference down by n and prepends n solid rows to each layer.
+func _shift_rows(n: int) -> void:
+	var z := doc().zone()
+	z.row0 = int(z.row0) - n
+	for ly: Dictionary in z.layers:
+		var m: Array = ly.map
+		var width := ((m[0] as String).length() if not m.is_empty() else 16)
+		var fresh := []
+		for i in n:
+			fresh.append("#".repeat(width))
+		fresh.append_array(m)
+		ly.map = fresh
+	for key in ["doors", "windows", "stairs"]:
+		for o: Dictionary in z.get(key, []):
+			var c: Vector2i = o.cell
+			o.cell = c + Vector2i(0, n)
+	for key in ["console", "entry", "exit"]:
+		if z.get(key) is Dictionary:
+			var o: Dictionary = z[key]
+			o.cell = (o.cell as Vector2i) + Vector2i(0, n)
+	if z.get("spawn") is Dictionary:
+		var sp: Dictionary = z.spawn
+		sp.cell = (sp.cell as Vector2i) + Vector2i(0, n)
+	var mouths := {}
+	for k: String in z.get("mouths", {}):
+		var parts := k.split(",")
+		mouths["%s,%s,%d" % [parts[0], parts[1], int(parts[2]) + n]] = (z.mouths as Dictionary)[k]
+	z.mouths = mouths
+	for c: Dictionary in z.get("crew", []):
+		c.c = (c.c as Vector2i) + Vector2i(0, n)
+		var pts := []
+		for q: Variant in c.get("patrol", []):
+			pts.append(q + Vector3i(0, n, 0) if q is Vector3i else (q as Vector2i) + Vector2i(0, n))
+		c.patrol = pts
+
+
 ## Adds an item of `type` at pos / yaw; returns its ref.
 func add_item(type: String, pos: Vector3, yaw: float, layer: int, p := {}) -> Dictionary:
 	var it := {id = doc().new_id("i"), type = type, layer = layer, pos = pos, yaw = yaw, seed = randi() & 0x7fffffff, p = p.duplicate(true)}

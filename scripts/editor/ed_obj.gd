@@ -8,10 +8,37 @@ const S := ZoneDefs.S
 const T := ZoneDefs.T
 const KIND_NAMES := {item = "物件", crew = "船员", door = "门", window = "窗", stairs = "楼梯", console = "控制台",
 	entry = "区域入口", spawn = "出生点", exit = "出口", room = "房间", cell = "格子"}
-const DOOR_KINDS := {"": "普通门", "hatch_open": "舱门（常开）", "hatch": "舱门（需宿主）", "frame": "门框", "exit": "出口门"}
-const MODELS := {deckhand = "水手", engineer = "轮机员", bosun = "水手长", officer = "大副", sailor_f = "女水手", cook = "厨师"}
-const ANIMS := {Idle_Loop = "站立", Interact = "操作设备", Idle_FoldArms_Loop = "抱臂", Idle_TalkingPhone_Loop = "打电话",
+const DOOR_STYLES := {plain = "普通门", watertight = "水密门", frame = "门框"}
+## Chinese labels for the crew models and animations the game ships with; any other model file in
+## assets/characters/crew_*.glb or animation in the library shows up under its own name.
+const MODEL_NAMES := {deckhand = "水手", engineer = "轮机员", bosun = "水手长", officer = "大副", sailor_f = "女水手", cook = "厨师"}
+const ANIM_NAMES := {Idle_Loop = "站立", Interact = "操作设备", Idle_FoldArms_Loop = "抱臂", Idle_TalkingPhone_Loop = "打电话",
 	Fixing_Kneeling = "跪地维修", Idle_Rail_Loop = "倚栏杆", Sitting_Idle_Loop = "坐着", Sitting_Talking_Loop = "坐着聊天"}
+
+static var _models := {}
+static var _anims := {}
+
+
+## id -> label for every crew model the project has (from the glb files).
+static func crew_models() -> Dictionary:
+	if _models.is_empty():
+		for f in DirAccess.get_files_at("res://assets/characters"):
+			if f.begins_with("crew_") and f.ends_with(".glb"):
+				var id := f.get_basename().trim_prefix("crew_")
+				_models[id] = MODEL_NAMES.get(id, id)
+		for id in MODEL_NAMES:
+			if not _models.has(id):
+				_models[id] = MODEL_NAMES[id]
+	return _models
+
+
+## id -> label for every animation in the crew library (loaded once, cached).
+static func crew_anims() -> Dictionary:
+	if _anims.is_empty():
+		var lib := CrewBody.library()
+		for a: StringName in lib.get_animation_list():
+			_anims[String(a)] = ANIM_NAMES.get(String(a), String(a))
+	return _anims
 
 
 static func ref(k: String, id: String) -> Dictionary:
@@ -175,6 +202,16 @@ static func room_cells(doc: MapDoc, key: String) -> Array:
 	return out
 
 
+## "水密门（锁着）" and the like, from the door's style and state.
+static func door_label(o: Dictionary) -> String:
+	var base: String = DOOR_STYLES.get(String(o.get("style", "plain")), "门")
+	match String(o.get("state", "")):
+		"locked": return base + "（锁着）"
+		"open": return base + "（开着）"
+		"ajar": return base + "（半开）"
+	return base
+
+
 static func label(doc: MapDoc, r: Dictionary) -> String:
 	var o := doc.get_obj(r)
 	match r.k:
@@ -185,8 +222,8 @@ static func label(doc: MapDoc, r: Dictionary) -> String:
 			if o.get("type", "") == "model":
 				return "%s · %s" % [t.name, ItemTypes.params_of(o).get("model", "")]
 			return t.name
-		"crew": return "%s · %s" % [MODELS.get(o.get("model", ""), o.get("model", "")), ANIMS.get(o.get("anim", ""), o.get("anim", ""))]
-		"door": return DOOR_KINDS.get(o.get("kind", ""), "门")
+		"crew": return "%s · %s" % [MODEL_NAMES.get(o.get("model", ""), o.get("model", "")), ANIM_NAMES.get(o.get("anim", ""), o.get("anim", ""))]
+		"door": return door_label(o)
 		"window": return "舷窗" if o.get("kind", "") == "porthole" else "窗"
 		"stairs": return "楼梯 · %d 格" % int(o.get("len", 3))
 		"room":

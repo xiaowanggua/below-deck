@@ -18,6 +18,7 @@ const OPTION_NAMES := {
 var ed: Node
 var box: VBoxContainer
 var _focus_key := ""
+var _more_open := {}              ## folded section title -> open
 
 
 func _init(editor: Node) -> void:
@@ -134,6 +135,51 @@ func _add(v: VBoxContainer, f: EdField, on_change: Callable) -> void:
 			(target as SpinBox).get_line_edit().call_deferred("grab_focus")
 		else:
 			target.call_deferred("grab_focus")
+
+
+## Writes one optional field: empty strings, false booleans and empty values are erased so the map
+## file keeps only what was set; anything else is stored.
+func _set_opt(r: Dictionary, key: String, val: Variant, label: String) -> void:
+	_edit(label, {structure = true}, func() -> void:
+		var o: Dictionary = ed.doc.get_obj(r)
+		var drop: bool = (val is bool and not bool(val)) or (val is String and String(val) == "")
+		if drop:
+			o.erase(key)
+		else:
+			o[key] = val)
+
+
+## Material names for a choice field, from the material library.
+func _materials(empty_label := "") -> Array:
+	return MatLib.material_options(empty_label)
+
+
+## A folded section: a toggle button and its fields (remembered while the editor runs).
+func _more(title := "更多设置") -> VBoxContainer:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", EdTheme.box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, Vector4(14, 4, 14, 8)))
+	if box.get_child_count() > 0:
+		box.add_child(HSeparator.new())
+	box.add_child(pc)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 7)
+	pc.add_child(outer)
+	var open: bool = _more_open.get(title, false)
+	var b := Button.new()
+	b.flat = true
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.theme_type_variation = &"FlatButton"
+	b.text = ("▾ " if open else "▸ ") + title
+	outer.add_child(b)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 7)
+	v.visible = open
+	outer.add_child(v)
+	b.pressed.connect(func() -> void:
+		_more_open[title] = not v.visible
+		v.visible = not v.visible
+		b.text = ("▾ " if v.visible else "▸ ") + title)
+	return v
 
 
 func _link(v: VBoxContainer, icon: String, title: String, sub: String, btn := "", cb := Callable()) -> void:
@@ -308,38 +354,120 @@ func _item(r: Dictionary) -> void:
 func _crew(r: Dictionary) -> void:
 	var doc: MapDoc = ed.doc
 	var c: Dictionary = doc.get_obj(r)
-	_header(EdObj.MODELS.get(c.model, c.model), "%s · %s" % [c.model, EdObj.space_name(doc.zone(), int(c.l), c.c)])
+	var models := EdObj.crew_models()
+	_header(models.get(c.model, c.model), "%s · %s" % [c.model, EdObj.space_name(doc.zone(), int(c.l), c.c)])
 	var v := _section("角色")
-	var models := []
-	for k in EdObj.MODELS:
-		models.append([k, EdObj.MODELS[k]])
-	_add(v, ChoiceField.new("model", "模型", c.model, models), func(_k: String, val: Variant) -> void:
+	var ml := []
+	for k: String in models:
+		ml.append([k, models[k]])
+	_add(v, ChoiceField.new("model", "模型", c.model, ml), func(_k: String, val: Variant) -> void:
 		_edit("换船员模型", {crew = true}, func() -> void: doc.get_obj(r).model = val))
-	var anims := []
-	for a in EdObj.ANIMS:
-		anims.append([a, EdObj.ANIMS[a]])
-	_add(v, ChoiceField.new("anim", "动作", c.anim, anims), func(_k: String, val: Variant) -> void:
+	var anims := EdObj.crew_anims()
+	var al := []
+	if not anims.has(c.anim):
+		al.append([c.anim, c.anim])
+	for a: String in anims:
+		al.append([a, anims[a]])
+	_add(v, ChoiceField.new("anim", "动作", c.anim, al), func(_k: String, val: Variant) -> void:
 		_edit("换动作", {crew = true}, func() -> void: doc.get_obj(r).anim = val))
 	_add(v, NumField.new("yaw", "朝向", float(c.yaw), -180.0, 180.0, 1.0, "°"), func(_k: String, val: Variant) -> void:
 		_edit("船员朝向", {crew = true}, func() -> void: doc.get_obj(r).yaw = val))
+	var layers := _layers()
+	_add(v, ChoiceField.new("l", "楼层", int(c.l), layers), func(_k: String, val: Variant) -> void:
+		_edit("船员楼层", {crew = true}, func() -> void: doc.get_obj(r).l = int(val)))
 	_add(v, BoolField.new("seat", "坐姿", c.get("seat", false), "坐在椅子上（游戏里会摆一把椅子）"), func(_k: String, val: Variant) -> void:
 		_edit("坐姿", {crew = true}, func() -> void: doc.get_obj(r).seat = val))
-	_add(v, BoolField.new("gate", "守门", c.get("gate", false), "训练关：守住舱门"), func(_k: String, val: Variant) -> void:
-		_edit("守门", {crew = true}, func() -> void: doc.get_obj(r).gate = val))
 	var pv := _section("巡逻", "%d 个点 · 循环" % (c.get("patrol", []) as Array).size() if not (c.get("patrol", []) as Array).is_empty() else "原地工作")
 	_note(pv, "选中船员时视口里显示巡逻点，可以直接拖动")
 	var no_patrol := (c.get("patrol", []) as Array).size() < 2
 	_actions(pv, [["画巡逻路线", func() -> void: ed.start_patrol(), &"SoftButton"],
 		["预览巡逻", func() -> void: ed.preview_patrol(c.id), &"Button", no_patrol],
 		["清除巡逻", func() -> void: _edit("清除巡逻", {crew = true}, func() -> void: doc.get_obj(r).patrol = []), &"FlatButton", (c.get("patrol", []) as Array).is_empty()]])
-	var prof: Dictionary = Crew.PROFILES.get(c.model, {})
-	if not prof.is_empty():
-		var iv := _section("档案（crew.gd）")
-		_note(iv, "血量 %d · 连发 %d–%d · 移速 %.1f m/s · 保持距离 %.0f–%.0f m" % [prof.hp, prof.burst[0], prof.burst[1], prof.speed, prof.keep[0], prof.keep[1]])
-	var sv := _section("感知范围")
-	_note(sv, "正前方 ±10° · 5.5 m　两侧 ±60° · 2.6 m　贴身 1.3 m（视口里按墙体遮挡画出）")
+	if not (c.get("patrol", []) as Array).is_empty():
+		var pl := int(c.l)
+		for q: Variant in c.patrol:
+			if q is Vector3i:
+				pl = q.z
+				break
+		_add(pv, ChoiceField.new("patrol_layer", "巡逻所在层", pl, layers), func(_k: String, val: Variant) -> void:
+			_edit("巡逻楼层", {crew = true}, func() -> void:
+				var o: Dictionary = doc.get_obj(r)
+				var pts := []
+				for q: Variant in o.patrol:
+					pts.append(Vector3i(q.x, q.y, int(val)) if int(val) != int(o.l) else Vector2i(q.x, q.y))
+				o.patrol = pts))
+		_note(pv, "所有巡逻点在同一层；要跨层就用多条巡逻路线")
+	# less-used settings, folded away
+	var mv := _more("更多设置")
+	_add(mv, TextField.new("role", "角色 / 标记", c.get("role", ""), "自由文字，如 gate、guard、sniper；游戏按标记处理"), func(_k: String, val: Variant) -> void:
+		_edit("船员角色", {crew = true}, func() -> void:
+			var o: Dictionary = doc.get_obj(r)
+			if String(val).strip_edges() == "":
+				o.erase("role")
+			else:
+				o.role = String(val).strip_edges()))
+	_note(mv, "位置偏移（拖动会同时改格子和偏移；这里只微调格子内位置）")
+	_add(mv, NumField.new("off_x", "X 偏移", float((c.get("off", Vector2.ZERO) as Vector2).x), -0.95, 0.95, 0.05, " m"), func(_k: String, val: Variant) -> void:
+		_edit("船员位置", {crew = true}, func() -> void:
+			var o: Dictionary = doc.get_obj(r)
+			o.off = Vector2(float(val), (o.get("off", Vector2.ZERO) as Vector2).y)))
+	_add(mv, NumField.new("off_z", "Z 偏移", float((c.get("off", Vector2.ZERO) as Vector2).y), -0.95, 0.95, 0.05, " m"), func(_k: String, val: Variant) -> void:
+		_edit("船员位置", {crew = true}, func() -> void:
+			var o: Dictionary = doc.get_obj(r)
+			o.off = Vector2((o.get("off", Vector2.ZERO) as Vector2).x, float(val))))
+	# per-crew numbers over the model profile
+	var eff: Dictionary = (Crew.PROFILES.get(c.model, Crew.PROFILES["engineer"]) as Dictionary).duplicate(true)
+	var overrides := c.get("stats", {}) is Dictionary and not (c.get("stats", {}) as Dictionary).is_empty()
+	if overrides:
+		eff.merge(c.get("stats", {}), true)
+	_add(mv, BoolField.new("stats", "覆盖数值", overrides, "单独调这个人的数值（默认用模型档案）"), func(_k: String, on: Variant) -> void:
+		_edit("船员数值", {crew = true}, func() -> void:
+			var o: Dictionary = doc.get_obj(r)
+			if on:
+				o.stats = {}
+			else:
+				o.erase("stats")))
+	if overrides:
+		_stat_num(mv, r, eff, "hp", "血量", 10.0, 999.0, 5.0)
+		_stat_num(mv, r, eff, "speed", "移速", 0.5, 8.0, 0.1, " m/s")
+		_stat_pair(mv, r, eff, "burst", "连发", 1.0, 12.0, 1.0, true)
+		_stat_num(mv, r, eff, "gap", "射击间隔", 0.03, 1.5, 0.01, " s")
+		_stat_pair(mv, r, eff, "aim", "瞄准", 0.05, 3.0, 0.05, false, " s")
+		_stat_num(mv, r, eff, "dmg", "伤害", 0.2, 5.0, 0.1)
+		_stat_pair(mv, r, eff, "keep", "保持距离", 0.5, 20.0, 0.5, false, " m")
+		_note(mv, "取消“覆盖数值”就回到模型档案")
 	var av := _section("操作")
 	_actions(av, [["复制", func() -> void: ed.duplicate_selection()], ["删除", func() -> void: ed.delete_selection(), &"FlatButton"]])
+
+
+## Layer choices for the open zone.
+func _layers() -> Array:
+	var out := []
+	for i in (ed.doc.zone().layers as Array).size():
+		out.append([i, "L%d · y %.1f" % [i, float(ed.doc.zone().layers[i].y)]])
+	return out
+
+
+func _stat_num(v: VBoxContainer, r: Dictionary, eff: Dictionary, key: String, label: String, lo: float, hi: float, step: float, unit := "") -> void:
+	_add(v, NumField.new("stat_" + key, label, float(eff.get(key, 0.0)), lo, hi, step, unit), func(_k: String, val: Variant) -> void:
+		_set_stat(r, key, val))
+
+
+func _stat_pair(v: VBoxContainer, r: Dictionary, eff: Dictionary, key: String, label: String, lo: float, hi: float, step: float, integer := false, unit := "") -> void:
+	var pair: Array = eff.get(key, [lo, hi])
+	_add(v, NumField.new("stat_" + key + "0", label + " 低", float(pair[0]), lo, hi, step, unit, false, integer), func(_k: String, val: Variant) -> void:
+		_set_stat(r, key, [val, ((ed.doc.get_obj(r).get("stats", {}) as Dictionary).get(key, eff.get(key, [lo, hi])) as Array)[1]]))
+	_add(v, NumField.new("stat_" + key + "1", label + " 高", float(pair[1]), lo, hi, step, unit, false, integer), func(_k: String, val: Variant) -> void:
+		_set_stat(r, key, [((ed.doc.get_obj(r).get("stats", {}) as Dictionary).get(key, eff.get(key, [lo, hi])) as Array)[0], val]))
+
+
+## Writes one override into the crew's `stats` (merged over the model profile by crew.gd).
+func _set_stat(r: Dictionary, key: String, val: Variant) -> void:
+	_edit("船员数值", {crew = true}, func() -> void:
+		var o: Dictionary = ed.doc.get_obj(r)
+		var s: Dictionary = (o.get("stats", {}) as Dictionary).duplicate(true)
+		s[key] = val
+		o.stats = s)
 
 
 # ------------------------------------------------------------------ fixtures
@@ -351,26 +479,64 @@ func _fixture(r: Dictionary) -> void:
 	var v := _section("设置")
 	match r.k:
 		"door":
-			var kinds := []
-			for k in EdObj.DOOR_KINDS:
-				kinds.append([k, EdObj.DOOR_KINDS[k]])
-			_add(v, ChoiceField.new("kind", "类型", o.get("kind", ""), kinds), func(_k: String, val: Variant) -> void:
-				_edit("门的类型", {structure = true}, func() -> void: doc.get_obj(r).kind = val))
-			_add(v, ChoiceField.new("state", "状态", o.get("state", ""), [["", "按房间类型"], ["open", "开着"], ["closed", "关着"], ["ajar", "半开"], ["locked", "锁着（只能由控制台打开）"]]), func(_k: String, val: Variant) -> void:
-				_edit("门的状态", {structure = true}, func() -> void: doc.get_obj(r).state = val))
+			var styles := []
+			for k in EdObj.DOOR_STYLES:
+				styles.append([k, EdObj.DOOR_STYLES[k]])
+			var style := String(o.get("style", "plain"))
+			_add(v, ChoiceField.new("style", "类型", style, styles), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "style", val, "门的类型"))
+			_add(v, ChoiceField.new("state", "状态", String(o.get("state", "")), [["", "按房间类型"], ["open", "开着"], ["closed", "关着"], ["ajar", "半开"], ["locked", "锁着（只能由控制台打开）"]]), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "state", val, "门的状态"))
 			_add(v, NumField.new("w", "宽", float(o.get("w", 1.0)), 0.7, 1.7, 0.05, " m"), func(_k: String, val: Variant) -> void:
-				_edit("门宽", {structure = true}, func() -> void: doc.get_obj(r).w = val))
-			_note(v, "拖动门会吸到最近的墙段上")
+				_set_opt(r, "w", val, "门宽"))
+			_add(v, ChoiceField.new("leaf", "门叶材质", String(o.get("leaf", "")), _materials("按房间类型")), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "leaf", val, "门叶材质"))
+			_note(v, "拖动门会吸到最近的墙段上；锁着的水密门要由控制台联动打开")
 			_door_link(o)
+			var mv := _more("更多设置")
+			_add(mv, NumField.new("h", "高", float(o.get("h", 2.0)), 1.2, 3.2, 0.05, " m"), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "h", val, "门高"))
+			_add(mv, NumField.new("sill", "门槛", float(o.get("sill", 0.0)), 0.0, 0.4, 0.01, " m"), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "sill", val, "门槛高度"))
+			_add(mv, ChoiceField.new("frame", "门框材质", String(o.get("frame", "")), _materials("默认")), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "frame", val, "门框材质"))
+			_add(mv, BoolField.new("window", "门叶有窗", bool(o.get("window", false))), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "window", val, "门叶窗"))
+			_add(mv, NumField.new("open_angle", "开门角度", float(o.get("open_angle", 95.0)), 30.0, 130.0, 5.0, "°"), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "open_angle", val, "开门角度"))
+			_add(mv, ChoiceField.new("hinge", "铰链", String(o.get("hinge", "left")), [["left", "左"], ["right", "右"]]), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "hinge", val, "铰链方向"))
+			_add(mv, BoolField.new("auto_close", "自动回关", bool(o.get("auto_close", false)), "开 3 秒后自己关上"), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "auto_close", val, "自动回关"))
+			_add(mv, BoolField.new("needs_hands", "需宿主双手打开", bool(o.get("needs_hands", false)), "本体打不开（HUD 会指向它）"), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "needs_hands", val, "需宿主打开"))
+			_add(mv, ChoiceField.new("lamp", "门顶灯", String(o.get("lamp", "on" if style == "watertight" else "")), [["", "没有"], ["on", "常亮"], ["dying", "将熄"]]), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "lamp", val, "门顶灯"))
 		"window":
-			_add(v, ChoiceField.new("kind", "类型", o.get("kind", "rect"), [["rect", "方窗"], ["porthole", "舷窗"]]), func(_k: String, val: Variant) -> void:
-				_edit("窗的类型", {structure = true}, func() -> void: doc.get_obj(r).kind = val))
+			var kind := String(o.get("kind", "rect"))
+			_add(v, ChoiceField.new("kind", "类型", kind, [["rect", "方窗"], ["porthole", "舷窗"]]), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "kind", val, "窗的类型"))
+			if kind == "porthole":
+				_add(v, NumField.new("r", "半径", float(o.get("r", 0.2)), 0.1, 0.5, 0.01, " m"), func(_k: String, val: Variant) -> void:
+					_set_opt(r, "r", val, "舷窗半径"))
+			else:
+				_add(v, NumField.new("w", "宽", float(o.get("w", 1.2)), 0.4, 2.4, 0.05, " m"), func(_k: String, val: Variant) -> void:
+					_set_opt(r, "w", val, "窗宽"))
+				_add(v, NumField.new("h", "高", float(o.get("h", 0.7)), 0.3, 1.8, 0.05, " m"), func(_k: String, val: Variant) -> void:
+					_set_opt(r, "h", val, "窗高"))
+			_add(v, NumField.new("sill", "窗台高度", float(o.get("sill", 1.5 if kind == "porthole" else 1.45)), 0.4, 2.4, 0.05, " m"), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "sill", val, "窗台高度"))
 		"stairs":
 			_add(v, NumField.new("len", "长度", int(o.get("len", 3)), 1, 8, 1, " 格", true, true), func(_k: String, val: Variant) -> void:
 				_edit("楼梯长度", {structure = true}, func() -> void: doc.get_obj(r).len = int(val)))
 			_add(v, NumField.new("w", "宽", float(o.get("w", 1.2)), 0.6, 1.8, 0.1, " m", true), func(_k: String, val: Variant) -> void:
 				_edit("楼梯宽", {structure = true}, func() -> void: doc.get_obj(r).w = val))
 			_note(v, "旋转工具每拖四分之一圈换一个方向；顶端要落在上一层的地板上")
+			var mvs := _more("更多设置")
+			_add(mvs, NumField.new("step", "台阶高", float(o.get("step", 0.22)), 0.12, 0.35, 0.01, " m"), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "step", val, "台阶高度"))
+			_add(mvs, ChoiceField.new("rails", "栏杆", String(o.get("rails", "both")), [["both", "两侧"], ["left", "左侧"], ["right", "右侧"], ["none", "没有"]]), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "rails", val, "楼梯栏杆"))
 		"spawn":
 			_add(v, NumField.new("yaw", "朝向", float(o.yaw), -180.0, 180.0, 1.0, "°"), func(_k: String, val: Variant) -> void:
 				_edit("出生朝向", {markers = true}, func() -> void: doc.get_obj(r).yaw = val))
@@ -380,7 +546,19 @@ func _fixture(r: Dictionary) -> void:
 		"entry":
 			_note(v, "从上一区进来的水密门；进来后存档，身后的门封死")
 		"exit":
-			_note(v, "训练关的终点：走到这里黑场进入第一区")
+			_note(v, "走到这里（1.6 m 内）黑场切换区域；目标、到达形态和重置都可以设置")
+			var targets := [["", "下一区（按战役顺序）"]]
+			for i in doc.zones.size():
+				if i != doc.zi:
+					targets.append([doc.ids[i], "%s（%s）" % [doc.zones[i].get("name", doc.ids[i]), doc.ids[i]]])
+			_add(v, ChoiceField.new("to", "通往", String(o.get("to", "")), targets), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "to", val, "终点通往"))
+			_add(v, ChoiceField.new("form", "到达形态", String(o.get("form", "keep")), [["keep", "保持当前形态"], ["monster", "本体（寄生）"]]), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "form", val, "到达形态"))
+			_add(v, BoolField.new("reset", "重置击杀数", bool(o.get("reset", false)), "进入目标区域时击杀数清零"), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "reset", val, "重置击杀数"))
+			_add(v, BoolField.new("after_unlock", "需要先解锁本区控制台", bool(o.get("after_unlock", doc.zone().get("console") is Dictionary))), func(_k: String, val: Variant) -> void:
+				_set_opt(r, "after_unlock", val, "终点解锁条件"))
 	var av := _section("操作")
 	_actions(av, [["删除", func() -> void: ed.delete_selection(), &"FlatButton", r.k == "spawn"]])
 
@@ -398,7 +576,7 @@ func _console_links(con: Dictionary) -> void:
 		opts.append(["next_entry", "下一区（%s）的入口水密门" % ZoneDefs.zone(nz).get("name", ZoneDefs.id_of(nz))])
 	for d: Dictionary in z.get("doors", []):
 		var room := EdObj.space_name(z, int(d.l), d.cell)
-		opts.append([String(d.id), "%s %s · %s" % [EdObj.DOOR_KINDS.get(d.get("kind", ""), "门"), d.id, room]])
+		opts.append([String(d.id), "%s %s · %s" % [EdObj.door_label(d), d.id, room]])
 	for op: Array in opts:
 		var id: String = op[0]
 		_add(lv, BoolField.new("link_" + id, "", targets.has(id), op[1]), func(_k: String, on: Variant) -> void:
@@ -436,8 +614,8 @@ func _door_link(d: Dictionary) -> void:
 				cur.erase(id)
 			doc.zone().console.opens = cur))
 	_actions(lv, [["选中控制台", func() -> void: ed.select([EdObj.ref("console", "console")]), &"Button"]])
-	if d.get("kind", "") == "exit" and not linked:
-		_note(lv, "⚠ 出口门没有控制台打开，会一直锁着")
+	if String(d.get("state", "")) == "locked" and not linked:
+		_note(lv, "⚠ 门锁着，但没有控制台打开它")
 
 
 # ------------------------------------------------------------------ rooms and cells
@@ -455,7 +633,17 @@ func _room(r: Dictionary) -> void:
 		types.append([id, RoomTypes.get_type(id).name])
 	_add(v, ChoiceField.new("type", "类型", room.get("type", "store"), types), func(_k: String, val: Variant) -> void:
 		_edit("房间类型", {structure = true}, func() -> void: doc.get_obj(r).type = val))
-	_note(v, "地板 %s · 墙 %s · 门默认%s%s" % [rt.floor, rt.wall, {"open": "开", "closed": "关", "ajar": "半开"}.get(rt.door, rt.door), " · 靠船壳开舷窗" if rt.portholes else ""])
+	_note(v, "地板 %s · 墙 %s · 门默认%s%s" % [String(room.get("floor", rt.floor)), String(room.get("wall", rt.wall)),
+		{"open": "开", "closed": "关", "ajar": "半开", "locked": "锁着"}.get(String(room.get("door", rt.door)), rt.door), " · 靠船壳开舷窗" if rt.portholes else ""])
+	var mo := _more("覆盖类型的材质与门")
+	_add(mo, ChoiceField.new("floor", "地板", String(room.get("floor", "")), _materials("按类型")), func(_k: String, val: Variant) -> void:
+		_set_opt(r, "floor", val, "房间地板"))
+	_add(mo, ChoiceField.new("wall", "墙面", String(room.get("wall", "")), _materials("按类型")), func(_k: String, val: Variant) -> void:
+		_set_opt(r, "wall", val, "房间墙面"))
+	_add(mo, ChoiceField.new("leaf", "门叶", String(room.get("leaf", "")), _materials("按类型")), func(_k: String, val: Variant) -> void:
+		_set_opt(r, "leaf", val, "房间门叶"))
+	_add(mo, ChoiceField.new("door", "门默认状态", String(room.get("door", "")), [["", "按类型"], ["open", "开着"], ["closed", "关着"], ["ajar", "半开"], ["locked", "锁着"]]), func(_k: String, val: Variant) -> void:
+		_set_opt(r, "door", val, "房间门状态"))
 	_note(v, "拖四边的黄色手柄拉伸，2 m 一格；贴墙的东西跟着各自的墙走")
 	var n := _items_in_room(r.id).size()
 	var cv := _section("内容", "%d 件" % n)

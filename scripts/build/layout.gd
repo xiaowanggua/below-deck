@@ -112,6 +112,23 @@ func room_def(l: int, t: String) -> RoomType:
 	return RoomTypes.get_type(room_type(l, t))
 
 
+## The room's own data (may override the type's finishes).
+func room_data(l: int, t: String) -> Dictionary:
+	return (Z.get("rooms", {}) as Dictionary).get(room_key(l, t), {})
+
+
+## Floor finish: the room's override, else its type's.
+func room_floor(l: int, t: String) -> StringName:
+	var o := String(room_data(l, t).get("floor", ""))
+	return StringName(o) if o != "" else room_def(l, t).floor
+
+
+## Wall finish: the room's override, else its type's.
+func room_wall(l: int, t: String) -> StringName:
+	var o := String(room_data(l, t).get("wall", ""))
+	return StringName(o) if o != "" else room_def(l, t).wall
+
+
 static func edge_key(l: int, a: Vector2i, c: Vector2i) -> String:
 	if a.x > c.x or (a.x == c.x and a.y > c.y):
 		var tmp := a
@@ -142,7 +159,7 @@ func build() -> void:
 	for st: Dictionary in stairs:
 		if int(st.l) > max_layer:
 			continue
-		b.stairs(st.bottom, st.dir3, st.rise, st.w, 0.22, "both", &"diamond", st.run)
+		b.stairs(st.bottom, st.dir3, st.rise, st.w, float(st.get("step", 0.22)), String(st.get("rails", "both")), &"diamond", st.run)
 	k.flush("Z%d_Stairs" % zi)        # before nav collection pauses for the ducts: crew use stairs
 	k.collect_nav = false
 	_ducts()
@@ -232,8 +249,10 @@ func _collect_rooms() -> void:
 					continue
 			var pos := (center(l, rc) + center(l, oc)) * 0.5
 			var n := (center(l, rc) - center(l, oc)).normalized()
-			(r.doors as Array).append({pos = pos, n = n, cell = rc, kind = dd.get("kind", ""), state = dd.get("state", ""),
-				leaf = dd.get("leaf", ""), w = float(dd.get("w", DOOR_W)), id = dd.get("id", "")})
+			var def := {pos = pos, n = n, cell = rc, w = float(dd.get("w", DOOR_W)), id = dd.get("id", "")}
+			for k: Variant in dd:               # style, state, leaf, needs_hands, lamp, h, sill...
+				def[k] = dd[k]
+			(r.doors as Array).append(def)
 			door_edges[edge_key(l, rc, oc)] = true
 
 
@@ -250,7 +269,7 @@ func _collect_stairs() -> void:
 		var bottom := center(l, c) - d3 * S * 0.5
 		var top_cell := c + d * cells
 		stairs.append({l = l, bottom = bottom, dir3 = d3, rise = rise, run = cells * S, cells = cells, cell = c, d = d,
-			w = float(s.get("w", 1.2)), id = s.get("id", "")})
+			w = float(s.get("w", 1.2)), id = s.get("id", ""), step = float(s.get("step", 0.22)), rails = String(s.get("rails", "both"))})
 		no_rail[edge_key(l + 1, top_cell, top_cell - d)] = true
 
 
@@ -298,11 +317,13 @@ func _register_openings() -> void:
 		var c: Vector2i = w.cell
 		var d: Vector2i = w.dir
 		var d3 := Vector3(d.x, 0, d.y)
+		var sill := float(w.get("sill", 1.45))
 		if w.get("kind", "rect") == "porthole":
-			b.porthole(center(l, c) + d3 * S * 0.5 + Vector3(0, 1.5, 0), d3, 0.2, T + 0.1)
+			b.porthole(center(l, c) + d3 * S * 0.5 + Vector3(0, float(w.get("sill", 1.5)), 0), d3, float(w.get("r", 0.2)), T + 0.1)
 		else:
 			var big := float(L[l].y) > 6.0
-			b.window_rect(center(l, c) + d3 * S * 0.5 + Vector3(0, 1.45, 0), d3, 1.5 if big else 1.2, 1.1 if big else 0.7, T + 0.1)
+			b.window_rect(center(l, c) + d3 * S * 0.5 + Vector3(0, sill, 0), d3,
+				float(w.get("w", 1.5 if big else 1.2)), float(w.get("h", 1.1 if big else 0.7)), T + 0.1)
 
 
 func _mouth_dir(l: int, c: Vector2i) -> Vector2i:
@@ -334,14 +355,14 @@ func _floor_mat(l: int, t: String) -> StringName:
 		"C", "X": return &"diamond" if lower else &"floor_paint"
 		"K": return StringName((Z.get("flags", {}) as Dictionary).get("open_floor", "diamond_dark"))
 		".": return &"grating"
-	return room_def(l, t).floor
+	return room_floor(l, t)
 
 
 func wall_mat(l: int, t: String) -> StringName:
 	if t == "K" or t == ".":
 		return StringName((Z.get("flags", {}) as Dictionary).get("open_wall", "wall_paint"))
 	if is_room(t):
-		return room_def(l, t).wall
+		return room_wall(l, t)
 	if not lower:
 		return &"wall_paint_clean"
 	return &"wall_paint"
@@ -680,19 +701,43 @@ func _doors() -> void:
 			continue
 		var rt := RoomTypes.get_type(r.type)
 		for dr: Dictionary in r.doors:
-			if dr.kind != "":
-				_hatch(dr)
-				continue
-			var state: String = dr.state if dr.state != "" else rt.door
-			var leaf := StringName(dr.leaf) if dr.leaf != "" else rt.leaf
-			_tag_door(b.plain_door(dr.pos, dr.n, {state = state, leaf = leaf, w = dr.w}), dr)
+			var style := String(dr.get("style", "plain"))
+			if style == "":
+				style = "plain"
+			var type_door: String = String(room_data(int(r.layer), String(r.letter)).get("door", ""))
+			var type_leaf := StringName(String(room_data(int(r.layer), String(r.letter)).get("leaf", ""))) if String(room_data(int(r.layer), String(r.letter)).get("leaf", "")) != "" else rt.leaf
+			var state: String = String(dr.get("state", "")) if String(dr.get("state", "")) != "" else ("closed" if style != "plain" else (type_door if type_door != "" else rt.door))
+			var leaf := StringName(dr.get("leaf", "")) if String(dr.get("leaf", "")) != "" else (type_leaf if style == "plain" else &"paint_grey")
+			var frame_mat := StringName(dr.get("frame", "")) if String(dr.get("frame", "")) != "" else &"frame_paint"
+			var h := float(dr.get("h", 2.0 if style == "plain" else DOOR_H + 0.05))
+			var o := {w = float(dr.get("w", DOOR_W)), h = h, state = state, leaf = leaf, frame = frame_mat,
+				sill = float(dr.get("sill", 0.0 if style == "plain" else 0.1)),
+				window = bool(dr.get("window", false)),
+				open_angle = float(dr.get("open_angle", 95.0 if style == "plain" else 100.0)),
+				hinge = String(dr.get("hinge", "left")), auto_close = bool(dr.get("auto_close", false))}
+			var door: Node3D
+			if style == "frame":
+				o.no_leaf = true
+				b.ship_door(dr.pos, dr.n, o)
+			elif style == "watertight":
+				door = b.ship_door(dr.pos, dr.n, o)
+			else:
+				door = b.plain_door(dr.pos, dr.n, o)
+			_tag_door(door, dr)
+			if door and bool(dr.get("needs_hands", false)):
+				door.add_to_group(&"hands_hatch")
+			# a caged lamp over a watertight door on the room side
+			if style == "watertight":
+				var lamp := String(dr.get("lamp", "on"))
+				if lamp != "":
+					b.cage_lamp((dr.pos as Vector3) + (dr.n as Vector3) * (T * 0.5 + 0.02) + Vector3(0, h + 0.42, 0), dr.n, LIGHT, 1.0, 5.0, false, lamp)
 	var e = Z.get("entry")
 	if e != null:
 		var d: Vector2i = e.dir
-		var door := b.ship_door(_entry_pos(zi), -Vector3(d.x, 0, d.y), {w = DOOR_W, h = DOOR_H + 0.05, sill = 0.1, state = "locked", leaf = &"paint_grey", frame = &"frame_paint"})
-		if door:
-			door.add_to_group(&"bulkhead")
-			door.set_meta(&"zone", zi)
+		var door2 := b.ship_door(_entry_pos(zi), -Vector3(d.x, 0, d.y), {w = DOOR_W, h = DOOR_H + 0.05, sill = 0.1, state = "locked", leaf = &"paint_grey", frame = &"frame_paint"})
+		if door2:
+			door2.add_to_group(&"bulkhead")
+			door2.set_meta(&"zone", zi)
 	# the way on into a zone that isn't played: a bulkhead that stays sealed
 	var nz := ZoneDefs.next_physical(zi)
 	if nz >= 0 and not ZoneDefs.is_playable(nz):
@@ -704,22 +749,6 @@ func _doors() -> void:
 				sealed.add_to_group(&"sealed")
 			var into := Vector3(nd.x, 0, nd.y)          # from the sealed side back towards us
 			b.cage_lamp(_entry_pos(nz) + into * 0.16 + Vector3(0, 2.35, 0), into, LIGHT, 1.4, 6.0, true, "dying")
-
-
-## Watertight door named in the zone's `doors` list: hatch_open, hatch (needs hands), frame (no leaf),
-## exit (locked until the Director opens it).
-func _hatch(dr: Dictionary) -> void:
-	var state: String = {"hatch_open": "open", "hatch": "closed", "frame": "", "exit": "locked"}.get(dr.kind, "closed")
-	var o := {w = float(dr.get("w", DOOR_W)), h = DOOR_H + 0.05, sill = 0.1, state = state, leaf = &"paint_grey", frame = &"frame_paint", no_leaf = state == ""}
-	var door := b.ship_door(dr.pos, dr.n, o)
-	_tag_door(door, dr)
-	if door and dr.kind == "exit":
-		door.add_to_group(&"zone_exit")
-	if door and dr.kind == "hatch":
-		door.add_to_group(&"hands_hatch")
-	if dr.kind != "frame":
-		# a caged lamp over the hatch on the room side
-		b.cage_lamp((dr.pos as Vector3) + (dr.n as Vector3) * (T * 0.5 + 0.02) + Vector3(0, DOOR_H + 0.42, 0), dr.n, LIGHT, 1.0, 5.0, false, "dying" if dr.kind == "exit" else "on")
 
 
 ## Built doors carry their map id so a console can find the ones it opens.

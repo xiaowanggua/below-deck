@@ -101,11 +101,20 @@ func _run() -> void:
 	_shot("host")
 	# the hatch to room c needs hands
 	var hatch: Node3D = null
-	for n in get_tree().get_nodes_in_group(&"interactable"):
-		var dn := n as Node3D
-		if dn.get(&"style") == "watertight" and absf(dn.global_position.z + 74.0) < 1.0 and dn.global_position.y < -20.0:
-			hatch = dn
-	_check("room b hatch found closed", hatch != null and hatch.get(&"state") == "closed")
+	for i in 40:                      # the deck may still be finishing its build
+		for n in get_tree().get_nodes_in_group(&"interactable"):
+			var dn := n as Node3D
+			if dn.get(&"style") == "watertight" and absf(dn.global_position.z + 74.0) < 1.0 and dn.global_position.y < -20.0:
+				hatch = dn
+		if hatch != null:
+			break
+		await _wait(0.05)
+	var near_doors := []
+	for n2 in get_tree().get_nodes_in_group(&"interactable"):
+		var d2 := n2 as Node3D
+		if d2.get(&"style") == "watertight" and d2.global_position.y < -20.0:
+			near_doors.append("%s z=%.1f %s" % [d2.name, d2.global_position.z, d2.get(&"state")])
+	_check("room b hatch found closed", hatch != null and hatch.get(&"state") == "closed", str(near_doors))
 	if hatch:
 		var front := Vector3(-1.0, -29.95, -75.3)
 		p.call(&"teleport", front, 180.0, -5.0)
@@ -116,7 +125,7 @@ func _run() -> void:
 	# room c: strike each gate crew from behind
 	var gates := []
 	for c in _crew():
-		if (c as Crew).has_meta(&"gate"):
+		if (c as Crew).has_meta(&"role") and String(c.get_meta(&"role")) == "gate":
 			gates.append(c)
 	_check("two gate crew", gates.size() == 2)
 	p.call(&"teleport", Vector3(-1.0, -29.95, -71.0), 180.0, 0.0)

@@ -140,7 +140,9 @@ func _place() -> void:
 			var e: Dictionary = _at.edge
 			var o := {id = ed.doc.new_id("d" if what.kind == "door" else "w"), l = l, cell = e.c, dir = e.d}
 			if what.kind == "door":
-				o.kind = what.get("door_kind", "")
+				for k: String in ["style", "state", "needs_hands", "lamp", "h", "sill", "leaf"]:
+					if what.has(k):
+						o[k] = what[k]
 				o.w = 1.0
 				var t := g.ch(l, e.c)
 				var u := g.ch(l, e.c + e.d)

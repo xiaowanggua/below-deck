@@ -146,41 +146,62 @@ func _tutorial_tick() -> void:
 		if unlocked.get(cur, false):
 			_exit_open = true          # console_unlocked opened the doors and set the objective
 			tip.emit(["舱门已开启，穿过高亮的舱门"])
-	var ex: Dictionary = z.exit
-	var ep := ZoneDefs.cell_center(z, ex.l, ex.cell)
-	if _exit_open and not _leaving and Vector2(p.x - ep.x, p.z - ep.z).length() < 1.6 and absf(p.y - ep.y) < 1.5:
-		_finish_tutorial()
+	_exit_tick()
+
+
+## The zone's exit marker: walk into it (once the zone allows leaving) and the level changes —
+## fade, load the target zone, put the player down at its spawn point. The tutorial leaves for the
+## hold as the parasite with a fresh kill count; the settings live in the zone's `exit` data.
+func _exit_tick() -> void:
+	if _leaving:
+		return
+	var z: Dictionary = ZoneDefs.zone(cur)
+	var ex: Variant = z.get("exit")
+	if not ex is Dictionary:
+		return
+	var need_unlock: bool = bool((ex as Dictionary).get("after_unlock", z.get("console") is Dictionary))
+	if need_unlock and not unlocked.get(cur, false):
+		return
+	var ep := ZoneDefs.cell_center(z, int(ex.l), ex.cell)
+	var p := player.global_position
+	if Vector2(p.x - ep.x, p.z - ep.z).length() < 1.6 and absf(p.y - ep.y) < 1.5:
+		_transition(ex)
 
 
 ## Fade out of the training deck and wake up in the hold as the parasite.
-func _finish_tutorial() -> void:
+func _transition(ex: Dictionary) -> void:
 	_leaving = true
 	_set_objective(Vector3.ZERO, false, false)
 	_set_state("loading")
 	var t0 := Time.get_ticks_msec()
 	await get_tree().create_timer(1.8).timeout
-	var first := next_zone(ZoneDefs.tutorial)
-	while not ship.zone_ready(first) and Time.get_ticks_msec() - t0 < 30000:
+	var target := ZoneDefs.index_of(String(ex.get("to", "")))
+	if target < 0:
+		target = next_zone(cur)
+	while not ship.zone_ready(target) and Time.get_ticks_msec() - t0 < 30000:
 		await get_tree().process_frame
-	if not _crew.has(first):
-		_spawn_zone(first, 0)
-	var tz := ZoneDefs.tutorial
-	for c in _crew.get(tz, []):
+	if not _crew.has(target):
+		_spawn_zone(target, 0)
+	var from := cur
+	for c in _crew.get(from, []):
 		if is_instance_valid(c):
 			(c as Node).queue_free()
-	_crew.erase(tz)
+	_crew.erase(from)
 	for f in fx_root.get_children():
 		f.queue_free()
-	ship.unload_zone(tz)
-	cur = first
-	killed = 0
-	var sp := spawn_point(first)
-	player.call(&"restore", {form = "monster"}, sp.origin, rad_to_deg(sp.basis.get_euler().y))
-	checkpoint = {zone = first, snap = player.call(&"snapshot"), carried = 0, killed = 0}
+	ship.unload_zone(from)
+	cur = target
+	if bool(ex.get("reset", false)):
+		killed = 0
+	var sp := spawn_point(target)
+	var form := String(ex.get("form", "keep"))
+	var snap: Dictionary = player.call(&"snapshot") if form == "keep" else {form = form}
+	player.call(&"restore", snap, sp.origin, rad_to_deg(sp.basis.get_euler().y))
+	checkpoint = {zone = target, snap = player.call(&"snapshot"), carried = 0, killed = killed}
 	_leaving = false
 	_set_state("play")
-	zone_entered.emit(first)
-	_prepare(next_zone(first))
+	zone_entered.emit(target)
+	_prepare(next_zone(target))
 
 
 func _set_state(s: String) -> void:
@@ -252,8 +273,9 @@ func _spawn_crew(zi: int, d: Dictionary) -> Crew:
 	var cr := Crew.new()
 	cr.name = "Crew_%d_%d" % [zi, crew_root.get_child_count()]
 	cr.setup(zi, d, pos, pts)
-	if d.get("gate", false):
-		cr.set_meta(&"gate", true)
+	var role := String(d.get("role", "gate" if d.get("gate", false) else ""))
+	if role != "":
+		cr.set_meta(&"role", role)
 	crew_root.add_child(cr)
 	cr.died.connect(_on_crew_died)
 	return cr
@@ -515,6 +537,7 @@ func _process(delta: float) -> void:
 		var z := zone_at(player.global_position)
 		if z >= 0 and z == next_zone(cur) and ship.zones.has(z):
 			_enter_zone(z)
+		_exit_tick()
 		if _sealing >= 0:
 			_seal_behind()
 	elif state == "fail":

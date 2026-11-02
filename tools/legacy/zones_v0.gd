@@ -455,9 +455,9 @@ const ZONES := [
 		crew = [
 			{l = 0, c = Vector2i(7, 11), yaw = 90.0, anim = "Idle_Loop", model = "bosun",
 				patrol = [Vector2i(4, 11), Vector2i(10, 11)]},
-			{l = 0, c = Vector2i(7, 15), yaw = 0.0, anim = "Idle_Loop", model = "deckhand", gate = true,
+			{l = 0, c = Vector2i(7, 15), yaw = 0.0, anim = "Idle_Loop", model = "deckhand", role = "gate",
 				patrol = [Vector2i(7, 14), Vector2i(7, 16)]},
-			{l = 0, c = Vector2i(9, 18), off = Vector2(-0.6, 0.0), yaw = 90.0, anim = "Idle_Loop", model = "engineer", gate = true,
+			{l = 0, c = Vector2i(9, 18), off = Vector2(-0.6, 0.0), yaw = 90.0, anim = "Idle_Loop", model = "engineer", role = "gate",
 				patrol = [Vector3i(9, 18, 0), Vector3i(4, 18, 1)]},
 		],
 	},
