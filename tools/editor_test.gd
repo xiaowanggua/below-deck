@@ -401,6 +401,48 @@ func _agent_tests(e: MapEditor) -> void:
 	_check("agent unknown command", not u.ok)
 
 
+## Drag with Shift held: moves the selection vertically instead of along the floor.
+func _shift_drag(a: Vector2, b2: Vector2) -> void:
+	var sk := InputEventKey.new()
+	sk.keycode = KEY_SHIFT
+	sk.physical_keycode = KEY_SHIFT
+	sk.pressed = true
+	Input.parse_input_event(sk)
+	await _frames(2)
+	var m := InputEventMouseMotion.new()
+	m.position = a
+	m.global_position = a
+	Input.parse_input_event(m)
+	await _frames(2)
+	var b := InputEventMouseButton.new()
+	b.button_index = MOUSE_BUTTON_LEFT
+	b.pressed = true
+	b.position = a
+	b.global_position = a
+	b.shift_pressed = true
+	Input.parse_input_event(b)
+	await _frames(2)
+	for i in 10:
+		var mm := InputEventMouseMotion.new()
+		mm.position = a.lerp(b2, (i + 1) / 10.0)
+		mm.global_position = mm.position
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		mm.relative = (b2 - a) / 10.0
+		Input.parse_input_event(mm)
+		await _frames(1)
+	var u := InputEventMouseButton.new()
+	u.button_index = MOUSE_BUTTON_LEFT
+	u.pressed = false
+	u.position = b2
+	u.global_position = b2
+	Input.parse_input_event(u)
+	await _frames(2)
+	var su := sk.duplicate()
+	su.pressed = false
+	Input.parse_input_event(su)
+	await _frames(3)
+
+
 func _hold(code: Key, frames: int) -> void:
 	# keep the pointer over the view so the camera takes the keys
 	var e := get_tree().current_scene as MapEditor
@@ -633,6 +675,37 @@ func _run() -> void:
 	_check("door style/state are fields", String(e.doc.zone().doors[0].get("style", "")) == "watertight" and String(e.doc.zone().doors[0].get("state", "")) == "locked")
 	e.doc.undo()
 	await _frames(3)
+	# height: the snap toggle decides whether a ceiling item is pulled to the deckhead
+	e.set_layer(0)
+	var hbox := AABB(Vector3(-0.5, 0, -0.5), Vector3(1, 1, 1))
+	e.snap.mount_on = true
+	var rh: Dictionary = e.snap.item(Vector3(0, -9.0, -60), 0.0, hbox, 0, "ceiling", [])
+	var top: float = e.preview.grid.layer_top(0)
+	e.snap.mount_on = false
+	var rf: Dictionary = e.snap.item(Vector3(0, -9.0, -60), 0.0, hbox, 0, "ceiling", [])
+	e.snap.mount_on = true
+	_check("height snap lifts ceiling items", absf(float(rh.pos.y) - (top - 0.02)) < 0.05, "y=%.2f top=%.2f" % [rh.pos.y, top])
+	_check("height snap off keeps the height", absf(float(rf.pos.y) + 9.0) < 0.01, "y=%.2f" % rf.pos.y)
+	# Shift+drag lifts a selected ceiling light
+	var flu := {}
+	for it2: Dictionary in e.doc.zone().items:
+		if it2.type == "fluoro" and int(it2.layer) == 1:
+			flu = it2
+			break
+	if not flu.is_empty():
+		e.set_layer(1)
+		e.select([EdObj.ref("item", flu.id)])
+		e.focus_selection()
+		await _frames(25)
+		var y0: float = (flu.pos as Vector3).y
+		var sp: Vector2 = e.vp_container.get_global_rect().position + e.rig.unproject((flu.pos as Vector3) + Vector3(0, -0.08, 0))
+		await _shift_drag(sp, sp + Vector2(0, -90))
+		await _frames(5)
+		var y1: float = (e.doc.find_item(flu.id).pos as Vector3).y
+		_check("Shift+drag changes height", absf(y1 - y0) > 0.3, "%.2f -> %.2f" % [y0, y1])
+		e.doc.undo()
+		await _frames(3)
+		e.set_layer(0)
 	# view toggles: lower decks off hides them, light ranges on draws without trouble
 	e.set_show_below(false)
 	await _frames(5)

@@ -11,6 +11,7 @@ var step := 0.5
 var surface_on := true
 var object_on := true
 var wall_on := true
+var mount_on := true            ## ceiling lights snap to the deckhead, wall plates to their height
 var angle := 15.0
 var suspended := false          ## Ctrl held: everything off
 var guides: Array = []          ## [[a, b], ...] alignment lines from the last snap, world space
@@ -74,7 +75,7 @@ func item(pos: Vector3, yaw: float, box: AABB, layer: int, mount: String, exclud
 			if top > floor_y + 0.01:
 				pos.y = top
 				note = "放在物体顶面"
-	elif mount == "ceiling":
+	elif mount == "ceiling" and mount_on:
 		if pos.y < floor_y + 0.5:
 			pos.y = grid.layer_top(layer) - 0.02
 	return {pos = pos, yaw = yaw}

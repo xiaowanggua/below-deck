@@ -12,7 +12,7 @@ func _init() -> void:
 	icon = "select"
 	key = KEY_V
 	order = 0
-	hint = "点击选择 · Shift 多选 · 拖动移动 · 拖黄色手柄改尺寸 · Ctrl 暂停吸附 · Del 删除 · Ctrl+D 复制"
+	hint = "点击选择 · Shift 多选 · 拖动移动 · Shift+拖动已选物件 上下调高度 · 拖黄色手柄改尺寸 · Ctrl 暂停吸附 · Del 删除 · Ctrl+D 复制"
 
 
 func deactivate() -> void:
@@ -46,7 +46,10 @@ func _press(mb: InputEventMouseButton) -> void:
 		_drag = {mode = "pending_space", start = mb.position, hit = hit, shift = mb.shift_pressed}
 		return
 	if mb.shift_pressed:
-		ed.toggle_select(r)
+		if ed.is_selected(r):
+			_drag = {mode = "pending_move", start = mb.position, hit = hit, shift = true}
+		else:
+			ed.toggle_select(r)
 		return
 	if not ed.is_selected(r):
 		ed.select([r])
@@ -83,6 +86,9 @@ func _release(_mb: InputEventMouseButton) -> void:
 				ed.toggle_select(r)
 			else:
 				ed.select([r])
+		"pending_move":
+			if _drag.get("shift", false) and not (_drag.hit as Dictionary).is_empty():
+				ed.toggle_select((_drag.hit as Dictionary).ref)      # a Shift click without dragging
 		"box":
 			_finish_box()
 		"move", "handle", "room", "waypoint":
@@ -106,6 +112,7 @@ func _start_move() -> void:
 	_drag.anchor = anchor
 	_drag.origs = ed.ops.snapshot(refs)
 	_drag.plane_y = a0.y
+	_drag.y0 = a0.y
 	var p0: Variant = ed.rig.on_plane(_drag.start, a0.y)
 	_drag.offset = a0 - (p0 if p0 != null else hit_p)
 	var what := {}
@@ -138,6 +145,12 @@ func _update_move() -> void:
 		target.y = (orig.pos as Vector3).y
 		var sn: Dictionary = ed.snap.item(target, float(orig.get("yaw", 0.0)), box, int(it.get("layer", 0)), t.mount if t else "floor", exclude)
 		target = sn.pos
+		# Shift + drag lifts or lowers the selection, whatever its mount
+		if Input.is_key_pressed(KEY_SHIFT):
+			var rise: float = (_drag.start.y - mouse().y) * 0.012
+			var y := float(_drag.y0) + rise
+			y = snappedf(y, 0.01 if ed.snap.suspended else (ed.snap.step if ed.snap.grid_on else 0.05))
+			target.y = y
 		if t and t.mount == "wall" and (_drag.refs as Array).size() == 1:
 			yaw = sn.yaw
 	elif anchor.k in ["crew", "spawn"]:
@@ -147,7 +160,10 @@ func _update_move() -> void:
 	ed.ops.move_group(_drag.refs, _drag.origs, anchor, target, yaw)
 	ed.live_update(_drag.what)
 	var a = ed.ops.anchor_of(anchor)
-	ed.readout = {text = "%.2f, %.2f" % [a.x, a.z] + ("  " + ed.snap.note if ed.snap.note != "" else ""), at = a}
+	var txt := "%.2f, %.2f" % [a.x, a.z]
+	if Input.is_key_pressed(KEY_SHIFT):
+		txt += "  高 %.2f" % a.y
+	ed.readout = {text = txt + ("  " + ed.snap.note if ed.snap.note != "" else ""), at = a}
 
 
 # ------------------------------------------------------------------ handles

@@ -840,6 +840,7 @@ func _show_keys() -> void:
 		"　滚轮 前进后退（按住右键时调飞行速度）　中键 平移　Alt+左键 绕视图中心旋转",
 		"Tab 3D / 2D　PageUp / PageDown 换楼层　F 框住选中　Z 游戏渲染 / 编辑光照　[ ] 游戏渲染亮度　G 网格",
 		"Ctrl+Z 撤销　Ctrl+Shift+Z 重做　Ctrl+S 保存　Ctrl+D 复制　Del 删除",
+		"Shift+拖动 上下调高度（墙挂、吊顶的灯也能改）　吸附菜单里的「高度」关掉后吊顶灯不再贴顶",
 		"方向键 微调（Alt 细调）　按住 Ctrl 暂停吸附　放置时 R 旋转 90°、Shift 连续放",
 		"F5 试玩　Shift+F5 从镜头下方试玩"])
 	dlg.add_child(l)

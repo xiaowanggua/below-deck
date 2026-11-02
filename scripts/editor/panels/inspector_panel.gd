@@ -332,7 +332,7 @@ func _item(r: Dictionary) -> void:
 					pp[k] = value
 					o.p = pp))
 	# transform
-	var tv := _section("位置与朝向")
+	var tv := _section("位置与朝向", "Y 就是高度；选中后 Shift+拖动可以上下移动")
 	_add(tv, VecField.new("pos", "位置", it.pos), func(_k: String, value: Variant) -> void:
 		_edit("移动 %s" % EdObj.label(doc, r), {items = [it.id]}, func() -> void: doc.get_obj(r).pos = value))
 	_add(tv, NumField.new("yaw", "朝向", float(it.get("yaw", 0.0)), -180.0, 180.0, 1.0, "°"), func(_k: String, value: Variant) -> void:

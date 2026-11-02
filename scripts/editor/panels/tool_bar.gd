@@ -131,7 +131,8 @@ func _open_snap() -> void:
 		title.theme_type_variation = &"Section"
 		v.add_child(title)
 		var rows := [["grid_on", "网格", "结构固定 2 m，物件按步长"], ["surface_on", "表面", "放到地面或其他物件顶面"],
-			["object_on", "物体", "边缘对齐，放上去即挂接"], ["wall_on", "墙", "贴墙并朝外，记住贴哪面墙"]]
+			["object_on", "物体", "边缘对齐，放上去即挂接"], ["wall_on", "墙", "贴墙并朝外，记住贴哪面墙"],
+			["mount_on", "高度", "灯贴天花板、墙板贴标准高度；关掉后高度自由（Shift+拖动上下调）"]]
 		for r: Array in rows:
 			var cb := CheckBox.new()
 			cb.text = "%s　%s" % [r[1], r[2]]

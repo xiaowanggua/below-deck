@@ -84,9 +84,9 @@ func _update(screen: Vector2) -> void:
 			if box.size == Vector3.ZERO and _ghost:
 				box = ShipBuilder._aabb_of(_ghost)
 			var mount := t.mount if t else "floor"
-			if mount == "ceiling":
+			if mount == "ceiling" and ed.snap.mount_on:
 				q.y = g.layer_top(l) - 0.02
-			elif mount == "wall" and t and t.center:
+			elif mount == "wall" and t and t.center and ed.snap.mount_on:
 				q.y = g.layer_y(l) + 1.5
 			var sn: Dictionary = ed.snap.item(q, yaw, box, l, mount, [])
 			_at = {pos = sn.pos, yaw = sn.yaw, valid = true}
