@@ -127,8 +127,8 @@ scripts and maps/*.json written on disk by itself within about 1.5 s. If a chang
 (scripts/build), the editor's own UI / tools, shaders, scenes, new models or project settings, RESTART
 is required: tell the user first, wait for approval and for them to save, then quit and launch.
 Use editor_exec to run GDScript inside the editor (body of func run(api, ed)), editor_validate to run
-the map checks, editor_reload after writing item / room scripts under scripts/map/. See the skill
-.claude/skills/below-deck-map-editor/SKILL.md for the data model and recipes."""
+the map checks, editor_reload after writing item / room scripts under scripts/map/. The project guide AGENTS.md
+(game overview, map format, editor commands, restart rules) is the reference."""
 
 
 def _tool_list():

@@ -886,7 +886,7 @@ func _show_agent() -> void:
 			"%d 个命令：%s" % [agent.commands.size(), ", ".join(agent.commands.keys())],
 			"", "MCP：项目根目录的 .mcp.json 已注册 below-deck-editor（python3 tools/agent/editor_bridge.py mcp）",
 			"命令行：python3 tools/agent/editor_bridge.py call status",
-			"Skill：.claude/skills/below-deck-map-editor/SKILL.md"])
+			"项目说明与 agent 规则：AGENTS.md（Claude Code 通过 CLAUDE.md 自动读入）"])
 	else:
 		l.text = "没有运行（用 --no-agent 启动，或端口被占用）"
 	dlg.add_child(l)

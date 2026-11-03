@@ -128,7 +128,7 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 编辑器运行时在 `127.0.0.1` 上开一个只接受本机连接的 HTTP 接口（端口和随机令牌写在 `.godot/agent_bridge.json`，编辑器关闭时删除；`--no-agent` 启动可关掉），让 agent 在不关闭编辑器的情况下看画面、改地图、跑 GDScript、调试：
 - **MCP**：项目根目录的 `.mcp.json` 注册了 `below-deck-editor`（`python3 tools/agent/editor_bridge.py mcp`），每个命令是一个 `editor_<命令>` 工具，截图直接返回图片；编辑器没开时用 `editor_launch` 启动。
 - **命令行**：`python3 tools/agent/editor_bridge.py call status`、`… exec 脚本.gd`、`… shot 输出.png '{"focus": "item:i12"}'`、`… launch`。
-- **Skill**：`.claude/skills/below-deck-map-editor/SKILL.md` 写了命令表、坐标约定、exec 可用的函数、常用流程和项目规矩。
+- **项目说明书**：`AGENTS.md` 写了游戏是什么、目录、测试命令、热更新/重启规则、地图格式和编辑器命令表（Claude Code 会通过 `CLAUDE.md` 自动读入）。
 - 命令（`scripts/editor/agent/commands/`，一个脚本一个，自动登记）：status、context（当前视角：相机 / 准星落点 / 选中 / 截图）、scatter（在“这里”撒一把物件）、screenshot、exec（在编辑器里执行 GDScript，整段一步撤销，出错回滚）、find、get、catalog、add_item、update、delete、paint（画到地图外会自动扩图）、place（门 / 窗 / 楼梯 / 控制台 / 入口 / 终点 / 船员）、mouth（管道口朝向）、select、camera、validate、history、save、zones（列出 / 打开 / 新建）、playtest（游戏输出用 log source=playtest 看）、log、reload（改了 `scripts/map/**` 后热重载）、help、quit。
 - 所有修改都在用户眼前的编辑器里发生、可以撤销，不调用 save 不会写进 `maps/`。编辑器关闭时会一并关闭它启动的试玩游戏。
 - **“这里”怎么理解**：用户说“这里多放点油桶”时，agent 先调 `context` 拿到相机、准星落点（`focus.pos`）和截图，再用 `scatter`（`around="view"`）或 `add_item`（pos = focus.pos）来放。
