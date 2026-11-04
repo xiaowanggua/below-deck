@@ -62,6 +62,21 @@ godot --headless --path . res://tools/items_audit.tscn        # 所有物件类�
 godot --path . res://tools/item_gallery.tscn -- --cat=交互 --out=/tmp/g.png  # 物件展厅截图
 ```
 
+## 测试策略（重要）
+
+不要每改一小部分就把所有测试跑一遍；那很慢，也拖慢迭代。按改动大小来：
+
+* **大改动 / 跨系统**（地图格式、`scripts/build` 的 Kit / layout / ship_builder / props / mat_lib、
+  玩家/导演/AI、编辑器核心与工具、多文件重构、地图转换）：跑相关的一整套（编译 + build + map
+  check + 教学关 + 编辑器测试等）。
+* **中等 / 共用代码**（一个 `Props` 函数、一个材质、一个影响多个物件的 prop）：`check_scripts`
+  加针对性的构建或展厅截图即可，不必全套。
+* **小改动 / 隔离改动**（单个物件脚本、一个模型外观、一个房间类型、文字/文档）：可以**不跑测试**；
+  最多跑针对性的一个：新物件用 `item_gallery --ids=…` 或 `items_audit`，地图数据用 `map_check`，
+  只有改到控制台/交互逻辑才跑 `tutorial_test`。
+* 改了 GDScript 仍然先跑一次 `check_scripts` 确认能编译，但不要习惯性地再叠加其他套件。
+* 用户自己会试玩；视觉/手感最终以用户的体验为准，测试只保证不崩、不坏数据。
+
 ## 地图格式（简）
 
 * 1 格 = 2 m，世界 X 固定 -16..16（16 列，船宽）；`z = -100 + (row0 + r + 0.5) * 2`。
