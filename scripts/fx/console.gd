@@ -16,7 +16,7 @@ func _ready() -> void:
 	add_to_group(&"interactable")
 	add_to_group(&"console")
 	var body := StaticBody3D.new()
-	for spec: Array in [[Vector3(1.5, 0.86, 0.64), Vector3(0, 0.43, 0)], [Vector3(1.36, 0.56, 0.24), Vector3(0, 1.44, -0.16)]]:
+	for spec: Array in [[Vector3(1.5, 0.98, 0.64), Vector3(0, 0.49, 0.01)], [Vector3(1.36, 0.56, 0.24), Vector3(0, 1.44, -0.22)]]:
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
 		bs.size = spec[0]
@@ -33,7 +33,7 @@ func _ready() -> void:
 		qm.size = Vector2(0.56, 0.38)
 		mi.mesh = qm
 		mi.material_override = _screen_mat
-		mi.position = Vector3(-0.34 + i * 0.68, 1.466, -0.16)
+		mi.position = Vector3(-0.34 + i * 0.68, 1.466, -0.18)
 		mi.rotation = Vector3(0.12, 0, 0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
