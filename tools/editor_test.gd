@@ -778,15 +778,45 @@ func _run() -> void:
 		e.doc.undo()
 		await _frames(3)
 		e.set_layer(0)
-	# view toggles: lower decks off hides them, light ranges on draws without trouble
-	e.set_show_below(false)
+	# view toggles: one deck hidden by hand (direct, not depending on the current deck), light ranges
+	e.set_layer(1)
+	e.set_layer_visible(0, false)
 	await _frames(5)
-	var low_hidden := true
+	var low_n := 0
+	var low_vis := 0
 	for it3: Dictionary in e.doc.zone().items:
-		if int(it3.layer) < e.preview.cur_layer and e.preview.item_nodes.has(it3.id):
-			low_hidden = low_hidden and not (e.preview.item_nodes[it3.id] as Node3D).visible
-	_check("lower decks can be hidden", low_hidden)
-	e.set_show_below(true)
+		if int(it3.layer) == 0 and e.preview.item_nodes.has(it3.id):
+			low_n += 1
+			if (e.preview.item_nodes[it3.id] as Node3D).visible:
+				low_vis += 1
+	_check("lower deck can be hidden", not e.preview.is_layer_on(0) and low_vis == 0, "below=%d visible=%d" % [low_n, low_vis])
+	e.set_layer_visible(0, true)
+	await _frames(3)
+	# per-deck visibility, with a 3-deck zone
+	var bi := e.doc.ids.find("bridge")
+	if bi >= 0:
+		e.switch_zone(bi)
+		await _frames(20)
+		e.set_layer(0)
+		await _frames(5)
+		_check("bridge has three decks", e.preview.lay.L.size() == 3, "%d decks" % e.preview.lay.L.size())
+		e.show_all_layers()
+		await _frames(5)
+		_check("all decks can be shown", e.preview.is_layer_on(0) and e.preview.is_layer_on(1) and e.preview.is_layer_on(2))
+		e.set_layer_visible(2, false)
+		await _frames(5)
+		var top_hidden := true
+		for it4: Dictionary in e.doc.zone().items:
+			if int(it4.layer) == 2 and e.preview.item_nodes.has(it4.id):
+				top_hidden = top_hidden and not (e.preview.item_nodes[it4.id] as Node3D).visible
+		_check("one deck can be hidden", not e.preview.is_layer_on(2) and top_hidden)
+		e.only_current_layer()
+		await _frames(5)
+		_check("only the current deck", e.preview.is_layer_on(0) and not e.preview.is_layer_on(1) and not e.preview.is_layer_on(2))
+		e.show_all_layers()
+		await _frames(5)
+		e.switch_zone(0)
+		await _frames(20)
 	e.show_light_ranges = true
 	e.redraw()
 	await _frames(5)

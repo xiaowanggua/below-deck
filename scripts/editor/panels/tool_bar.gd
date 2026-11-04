@@ -227,20 +227,39 @@ func _open_view() -> void:
 		bn.text = "游戏渲染下提亮暗处（[ ] 键），×1 和游戏一样"
 		bn.theme_type_variation = &"Muted"
 		v.add_child(bn)
-		var shows := [["show_grid", "网格"], ["show_ducts", "爬行管道（透过墙显示，可点选）"], ["show_light_ranges", "所有灯光的照亮范围"], ["show_cones", "视野锥（选中的船员）"],
-			["show_all_cones", "所有船员的视野"], ["show_patrols", "巡逻线"], ["show_labels", "房间名"],
-			["show_below", "显示下面的楼层"], ["show_above", "显示上面的楼层"]]
+		var shows := [["show_grid", "网格"], ["show_ducts", "爬行管道（透过墙显示，可点选）"], ["show_light_ranges", "所有灯光的照亮范围"],
+			["show_cones", "视野锥（选中的船员）"], ["show_all_cones", "所有船员的视野"], ["show_patrols", "巡逻线"], ["show_labels", "房间名"]]
 		for s: Array in shows:
 			var cb2 := CheckBox.new()
 			cb2.text = s[1]
 			var key: String = s[0]
-			cb2.button_pressed = ed.above_pref if key == "show_above" else (pv.show_below if key == "show_below" else ed.get(key))
+			cb2.button_pressed = ed.get(key)
 			cb2.toggled.connect(func(on: bool) -> void:
-				if key == "show_above":
-					ed.set_show_above(on)
-				elif key == "show_below":
-					ed.set_show_below(on)
-				else:
-					ed.set(key, on)
-					ed.redraw())
-			v.add_child(cb2))
+				ed.set(key, on)
+				ed.redraw())
+			v.add_child(cb2)
+		# one checkbox per deck, top deck first, however many decks the zone has
+		var lh := Label.new()
+		lh.text = "楼层显示"
+		lh.theme_type_variation = &"Muted"
+		v.add_child(lh)
+		for l in range(pv.lay.L.size() - 1, -1, -1):
+			var cro := CheckBox.new()
+			cro.text = "L%d · y %.1f%s" % [l, float(pv.lay.L[l].y), "  （当前）" if l == pv.cur_layer else ""]
+			cro.button_pressed = pv.is_layer_on(l)
+			cro.disabled = l == pv.cur_layer
+			var ll := l
+			cro.toggled.connect(func(on: bool) -> void: ed.set_layer_visible(ll, on))
+			v.add_child(cro)
+		var lrow := HBoxContainer.new()
+		var allb := Button.new()
+		allb.text = "全部"
+		allb.theme_type_variation = &"SoftButton"
+		allb.pressed.connect(func() -> void: ed.show_all_layers())
+		var onlyb := Button.new()
+		onlyb.text = "只看当前层"
+		onlyb.theme_type_variation = &"SoftButton"
+		onlyb.pressed.connect(func() -> void: ed.only_current_layer())
+		lrow.add_child(allb)
+		lrow.add_child(onlyb)
+		v.add_child(lrow))

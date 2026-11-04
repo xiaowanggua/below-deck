@@ -36,7 +36,6 @@ var _patrol_preview := {}           ## {id, t}: a dot walking the selected crew 
 ## ceilings and every deck built (fly anywhere); "edit": flat bright light and a cutaway. Z toggles.
 var render := {"3d": "game", "2d": "edit"}
 var cut_pref := {"game": "full", "edit": "half", "2d": "half"}
-var above_pref := false             ## "显示上面的楼层" as the user set it
 var _post: ColorRect
 
 var title: TitleBar
@@ -260,6 +259,11 @@ func _open_zone() -> void:
 	if z.has("spawn"):
 		preview.cur_layer = int(z.spawn.l)
 	_sync_view_flags()
+	preview.reset_layers()
+	if _is_game() and preview.cut == "full":
+		preview.show_all_layers()          # game rendering starts with the whole ship visible
+	else:
+		preview.ensure_layer_on(preview.cur_layer)
 	preview.rebuild_all()
 	rig.set_deck(preview.grid.layer_y(preview.cur_layer))
 	var bb := _zone_bounds()
@@ -300,6 +304,7 @@ func set_layer(l: int) -> void:
 	if l == preview.cur_layer:
 		return
 	preview.cur_layer = l
+	preview.ensure_layer_on(l)
 	if preview.shell_depends_on_layer():
 		preview.rebuild_structure()
 	preview.apply_layer_visibility()
@@ -347,10 +352,8 @@ func _sync_view_flags() -> bool:
 	var c: String = cut_pref[_view_key()]
 	if view_mode == "2d" and c == "full":
 		c = "half"              # the ceilings would hide the plan
-	var above := above_pref or (view_mode == "3d" and c == "full")
-	var changed := preview.cut != c or preview.show_above != above
+	var changed := preview.cut != c
 	preview.cut = c
-	preview.show_above = above
 	return changed
 
 
@@ -401,15 +404,39 @@ func set_game_light(on: bool) -> void:
 
 
 func set_show_below(on: bool) -> void:
-	preview.show_below = on
+	preview.set_layers_below(on)
+	preview.rebuild_structure()
+	preview.apply_layer_visibility()
+	redraw()
+
+
+## One deck on or off (the view popover lists a checkbox per deck).
+func set_layer_visible(l: int, on: bool) -> void:
+	preview.set_layer_on(l, on)
+	preview.rebuild_structure()
+	preview.apply_layer_visibility()
+	redraw()
+
+
+func show_all_layers() -> void:
+	preview.show_all_layers()
+	preview.rebuild_structure()
+	preview.apply_layer_visibility()
+	redraw()
+
+
+func only_current_layer() -> void:
+	preview.only_layer(preview.cur_layer)
 	preview.rebuild_structure()
 	preview.apply_layer_visibility()
 	redraw()
 
 
 func set_show_above(on: bool) -> void:
-	above_pref = on
-	_apply_view()
+	preview.set_layers_above(on)
+	preview.rebuild_structure()
+	preview.apply_layer_visibility()
+	redraw()
 
 
 func mode_text() -> String:
@@ -1070,7 +1097,7 @@ func _process(delta: float) -> void:
 	if not _patrol_preview.is_empty():
 		_patrol_preview.t = float(_patrol_preview.t) + delta
 		_dirty_draw = true
-	if view_mode == "3d" and preview.grid and not preview.shell_depends_on_layer():
+	if view_mode == "3d" and preview.grid and preview.cut == "full":
 		var cl := preview.grid.layer_at_y(rig.eye.y - 0.3)
 		if cl != preview.cur_layer:
 			set_layer(cl)
@@ -1147,7 +1174,7 @@ func _draw_gizmo() -> void:
 	# crew sight and patrols
 	for c: Dictionary in doc.zone().crew:
 		var l := int(c.l)
-		if (l > preview.cur_layer and not preview.show_above) or (l < preview.cur_layer and not preview.show_below):
+		if not preview.is_layer_on(l):
 			continue
 		var cref := EdObj.ref("crew", c.id)
 		var sel := is_selected(cref)

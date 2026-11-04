@@ -52,7 +52,7 @@ func candidates() -> Array:
 		if ed.view_mode == "2d":
 			if l != pv.cur_layer:
 				continue
-		elif (l > pv.cur_layer and not pv.show_above) or (l < pv.cur_layer and not pv.show_below):
+		elif not pv.is_layer_on(l):
 			continue
 		visible.append(r)
 	return visible
@@ -154,8 +154,8 @@ func _shell_hit(o: Vector3, d: Vector3) -> Dictionary:
 			var p2: Vector3 = hit.position
 			var inside := p2 - (hit.normal as Vector3) * 0.05
 			var l := pv.grid.layer_at_y(inside.y + 0.1)
-			if (l > pv.cur_layer and not pv.show_above) or (l < pv.cur_layer and not pv.show_below):
-				l = pv.cur_layer
+			if not pv.is_layer_on(l):
+				continue
 			return {ref = _cell_ref(l, inside), point = p2, t = o.distance_to(p2), normal = hit.normal}
 		exclude.append(hit.rid)
 	return {}

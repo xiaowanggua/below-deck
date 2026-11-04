@@ -39,6 +39,7 @@ var editor := false          ## build fittings the game would leave out (the con
 var cut_layer := -1          ## this layer's walls stop at cut_h and its deckhead is left off
 var cut_h := -1.0
 var max_layer := 99          ## layers above this one are not built
+var skip_layer := Callable() ## func(l: int) -> bool: layers left out (editor deck visibility; game: none)
 var with_items := true       ## build the zone's placed items (the editor builds them one by one)
 var layer_root := Callable() ## func(l) -> Node3D: where a layer's shell chunks go (else k.root)
 
@@ -145,10 +146,14 @@ func outside_edge(l: int, c: Vector2i, d: Vector2i) -> bool:
 
 # ------------------------------------------------------------------ build
 
+func layer_on(l: int) -> bool:
+	return not (skip_layer.is_valid() and bool(skip_layer.call(l)))
+
+
 func build() -> void:
 	prepare()
 	for l in L.size():
-		if l > max_layer:
+		if l > max_layer or not layer_on(l):
 			continue
 		_slabs(l)
 		_flush_layer(l, "Z%d_Floor%d" % [zi, l])
@@ -157,7 +162,7 @@ func build() -> void:
 		_flush_layer(l, "Z%d_Shell%d" % [zi, l])
 		await b.step()
 	for st: Dictionary in stairs:
-		if int(st.l) > max_layer:
+		if int(st.l) > max_layer or not layer_on(int(st.l)):
 			continue
 		b.stairs(st.bottom, st.dir3, st.rise, st.w, float(st.get("step", 0.22)), String(st.get("rails", "both")), &"diamond", st.run)
 	k.flush("Z%d_Stairs" % zi)        # before nav collection pauses for the ducts: crew use stairs
@@ -621,7 +626,7 @@ func _ducts() -> void:
 		mouth_at[Vector3i(mo.l, mo.c.x, mo.c.y)] = mo.dir
 	for key: Vector3i in duct_net:
 		var l := key.x
-		if l > max_layer:
+		if l > max_layer or not layer_on(l):
 			continue
 		var c := Vector2i(key.y, key.z)
 		var p := center(l, c)
@@ -648,7 +653,7 @@ func _ducts() -> void:
 		area.position = p + Vector3(0, DUCT_H * 0.5, 0)
 		b.zone_root.add_child(area)
 	for mo: Dictionary in mouths:
-		if int(mo.l) > max_layer:
+		if int(mo.l) > max_layer or not layer_on(int(mo.l)):
 			continue
 		var v: Node3D = b.vent(mo.pos, mo.n, "%d:%d" % [zi, duct_net.get(Vector3i(mo.l, mo.c.x, mo.c.y), -1)])
 		vents.append(v)
@@ -697,7 +702,7 @@ func _duct_cell(p: Vector3, open: Array, mouth: Vector2i) -> void:
 func _doors() -> void:
 	for key in rooms:
 		var r: Dictionary = rooms[key]
-		if int(r.layer) > max_layer:
+		if int(r.layer) > max_layer or not layer_on(int(r.layer)):
 			continue
 		var rt := RoomTypes.get_type(r.type)
 		for dr: Dictionary in r.doors:
@@ -762,7 +767,7 @@ func _tag_door(door: Node3D, dr: Dictionary) -> void:
 
 func _console() -> void:
 	var cdef = Z.get("console")
-	if cdef == null or int(cdef.l) > max_layer:
+	if cdef == null or int(cdef.l) > max_layer or not layer_on(int(cdef.l)):
 		return
 	if not editor and zi != ZoneDefs.tutorial and ZoneDefs.next_zone(zi) < 0:
 		return

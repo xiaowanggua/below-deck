@@ -14,8 +14,9 @@ var grid: ZoneGrid
 var lay: ShipLayout
 var cur_layer := 0
 var cut := "half"            ## full, half, low: how much of the current layer's walls is drawn
-var show_above := false      ## draw the layers above the current one too
-var show_below := true       ## draw the decks below the current one (off: only this deck)
+## Deck visibility. `layer_on` holds explicit choices; unset layers default to "current deck and
+## everything below" (the old behaviour) so any number of decks works from the start.
+var layer_on := {}
 var game_light := false
 var brightness := 1.0        ## game rendering only: 1 = as in the game, higher lifts the shadows
 var _base_ambient := 0.5
@@ -109,9 +110,61 @@ func set_brightness(v: float) -> void:
 	_game_env.volumetric_fog_density = _base_fog / (1.0 + (b - 1.0) * 0.6)
 
 
-## The shell has to be rebuilt when the current deck changes (cutaway or decks above left off).
+## A layer is drawn (built, picked and shown) when it is not explicitly hidden.
+func is_layer_on(l: int) -> bool:
+	return bool(layer_on.get(l, l <= cur_layer))
+
+
+## Explicitly show or hide one deck.
+func set_layer_on(l: int, on: bool) -> void:
+	layer_on[l] = on
+
+
+## Make sure a deck is visible (used when the current deck changes).
+func ensure_layer_on(l: int) -> void:
+	layer_on[l] = true
+
+
+func show_all_layers() -> void:
+	for l in _layer_count():
+		layer_on[l] = true
+
+
+func only_layer(l: int) -> void:
+	for i in _layer_count():
+		layer_on[i] = i == l
+
+
+## Bulk helpers for the old "below / above" checkboxes and tests.
+func set_layers_below(on: bool) -> void:
+	for l in cur_layer:
+		layer_on[l] = on
+
+
+func set_layers_above(on: bool) -> void:
+	for l in range(cur_layer + 1, _layer_count()):
+		layer_on[l] = on
+
+
+## Forget manual choices (e.g. after switching zones): back to current deck and below.
+func reset_layers() -> void:
+	layer_on.clear()
+
+
+func _layer_count() -> int:
+	return lay.L.size() if lay else 0
+
+
+func all_layers_on() -> bool:
+	for l in _layer_count():
+		if not is_layer_on(l):
+			return false
+	return true
+
+
+## The shell has to be rebuilt when the current deck changes or some decks are hidden.
 func shell_depends_on_layer() -> bool:
-	return cut != "full" or not show_above
+	return cut != "full" or not all_layers_on()
 
 
 func set_game_light(on: bool) -> void:
@@ -153,7 +206,8 @@ func rebuild_structure() -> void:
 	lay = ShipLayout.new(b, doc.zi, doc.zone())
 	lay.editor = true
 	lay.with_items = false
-	lay.max_layer = 99 if show_above else cur_layer
+	lay.max_layer = 99
+	lay.skip_layer = func(l: int) -> bool: return not is_layer_on(l)
 	if cut != "full":
 		lay.cut_layer = cur_layer
 		lay.cut_h = 1.2 if cut == "half" else 0.15
@@ -167,10 +221,6 @@ func rebuild_structure() -> void:
 		return layer_nodes[l]
 	lay.build()
 	b._flush_batches()
-	if not show_below:
-		for l: int in layer_nodes:
-			if l < cur_layer:
-				(layer_nodes[l] as Node3D).visible = false
 	grid = ZoneGrid.new(lay)
 	structure_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	rebuilt.emit("structure")
@@ -347,7 +397,7 @@ func apply_layer_visibility() -> void:
 	for root in [items_root, crew_root, marker_root]:
 		for n in (root as Node3D).get_children():
 			var l := int((n as Node3D).get_meta(&"layer", 0))
-			(n as Node3D).visible = l == cur_layer or (l < cur_layer and show_below) or (l > cur_layer and show_above)
+			(n as Node3D).visible = is_layer_on(l)
 
 
 func item_box(id: String) -> AABB:
