@@ -807,11 +807,44 @@ func vent(pos: Vector3, n: Vector3, net: String) -> Node3D:
 func console(pos: Vector3, n: Vector3, zi: int) -> Node3D:
 	var bs := facing(n)
 	k.push(Transform3D(bs, pos))
-	k.box(&"paint_grey", Vector3(0, 0.45, 0), Vector3(1.4, 0.9, 0.6), Basis.IDENTITY, true)
-	k.box(&"paint_black", Vector3(0, 0.93, -0.05), Vector3(1.42, 0.06, 0.66), Basis(Vector3.RIGHT, -0.25), false)
-	k.box(&"paint_grey", Vector3(0, 1.45, -0.22), Vector3(1.4, 0.95, 0.16), Basis.IDENTITY, true)
+	k.surface = Kit.SURF_METAL
+	# plinth, cabinet and edge trim
+	k.box(&"paint_black", Vector3(0, 0.05, 0), Vector3(1.48, 0.1, 0.6), Basis.IDENTITY, false)
+	k.box(&"paint_grey", Vector3(0, 0.44, 0), Vector3(1.5, 0.72, 0.62), Basis.IDENTITY, true)
+	k.box(&"paint_black", Vector3(0, 0.8, 0), Vector3(1.52, 0.04, 0.64), Basis.IDENTITY, false)
+	for sx: float in [-1.0, 1.0]:
+		k.box(&"galv", Vector3(sx * 0.745, 0.44, 0), Vector3(0.02, 0.72, 0.62), Basis.IDENTITY, false)
+	# front access panel, vents, seams and labels
+	k.box(&"paint_black", Vector3(0, 0.4, 0.312), Vector3(1.08, 0.34, 0.012), Basis.IDENTITY, false)
 	for i in 6:
-		k.box(&"paint_black", Vector3(-0.55 + i * 0.22, 0.97, 0.12), Vector3(0.12, 0.02, 0.08), Basis(Vector3.RIGHT, -0.25), false)
+		k.box(&"galv", Vector3(-0.42 + i * 0.168, 0.4, 0.32), Vector3(0.11, 0.012, 0.006), Basis.IDENTITY, false)
+	k.box(&"paint_black", Vector3(0, 0.55, 0.312), Vector3(0.012, 0.5, 0.006), Basis.IDENTITY, false)
+	k.box(&"paint_yellow", Vector3(0.56, 0.62, 0.313), Vector3(0.14, 0.07, 0.004), Basis.IDENTITY, false)
+	for sx2: float in [-0.68, 0.68]:
+		k.box(&"galv", Vector3(sx2, 0.52, 0.313), Vector3(0.015, 0.36, 0.006), Basis.IDENTITY, false)
+	# sloped operator panel with two rows of keys and a small display
+	k.push(Transform3D(Basis(Vector3.RIGHT, -0.2), Vector3(0, 0.9, 0.13)))
+	k.box(&"paint_black", Vector3.ZERO, Vector3(1.44, 0.045, 0.4), Basis.IDENTITY, false)
+	for row in 2:
+		for i in 7:
+			k.box(&"paint_grey", Vector3(-0.54 + i * 0.18, 0.032, -0.1 + row * 0.17), Vector3(0.07, 0.018, 0.05), Basis.IDENTITY, false)
+	k.box(&"screen", Vector3(0, 0.031, 0.0), Vector3(0.26, 0.008, 0.09), Basis.IDENTITY, false)
+	k.box(&"paint_yellow", Vector3(0, 0.032, 0.185), Vector3(0.5, 0.008, 0.018), Basis.IDENTITY, false)
+	k.pop()
+	# monitor bridge: two posts, a beam, a cable duct, then two screen pods
+	for sx3: float in [-0.62, 0.62]:
+		k.box(&"galv", Vector3(sx3, 1.0, -0.22), Vector3(0.05, 0.48, 0.05), Basis.IDENTITY, false)
+	k.box(&"galv", Vector3(0, 1.26, -0.22), Vector3(1.3, 0.05, 0.06), Basis.IDENTITY, false)
+	k.box(&"black_rubber", Vector3(0.58, 0.72, -0.24), Vector3(0.05, 0.3, 0.05), Basis.IDENTITY, false)
+	for sx4: float in [-1.0, 1.0]:
+		k.push(Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(sx4 * 0.34, 1.47, -0.2)))
+		k.box(&"paint_black", Vector3.ZERO, Vector3(0.64, 0.48, 0.07), Basis.IDENTITY, false)
+		for yy: float in [-0.245, 0.245]:
+			k.box(&"galv", Vector3(0, yy, 0.0), Vector3(0.66, 0.02, 0.09), Basis.IDENTITY, false)
+		for xx: float in [-0.325, 0.325]:
+			k.box(&"galv", Vector3(xx, 0, 0.0), Vector3(0.02, 0.48, 0.09), Basis.IDENTITY, false)
+		k.box(&"led_green", Vector3(0.24, -0.21, 0.045), Vector3(0.02, 0.012, 0.004), Basis.IDENTITY, false)
+		k.pop()
 	k.pop()
 	var c: Node3D = ConsoleScript.new()
 	c.name = "Console_%d" % zi
@@ -820,3 +853,4 @@ func console(pos: Vector3, n: Vector3, zi: int) -> Node3D:
 	c.set(&"mats", mats)
 	dyn_root.add_child(c)
 	return c
+

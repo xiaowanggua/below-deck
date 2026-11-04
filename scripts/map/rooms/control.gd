@@ -14,8 +14,11 @@ func _init() -> void:
 
 func furnish(rb: RoomBox, f: Furnisher) -> void:
 	var order := rb.walls_by_length()
-	for d: Dictionary in rb.fill(order[0] if not ecr else order[1], 1.8, 0.8, 0.3, 2):
-		f.emit("control_desk", d.pos, d.yaw, {w = 1.8, d = 0.8, h = 0.84, monitors = 2})
+	# a regular control room keeps one desk clear of the zone console (which sits on a long wall);
+	# an engine control room may have two
+	var desks := 2 if ecr else 1
+	for d: Dictionary in rb.fill(order[0] if not ecr else order[1], 1.8, 0.8, 0.3, desks):
+		f.emit("control_desk", d.pos, d.yaw, {w = 1.8, d = 0.8, h = 0.84, monitors = 2 if ecr else 1})
 		f.emit("office_chair", (d.pos as Vector3) + (d.n as Vector3) * 0.75, d.yaw + 180.0 + f.rf(-30, 30))
 	for c: Dictionary in rb.fill(order[2], 0.6, 0.5, 0.0, 4):
 		f.emit("cabinet", c.pos, c.yaw, {w = 0.58, h = 2.0, d = 0.5, gauge = true})

@@ -604,13 +604,20 @@ static func pallet(b: ShipBuilder, pos: Vector3, yaw: float) -> void:
 	k.pop()
 
 
-## Flat screen on a stand, front towards +Z locally.
+## Flat screen on a stand, front towards +Z locally: swivel foot, neck, bezelled panel
+## tilted slightly down towards the operator.
 static func monitor(b: ShipBuilder, pos: Vector3, yaw: float) -> void:
 	var k := _at(b, pos, yaw)
-	k.box(&"paint_black", Vector3(0, 0.03, 0), Vector3(0.2, 0.02, 0.15), Basis.IDENTITY, false)
-	k.box(&"paint_black", Vector3(0, 0.2, 0), Vector3(0.04, 0.3, 0.04), Basis.IDENTITY, false)
-	k.box(&"paint_black", Vector3(0, 0.36, 0), Vector3(0.52, 0.32, 0.04), Basis.IDENTITY, false)
-	k.box(&"screen", Vector3(0, 0.36, 0.022), Vector3(0.48, 0.28, 0.004), Basis.IDENTITY, false)
+	k.box(&"paint_black", Vector3(0, 0.008, 0), Vector3(0.22, 0.016, 0.16), Basis.IDENTITY, false)
+	k.cyl(&"galv", Vector3(0, 0.016, 0), Vector3(0, 0.036, 0), 0.045, 12)
+	k.box(&"paint_black", Vector3(0, 0.19, 0), Vector3(0.045, 0.31, 0.045), Basis.IDENTITY, false)
+	k.box(&"galv", Vector3(0, 0.21, -0.035), Vector3(0.06, 0.05, 0.02), Basis.IDENTITY, false)
+	k.push(Transform3D(Basis(Vector3.RIGHT, -0.06), Vector3(0, 0.37, 0)))
+	k.box(&"paint_black", Vector3.ZERO, Vector3(0.54, 0.34, 0.045), Basis.IDENTITY, false)
+	k.box(&"screen", Vector3(0, 0, 0.024), Vector3(0.49, 0.29, 0.004), Basis.IDENTITY, false)
+	k.box(&"paint_grey", Vector3(0, 0.157, 0.02), Vector3(0.22, 0.01, 0.006), Basis.IDENTITY, false)
+	k.box(&"led_green", Vector3(0.23, -0.15, 0.024), Vector3(0.012, 0.008, 0.003), Basis.IDENTITY, false)
+	k.pop()
 	k.pop()
 
 

@@ -16,12 +16,13 @@ func _ready() -> void:
 	add_to_group(&"interactable")
 	add_to_group(&"console")
 	var body := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(1.3, 0.9, 0.2)
-	cs.shape = bs
-	cs.position = Vector3(0, 1.45, -0.06)
-	body.add_child(cs)
+	for spec: Array in [[Vector3(1.5, 0.86, 0.64), Vector3(0, 0.43, 0)], [Vector3(1.36, 0.56, 0.24), Vector3(0, 1.44, -0.16)]]:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = spec[0]
+		cs.shape = bs
+		cs.position = spec[1]
+		body.add_child(cs)
 	body.collision_layer = 1
 	add_child(body)
 	_screen_mat = ShaderMaterial.new()
@@ -29,17 +30,18 @@ func _ready() -> void:
 	for i in 2:
 		var mi := MeshInstance3D.new()
 		var qm := QuadMesh.new()
-		qm.size = Vector2(0.56, 0.36)
+		qm.size = Vector2(0.56, 0.38)
 		mi.mesh = qm
 		mi.material_override = _screen_mat
-		mi.position = Vector3(-0.32 + i * 0.64, 1.5, -0.135)
+		mi.position = Vector3(-0.34 + i * 0.68, 1.466, -0.16)
+		mi.rotation = Vector3(0.12, 0, 0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 	var l := OmniLight3D.new()
 	l.light_color = ShipBuilder.LIGHT_COL
 	l.light_energy = 0.35
 	l.omni_range = 2.2
-	l.position = Vector3(0, 1.5, 0.3)
+	l.position = Vector3(0, 1.42, 0.35)
 	add_child(l)
 	_audio = AudioStreamPlayer3D.new()
 	_audio.bus = &"SFX"
