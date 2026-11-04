@@ -824,7 +824,7 @@ func console(pos: Vector3, n: Vector3, zi: int) -> Node3D:
 		k.box(&"galv", Vector3(sx * 0.72, 0.39, zf + 0.01), Vector3(0.02, 0.76, 0.012), Basis.IDENTITY, false)
 	for i in 7:
 		k.box(&"galv", Vector3(-0.36 + i * 0.12, 0.12, zf + 0.012), Vector3(0.08, 0.008, 0.006), Basis.IDENTITY, false)
-	k.box(&"paint_yellow", Vector3(0.55, 0.62, zf + 0.012), Vector3(0.14, 0.07, 0.004), Basis.IDENTITY, false)
+	k.box(&"paint_yellow", Vector3(0.55, 0.62, zf + 0.022), Vector3(0.14, 0.07, 0.004), Basis.IDENTITY, false)
 	# sloped desk: a recessed keyboard well with framed, bevelled keycaps, knobs and a wrist pad
 	var slope := atan2(yb - yf, zf - zb)
 	k.push(Transform3D(Basis(Vector3.RIGHT, slope), Vector3(0, 0.888, 0.01)))
@@ -850,7 +850,7 @@ func console(pos: Vector3, n: Vector3, zi: int) -> Node3D:
 		k.box(&"led_green" if sx < 0.0 else &"led_amber", Vector3(sx * 0.58, 0.012, 0.08), Vector3(0.014, 0.006, 0.014), Basis.IDENTITY, false)
 	# front lip and a rubber wrist pad
 	k.box(&"galv", Vector3(0, 0.016, 0.19), Vector3(1.34, 0.02, 0.028), Basis.IDENTITY, false)
-	k.box(&"black_rubber", Vector3(0, 0.014, 0.158), Vector3(1.1, 0.01, 0.045), Basis.IDENTITY, false)
+	k.box(&"black_rubber", Vector3(0, 0.019, 0.158), Vector3(1.1, 0.012, 0.045), Basis.IDENTITY, false)
 	k.pop()
 	# monitor bridge standing on the back of the wedge
 	for sx3: float in [-0.62, 0.62]:
