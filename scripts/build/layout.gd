@@ -513,13 +513,15 @@ func _post(l: int, v: Vector2i, y0: float, y1: float) -> void:
 	for i in 4:
 		same = same and mats[i] == mats[0]
 	if same:
-		k.aabb(mats[0], Vector3(px - T * 0.5, y0, pz - T * 0.5), Vector3(px + T * 0.5, y1, pz + T * 0.5), true)
+		k.aabb(mats[0], Vector3(px - T * 0.5 - 0.004, y0, pz - T * 0.5 - 0.004), Vector3(px + T * 0.5 + 0.004, y1, pz + T * 0.5 + 0.004), true)
 		return
 	for i in 4:
 		var q2: Vector2i = quads[i]
-		var x0 := px - T * 0.5 if q2.x < 0 else px
-		var z0 := pz - T * 0.5 if q2.y < 0 else pz
-		k.aabb(mats[i], Vector3(x0, y0, z0), Vector3(x0 + T * 0.5, y1, z0 + T * 0.5), true)
+		var x0 := px - T * 0.5 - 0.004 if q2.x < 0 else px
+		var z0 := pz - T * 0.5 - 0.004 if q2.y < 0 else pz
+		var x1 := px if q2.x < 0 else px + T * 0.5 + 0.004
+		var z1 := pz if q2.y < 0 else pz + T * 0.5 + 0.004
+		k.aabb(mats[i], Vector3(x0, y0, z0), Vector3(x1, y1, z1), true)
 
 
 ## The paint a post quarter standing in cell c shows: what the two walls of c meeting at the post
@@ -569,7 +571,10 @@ func _emit_wall(l: int, c: Vector2i, d: Vector2i, y0: float, y1: float, mat_c: S
 	var p := center(l, c)
 	var m := p + Vector3(d.x, 0, d.y) * S * 0.5
 	var along_x := d.y != 0
-	var len := S - T
+	# ends run into the corner posts and the top into the slab above, so no hairline seams
+	var len := S - T + 0.024
+	y0 -= 0.008
+	y1 += 0.014
 	var nd := Vector3(d.x, 0, d.y)          # from c towards neighbour
 	if half == 1 or mat_c != mat_n:
 		var skins := [[mat_c, -1.0]] if half == 1 else [[mat_c, -1.0], [mat_n, 1.0]]

@@ -260,8 +260,12 @@ func _open_zone() -> void:
 		preview.cur_layer = int(z.spawn.l)
 	_sync_view_flags()
 	preview.reset_layers()
+	# set the mask from the zone data: at startup the preview's layout does not exist yet, so
+	# asking it for the deck count would find none and leave the ship half-hidden
+	var deck_n := (z.layers as Array).size()
 	if _is_game() and preview.cut == "full":
-		preview.show_all_layers()          # game rendering starts with the whole ship visible
+		for l in deck_n:
+			preview.set_layer_on(l, true)   # game rendering starts with the whole ship visible
 	else:
 		preview.ensure_layer_on(preview.cur_layer)
 	preview.rebuild_all()
