@@ -102,6 +102,8 @@ CLI：`python3 tools/agent/editor_bridge.py call|exec|shot|launch`。
 * 查：`find` / `get` / `catalog`；验证：`validate`；撤销：`history`；保存：`save`；
   区域：`zones`；试玩：`playtest` + `log source=playtest`；脚本原地执行：`exec`。
 * 用户说“这里”时：先 `context` 拿 `focus.pos` 和截图，再 `scatter` 或 `add_item`，截图确认后保存。
+* 改动前用 `context` 记下相机（eye / yaw / pitch / layer）；为了检查移动过镜头的话，修完用
+  `camera {eye, yaw, pitch, layer}` 回正到用户提出问题时所在的位置、朝向和楼层，别让用户自己找回来。
 * 所有改动都在用户眼前的编辑器里、可撤销；**不调用 save 不写进 maps/**。
 
 ## 热更新 vs 需要重启（重要）
@@ -128,5 +130,6 @@ CLI：`python3 tools/agent/editor_bridge.py call|exec|shot|launch`。
   坐标）；随机只作为一次性生成工具。
 * 不要重新运行 `tools/convert_maps.tscn`（会覆盖编辑器里做的地图修改）。
 * 改完给截图说明，保存前先让用户确认。
+* 改动过程中移动过镜头的话，结束时恢复到用户提出问题时相机所在的位置/朝向/楼层。
 * 新增物件优先用程序化几何和现有材质/模型，避免无谓的新资源。
 
