@@ -97,14 +97,16 @@ func build_zone(zi: int) -> void:
 	var lay := ShipLayout.new(self, zi)
 	await lay.build()
 	_flush_batches()
+	var guarded := LightGuard.guard_tree(root, zi)
+	shadow_budget += int(guarded.shadowed)
 	var nav := NavigationRegion3D.new()
 	nav.name = "Nav"
 	root.add_child(nav)
 	_bake_nav(nav, k.nav_faces)
 	zones[zi] = {root = root, layout = lay, nav = nav}
 	_building.erase(zi)
-	print("Zone %d (%s) built in %d ms: %d tris so far, %d lights (%d shadowed)" % [
-		zi, ZoneDefs.zone(zi).get("id", ""), Time.get_ticks_msec() - t0, k.tri_count, root.get_node("Lights").get_child_count(), shadow_budget])
+	print("Zone %d (%s) built in %d ms: %d tris so far, %d lights (%d shadowed; walls: %d shadowed, %d shortened)" % [
+		zi, ZoneDefs.zone(zi).get("id", ""), Time.get_ticks_msec() - t0, k.tri_count, root.get_node("Lights").get_child_count(), shadow_budget, guarded.shadowed, guarded.shortened])
 	zone_built.emit(zi)
 
 
@@ -452,16 +454,29 @@ func _light_common(l: Light3D, col: Color, energy: float, shadow: bool) -> void:
 	l.light_energy = energy
 	l.shadow_enabled = shadow
 	l.light_volumetric_fog_energy = 1.2
-	l.light_specular = 0.7
+	l.light_specular = 0.35        # matte ship: lamps leave soft highlights, not hot spots
 	l.distance_fade_enabled = true
 	l.distance_fade_begin = 24.0
 	l.distance_fade_length = 6.0
 	l.distance_fade_shadow = 12.0
+	l.light_size = 0.0             # no PCSS: its penumbra search lets light seep through thin walls
+	shadow_settings(l)
 	if shadow:
 		shadow_budget += 1
-		l.shadow_bias = 0.04
-		l.shadow_normal_bias = 1.2
-		l.shadow_blur = 1.2
+
+
+## Shadow parameters every ship light shares (also used when LightGuard turns a shadow on).
+## The bias stays under the deckhead thickness (ShipLayout.CEIL) or the occluders erode; there is
+## no light_size (PCSS): its blocker search reads past a 24 cm wall and the next room's lamp bleeds
+## through in a soft wedge. Softness comes from shadow_blur instead.
+static func shadow_settings(l: Light3D) -> void:
+	l.light_size = 0.0
+	l.shadow_bias = 0.015
+	l.shadow_normal_bias = 1.2
+	l.shadow_blur = 1.4
+	if l is OmniLight3D:
+		# dual paraboloid warps badly on big flat walls and lets light through the corners
+		(l as OmniLight3D).omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 
 
 func omni(pos: Vector3, col: Color, energy: float, rng_m: float, shadow := false, parent: Node = null) -> OmniLight3D:
@@ -469,7 +484,6 @@ func omni(pos: Vector3, col: Color, energy: float, rng_m: float, shadow := false
 	_light_common(l, col, energy, shadow)
 	l.omni_range = rng_m
 	l.omni_attenuation = 1.4
-	l.light_size = 0.08
 	l.position = pos
 	(parent if parent else light_root).add_child(l)
 	return l
@@ -482,7 +496,6 @@ func spot(pos: Vector3, dir: Vector3, col: Color, energy: float, rng_m: float, a
 	l.spot_angle = angle
 	l.spot_angle_attenuation = 0.8
 	l.spot_attenuation = 1.2
-	l.light_size = 0.12
 	(parent if parent else light_root).add_child(l)
 	l.global_transform = Transform3D(facing_any(-dir), pos)
 	return l
@@ -497,7 +510,7 @@ static func facing_any(z_dir: Vector3) -> Basis:
 
 
 ## One colour temperature for every practical light keeps the image calm and coherent.
-const LIGHT_COL := Color(0.86, 0.94, 0.92)
+const LIGHT_COL := Color(0.88, 0.94, 0.97)   ## cold white, the one light colour (no mint cast)
 const FLUORO_COL := LIGHT_COL
 
 
@@ -527,11 +540,12 @@ func fluoro(pos: Vector3, along_z := true, mode := "on", shadow := true, energy 
 	if mode == "dead":
 		return holder
 	holder.add_to_group(&"fluoro_hum")
-	var l := spot(pos + Vector3(0, -0.06, 0), Vector3.DOWN, FLUORO_COL, energy, 9.0, 80.0, shadow, holder)
-	l.light_size = 0.25
+	var l := spot(pos + Vector3(0, -0.06, 0), Vector3.DOWN, FLUORO_COL, energy, 9.0, 72.0, shadow, holder)
 	var lights: Array = [l]
 	if fill:
-		lights.append(omni(Vector3(0, -0.12, 0), FLUORO_COL, energy * 0.32, 4.5, false, holder))
+		var fl := omni(Vector3(0, -0.12, 0), FLUORO_COL, energy * 0.2, 4.5, false, holder)   # pools of light, not a lit box
+		fl.set_meta(&"fill", true)          # LightGuard shortens it at walls instead of shadowing it
+		lights.append(fl)
 	else:
 		l.spot_angle = 88.0
 	if mode != "on":
@@ -544,7 +558,9 @@ func fluoro(pos: Vector3, along_z := true, mode := "on", shadow := true, energy 
 
 
 ## Caged bulkhead lamp (wall or ceiling). n = mount normal (direction the lamp points).
-func cage_lamp(pos: Vector3, n: Vector3, col := LIGHT_COL, energy := 1.6, rng_m := 6.0, shadow := true, mode := "on") -> Node3D:
+## It always casts its shadow: the bars throw the cage onto the wall, and with sharp shadows a cage
+## lamp without one looks wrong next to one with it. (The low quality presets may still drop it.)
+func cage_lamp(pos: Vector3, n: Vector3, col := LIGHT_COL, energy := 1.6, rng_m := 6.0, mode := "on") -> Node3D:
 	var b := facing_any(-n)
 	k.push(Transform3D(b, pos))
 	k.cyl(&"paint_grey", Vector3(0, 0, 0), Vector3(0, 0, -0.06), 0.09, 12)
@@ -572,9 +588,8 @@ func cage_lamp(pos: Vector3, n: Vector3, col := LIGHT_COL, energy := 1.6, rng_m 
 	holder.add_child(mi)
 	if mode == "dead":
 		return holder
-	var l := omni(b * Vector3(0, 0, -0.2), col, energy, rng_m, shadow, holder)
-	# mounted lamps only light a hemisphere: two paraboloid passes instead of a six-face cube
-	l.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+	var l := omni(b * Vector3(0, 0, -0.2), col, energy, rng_m, true, holder)
+	l.set_meta(&"cage", true)
 	if mode != "on":
 		var f: Node = FlickerScript.new()
 		f.set(&"mode", mode)

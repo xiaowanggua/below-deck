@@ -13,6 +13,11 @@ extends RefCounted
 const S := ZoneDefs.S
 const T := ZoneDefs.T
 const SLAB := 0.3
+## Deckhead thickness. It has to stay thicker than a light's shadow bias: a 6 cm plate with a 4 cm
+## bias let the lights of the next room show along the wall top (the bias erodes the occluder).
+## The plate grows upward into the floor slab above, so nothing moves in the room.
+const CEIL := 0.15
+const CEIL_GAP := 0.06          ## air between the deckhead underside and the floor above
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const DOOR_W := 1.0
 const DOOR_H := 2.05
@@ -57,10 +62,10 @@ func _init(builder: ShipBuilder, zone_index: int, zone_data := {}) -> void:
 		var e := {y = y, map = ly.map, top = i == layers.size() - 1}
 		if e.top:
 			e.ceil = y + (float(ly.h) if float(ly.get("h", 0.0)) > 0.0 else 2.8)
-			e.wall_top = e.ceil + 0.06
+			e.wall_top = e.ceil + CEIL
 		else:
 			var ny: float = (layers[i + 1] as Dictionary).y
-			e.ceil = ny - SLAB - 0.06
+			e.ceil = ny - SLAB - CEIL_GAP       # underside of the deckhead, where it always was
 			e.wall_top = ny - SLAB
 		L.append(e)
 
@@ -405,9 +410,9 @@ func _slabs(l: int) -> void:
 				continue
 			var cy: float = e.ceil
 			var cmat: StringName = &"ceiling_hold" if lower else &"ceiling_paint"
-			k.aabb(cmat, Vector3(x0, cy, z0), Vector3(x1, cy + 0.06, z1), false)
+			k.aabb(cmat, Vector3(x0, cy, z0), Vector3(x1, cy + CEIL, z1), false)
 			# roof slab where nothing (in any zone) is built on top
-			var top_y: float = cy + 0.06
+			var top_y: float = cy + CEIL
 			var ny := top_y + 0.24 if e.top else float(L[l + 1].y)
 			if e.top or not ZoneDefs.walkable(above):
 				if not ZoneDefs.foreign(zi, ny if not e.top else top_y + 0.24, i, int(Z.row0) + j) and not _deck_above(top_y, i, j):
@@ -740,7 +745,7 @@ func _doors() -> void:
 			if style == "watertight":
 				var lamp := String(dr.get("lamp", "on"))
 				if lamp != "":
-					b.cage_lamp((dr.pos as Vector3) + (dr.n as Vector3) * (T * 0.5 + 0.02) + Vector3(0, h + 0.42, 0), dr.n, LIGHT, 1.0, 5.0, false, lamp)
+					b.cage_lamp((dr.pos as Vector3) + (dr.n as Vector3) * (T * 0.5 + 0.02) + Vector3(0, h + 0.42, 0), dr.n, LIGHT, 1.0, 5.0, lamp)
 	var e = Z.get("entry")
 	if e != null:
 		var d: Vector2i = e.dir
@@ -758,7 +763,7 @@ func _doors() -> void:
 			if sealed:
 				sealed.add_to_group(&"sealed")
 			var into := Vector3(nd.x, 0, nd.y)          # from the sealed side back towards us
-			b.cage_lamp(_entry_pos(nz) + into * 0.16 + Vector3(0, 2.35, 0), into, LIGHT, 1.4, 6.0, true, "dying")
+			b.cage_lamp(_entry_pos(nz) + into * 0.16 + Vector3(0, 2.35, 0), into, LIGHT, 1.4, 6.0, "dying")
 
 
 ## Built doors carry their map id so a console can find the ones it opens.

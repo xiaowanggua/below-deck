@@ -46,6 +46,12 @@ uniform vec4 leak_color : source_color = vec4(0.33, 0.16, 0.07, 1.0);
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 uniform float puddles : hint_range(0.0, 1.0) = 0.0;
 uniform float frost : hint_range(0.0, 1.0) = 0.0;
+// welded steel deck plating: thin seams on a world-space grid plus a slightly different tone per
+// plate (0 = none; only the hold's tank top uses it — on walls it read as brickwork). Walls would
+// use seam_wall (along the wall, height above the deck), decks seam_flat (in plan), in metres.
+uniform float seams : hint_range(0.0, 1.0) = 0.0;
+uniform vec2 seam_wall = vec2(2.0, 1.5);
+uniform vec2 seam_flat = vec2(2.0, 3.0);
 uniform float emission_mul = 0.0;
 uniform vec4 emission_color : source_color = vec4(0.0);
 
@@ -120,6 +126,32 @@ void fragment() {
 	float var = (nz.r - 0.5) * 2.0;
 	col *= 1.0 + var * macro_var;
 	rough = clamp(rough + (nz2.g - 0.5) * 0.15 * macro_var * 4.0, 0.02, 1.0);
+
+	// plating: each plate painted a touch differently, a dark weld line between plates with a
+	// faint bead beside it, a little dirt collected along the seams
+	if (seams > 0.0) {
+		vec3 an = abs(w_nrm);
+		bool flat_face = an.y > max(an.x, an.z);
+		vec2 sp = flat_face ? w_pos.xz : vec2(an.x > an.z ? w_pos.z : w_pos.x, h);
+		vec2 size = flat_face ? seam_flat : seam_wall;
+		vec2 cell = sp / size;
+		vec2 f = fract(cell);
+		vec2 dm = min(f, 1.0 - f) * size;
+		if (!flat_face && h > 50.0) {
+			dm.y = 1.0;                       // no deck below: no horizontal seams to measure
+		}
+		float d = min(dm.x, dm.y);
+		float aa = max(fwidth(d), 1e-4);
+		float line = 1.0 - smoothstep(0.007, 0.009 + aa * 1.5, d);
+		float bead = smoothstep(0.03, 0.012, d) * (1.0 - line);
+		float dirt = smoothstep(0.14, 0.0, d);
+		float tone = texture(noise_tex, floor(cell) * 0.37 + vec2(0.13, 0.71)).r - 0.5;
+		col *= 1.0 + tone * 0.14 * seams;
+		col *= 1.0 - (line * 0.38 + dirt * 0.07) * seams;
+		col *= 1.0 + bead * 0.06 * seams;
+		rough = mix(rough, 0.9, line * 0.6 * seams);
+		ao *= 1.0 - line * 0.6 * seams;
+	}
 
 	// grime: a soft dark line where walls meet the deck, and worn traffic patches on floors
 	float g = smoothstep(grime_height, 0.0, h) * vertical * (0.6 + 0.4 * smoothstep(0.3, 0.7, nz.g));

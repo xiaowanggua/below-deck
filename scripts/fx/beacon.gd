@@ -41,6 +41,8 @@ func _ready() -> void:
 		s.spot_angle = 24.0
 		s.spot_angle_attenuation = 0.5
 		s.shadow_enabled = i == 0
+		s.shadow_bias = 0.015      # keep it under the deckhead thickness (ShipLayout.CEIL)
+		s.shadow_normal_bias = 1.2
 		s.light_volumetric_fog_energy = 2.5
 		s.distance_fade_enabled = true
 		s.distance_fade_begin = 30.0

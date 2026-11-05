@@ -109,7 +109,8 @@ func _on_menu_chosen(skip_tutorial: bool) -> void:
 	_fade = 1.0
 	$HUDLayer.visible = true
 	player.set_physics_process(true)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not Game.free_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	director.start(ship, player)
 
 
@@ -144,7 +145,8 @@ func _close_pause() -> void:
 		_pause.get_parent().queue_free()
 		_pause = null
 	get_tree().paused = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not Game.free_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if _touch_layer and not _menu_on:
 		_touch_layer.visible = true
 
@@ -197,7 +199,7 @@ func _process(delta: float) -> void:
 	_last_blood = bl
 	m.set_shader_parameter("blood", bl)
 	m.set_shader_parameter("blood_seed", _blood_seed)
-	env.tonemap_exposure = lerpf(1.12, 1.38, _monster)
+	env.tonemap_exposure = lerpf(1.24, 1.5, _monster)   # the fog no longer lifts the shadows, the exposure does a little
 
 
 ## F9 (or the pause menu) cycles: 2 = cinematic, 1 = balanced, 0 = fast. Every level keeps the
@@ -233,6 +235,7 @@ func _collect_lights() -> void:
 	var rank := {}
 	for i in ranked.size():
 		rank[ranked[i]] = i
+	var guards := {}
 	for l in lights:
 		var li := l as Light3D
 		li.add_to_group(&"_all_lights")
@@ -240,4 +243,22 @@ func _collect_lights() -> void:
 		if not li.has_meta(&"base_shadow"):
 			li.set_meta(&"base_shadow", li.shadow_enabled)
 		var keep := li is DirectionalLight3D or int(rank.get(li, 999)) < budget
-		li.shadow_enabled = bool(li.get_meta(&"base_shadow")) and keep
+		var zi := _zone_of(li)
+		if zi >= 0 and li.has_meta(&"guard_range"):
+			# a ship light: when the budget takes its shadow away it must not start shining through
+			# the walls, so the guard shortens it instead
+			if not guards.has(zi):
+				guards[zi] = LightGuard.new(zi)
+			(guards[zi] as LightGuard).guard(li, keep and bool(li.get_meta(&"base_shadow")))
+		else:
+			li.shadow_enabled = bool(li.get_meta(&"base_shadow")) and keep
+
+
+## Index of the ship zone a node was built in (under Ship/Zone_N), -1 for anything else.
+func _zone_of(n: Node) -> int:
+	var p := n.get_parent()
+	while p:
+		if p.get_parent() == ship and String(p.name).begins_with("Zone_"):
+			return int(String(p.name).trim_prefix("Zone_"))
+		p = p.get_parent()
+	return -1

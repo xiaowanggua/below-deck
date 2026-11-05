@@ -137,8 +137,7 @@ static func desk_lamp(b: ShipBuilder, pos: Vector3, yaw: float, on := true) -> v
 	k.pop()
 	if on:
 		var lp := pos + Vector3(0, 0.3, 0.19).rotated(Vector3.UP, deg_to_rad(yaw))
-		var l := b.spot(lp, Vector3(0, -1, 0.5).rotated(Vector3.UP, deg_to_rad(yaw)), Color(1.0, 0.7, 0.42), 1.6, 4.0, 65.0, true)
-		l.light_size = 0.04
+		b.spot(lp, Vector3(0, -1, 0.5).rotated(Vector3.UP, deg_to_rad(yaw)), Color(1.0, 0.7, 0.42), 1.6, 4.0, 65.0, true)
 		b.omni(lp + Vector3(0, 0.1, 0), Color(1.0, 0.7, 0.42), 0.25, 2.5, false)
 
 
@@ -351,7 +350,6 @@ static func crt_tv(b: ShipBuilder, pos: Vector3, yaw: float, light := true) -> v
 	if light:
 		var l := b.spot(screen.position + Vector3(0, 0, 0.05).rotated(Vector3.UP, deg_to_rad(yaw)), Vector3(0, -0.15, 1).rotated(Vector3.UP, deg_to_rad(yaw)),
 			Color(0.65, 0.75, 1.0), 1.4, 6.0, 70.0, true)
-		l.light_size = 0.3
 		var f: Node = ShipBuilder.FlickerScript.new()
 		f.set(&"mode", "tv")
 		f.set(&"lights", [l])

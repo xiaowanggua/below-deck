@@ -222,6 +222,7 @@ func rebuild_structure() -> void:
 	lay.build()
 	b._flush_batches()
 	grid = ZoneGrid.new(lay)
+	guard_lights()
 	structure_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	rebuilt.emit("structure")
 
@@ -248,14 +249,28 @@ func rebuild_items(ids: Array = [], all := false) -> void:
 			item_boxes.erase(id)
 			_item_hash.erase(id)
 	apply_layer_visibility()
+	guard_lights()
 	items_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	rebuilt.emit("items")
+
+
+## Same wall rule as the game (LightGuard): lights without a shadow that would shine through a wall
+## get one, or are shortened. Runs over the whole zone, since a painted wall changes every lamp.
+func guard_lights() -> void:
+	var g := LightGuard.new(doc.zi)
+	for root: Node in [structure_root, items_root]:
+		if root:
+			for n in root.find_children("*", "Light3D", true, false):
+				g.guard(n as Light3D)
 
 
 ## Moves an item's node to its data without rebuilding (dragging).
 func move_item(it: Dictionary) -> void:
 	if item_nodes.has(it.id):
 		_place_item(it)
+		var g := LightGuard.new(doc.zi)
+		for n in (item_nodes[it.id] as Node).find_children("*", "Light3D", true, false):
+			g.guard(n as Light3D)
 
 
 func _place_item(it: Dictionary) -> void:

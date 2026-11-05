@@ -6,12 +6,12 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat
 uniform float distortion = 0.03;
 uniform float ca_amount = 0.0016;
 uniform float sharpen = 0.06;
-uniform vec3 lift = vec3(0.002, 0.008, 0.011);
+uniform vec3 lift = vec3(0.001, 0.004, 0.006);   // a hint of teal in the blacks only
 uniform vec3 gamma = vec3(1.0, 1.0, 1.02);
-uniform vec3 gain = vec3(1.03, 1.0, 0.95);
-uniform float saturation = 0.8;
-uniform float contrast = 1.08;
-uniform float vignette = 0.34;
+uniform vec3 gain = vec3(1.02, 1.0, 0.97);
+uniform float saturation = 0.9;
+uniform float contrast = 1.0;     // contrast comes from the AgX curve (tonemap_agx_contrast)
+uniform float vignette = 0.3;
 uniform float grain = 0.032;
 uniform float fade = 0.0;
 uniform vec3 fade_color : source_color = vec3(0.0);

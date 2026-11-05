@@ -21,6 +21,7 @@ var show_fps := false                  ## --fps / F3: frame counter in the corne
 var start_zone := ""                   ## --zone=<id>: start in this zone (the map editor's play-test)
 var start_at := Vector4.INF            ## --at=x,y,z,yaw: and here instead of its spawn point
 var editor_mode := false               ## the map editor is running: leave the mouse alone
+var free_mouse := false                ## --qa runs / --freemouse: never capture the mouse (tests while you work)
 var _shots: Array = []
 var _shot_dir := "user://screenshots"
 var _settle := 150
@@ -47,10 +48,10 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--mapeditor"):
 		editor_mode = true
 		get_tree().change_scene_to_file.call_deferred("res://scenes/map_editor.tscn")
-	elif _shots.is_empty():
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	else:
+	elif not _shots.is_empty():
 		_run_shots.call_deferred()
+	elif not free_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _setup_input() -> void:
@@ -81,7 +82,7 @@ func _setup_input() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and _shots.is_empty() and not editor_mode:
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and _shots.is_empty() and not editor_mode and not free_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed(&"fullscreen"):
 		var w := get_window()
@@ -133,6 +134,8 @@ func _parse_args() -> void:
 			tutorial = false
 		if a.begins_with("--shots=") or a.begins_with("--qa=") or a in ["--playtest", "--allzones", "--perf", "--nomenu"]:
 			menu = false
+		if a.begins_with("--qa=") or a == "--freemouse":
+			free_mouse = true
 		if a.begins_with("--cover="):
 			cover_path = a.trim_prefix("--cover=")
 		if a.begins_with("--shots="):

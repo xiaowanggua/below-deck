@@ -14,7 +14,8 @@
   是可选/演示区域。
 * **两种形态**：本体（寄生虫）能爬管道、从背后寄生人类，但没有手，开不了门/控制台；
   宿主形态能开门、操作控制台、用 E 使用交互设施（开关、阀门、警铃、对讲机…），攻击会暴露。
-* **目标**：货舱→机舱，杀光/处理掉船员并穿过各区的门；控制台解锁下一区入口。
+* **目标**：货舱→机舱，穿过各区的门（控制台解锁下一区入口），抵达机舱终点即胜利；船员挡路
+  但不要求清场。
 * **风格**：单一冷白灯光（`ShipBuilder.LIGHT_COL`），少反光、偏哑光；不要红/绿/黄/蓝场景灯。
 * **操作**：WASD 移动、Shift 冲刺（约 7 秒体力）、E 交互/寄生、左键横扫、右键扑击；没有跳跃。
   手机有浮动摇杆和触屏按钮。
@@ -61,6 +62,10 @@ godot --path . --resolution 1600x900 res://scenes/map_editor.tscn -- --qa=res://
 godot --headless --path . res://tools/items_audit.tscn        # 所有物件类型 + 交互部件
 godot --path . res://tools/item_gallery.tscn -- --cat=交互 --out=/tmp/g.png  # 物件展厅截图
 ```
+
+用户测试时常在做别的事：`--qa=` 运行和 `--freemouse` 不锁鼠标（`--shots=` 本来就不锁）；要开窗口的
+截图/测试用 `open -g -W -n -a <Godot.app> --args --path . --log-file /tmp/x.log -- …` 在后台启动，不抢焦点。
+参考资料（动画手感、灯光氛围）在 `docs/research/`。
 
 ## 测试策略（重要）
 
@@ -126,6 +131,15 @@ CLI：`python3 tools/agent/editor_bridge.py call|exec|shot|launch`。
 * 一个场景只用一种灯光颜色：冷白 `ShipBuilder.LIGHT_COL`；不要红/绿/黄/蓝场景灯。
 * 少反光：不要镜面地板、大面积湿地；材质偏哑光。
 * 没有跳跃；冲刺约 7 秒；手机有触屏控制。
+* 灯光不能穿墙（`build_test` 会检查下面每一条）：
+  * 灯的 `shadow_bias` 不超过 0.02（吊顶板 `ShipLayout.CEIL` 只有 15 cm）：偏移是按米腐蚀遮挡体
+    的，调大了隔壁房间的灯会从墙顶/吊顶边缘漏进来。
+  * 不用 `light_size`（PCSS）：它的半影搜索会越过 24 cm 的墙，把隔壁的灯漏成一道楔形光；
+    点光阴影用 cube，不用双抛物面。阴影参数统一走 `ShipBuilder.shadow_settings()`。
+  * 不投阴影的灯会直接穿过墙/甲板。建区后 `LightGuard`（`scripts/build/light_guard.gd`）按网格
+    检查：照得到墙后另一个空间的主灯自动开阴影，补光（`fill` 元数据或弱而短的灯）缩短范围；
+    低画质砍掉阴影时也改为缩短。新加灯不用手动处理，但别绕开 `ShipBuilder.omni/spot`。
+  * 笼灯总是投射阴影（灯笼的影子是它的样子，一盏有一盏没有会很怪）。
 * 一物一脚本、房间/检查/agent 命令也是自动登记；不要做“规则编辑器”（房间内容是普通物件 +
   坐标）；随机只作为一次性生成工具。
 * 不要重新运行 `tools/convert_maps.tscn`（会覆盖编辑器里做的地图修改）。

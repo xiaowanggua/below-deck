@@ -13,7 +13,7 @@ const CUTOUT_SHADER := preload("res://shaders/ship_surface_cutout.gdshader")
 ## name -> parameters. `tex` = ambientCG id, `s` = tiles per metre, others map to shader uniforms.
 const DEFS := {
 	# --- architecture (walls stay mid-tone so the lamps make pools of light instead of washing out)
-	&"wall_paint": {tex = "PaintedMetal012", s = 0.75, tint = Color(0.60, 0.61, 0.58), contrast = 0.35, grime = 0.55, leaks = 0.45, rough_add = 0.30, nd = 0.3, metal_mul = 0.3, specular = 0.12, band = 1.05, band_col = Color(0.26, 0.30, 0.29), wear = 1.0},
+	&"wall_paint": {tex = "PaintedMetal012", s = 0.75, tint = Color(0.60, 0.61, 0.58), contrast = 0.35, grime = 0.55, leaks = 0.45, rough_add = 0.30, nd = 0.3, metal_mul = 0.3, specular = 0.12, band = 1.05, band_col = Color(0.24, 0.27, 0.28), wear = 1.0},
 	&"wall_paint_clean": {tex = "PaintedMetal012", s = 0.75, tint = Color(0.68, 0.66, 0.61), contrast = 0.25, grime = 0.3, leaks = 0.1, nd = 0.25, metal_mul = 0.3, rough_add = 0.32, specular = 0.12, wear = 1.0},
 	&"wall_mint": {tex = "PaintedMetal010", s = 0.6, tint = Color(0.56, 0.63, 0.59), contrast = 0.3, grime = 0.4, leaks = 0.3, nd = 0.35, metal_mul = 0.3, rough_add = 0.30, specular = 0.12, wear = 1.0},
 	&"wall_ext": {tex = "PaintedMetal010", s = 0.4, tint = Color(0.66, 0.66, 0.64), contrast = 0.8, grime = 0.3, leaks = 0.8, wet = 0.25, puddles = 0.0, wear = 1.0, specular = 0.14, rough_add = 0.30},
@@ -27,8 +27,8 @@ const DEFS := {
 	&"container_white": {tex = "CorrugatedSteel005", s = 0.6, tint = Color(0.64, 0.64, 0.61), grime = 0.6, leaks = 0.45, rough_add = 0.12, specular = 0.3},
 	&"ceiling_paint": {tex = "PaintedMetal012", s = 0.6, tint = Color(0.68, 0.68, 0.66), contrast = 0.15, grime = 0.0, leaks = 0.0, nd = 0.25, metal_mul = 0.3, rough_add = 0.30, specular = 0.10, wear = 1.0},
 	&"frame_paint": {tex = "PaintedMetal012", s = 0.9, tint = Color(0.50, 0.51, 0.49), contrast = 0.4, grime = 0.4, leaks = 0.15, nd = 0.4, metal_mul = 0.3, rough_add = 0.28, specular = 0.14, wear = 1.0},
-	&"floor_paint": {tex = "PaintedMetal006", s = 0.45, tint = Color(0.40, 0.45, 0.42), desat = 0.55, contrast = 0.6, grime = 0.45, wet = 0.0, puddles = 0.0, rough_mul = 1.0, rough_add = 0.32, wear = 1.0, specular = 0.4},
-	&"floor_paint_dry": {tex = "PaintedMetal006", s = 0.45, tint = Color(0.42, 0.46, 0.43), desat = 0.55, contrast = 0.6, grime = 0.4, wet = 0.0, puddles = 0.0, rough_add = 0.32, wear = 1.0, specular = 0.4},
+	&"floor_paint": {tex = "PaintedMetal006", s = 0.45, tint = Color(0.41, 0.44, 0.44), desat = 0.55, contrast = 0.6, grime = 0.45, wet = 0.0, puddles = 0.0, rough_mul = 1.0, rough_add = 0.32, wear = 1.0, specular = 0.4},
+	&"floor_paint_dry": {tex = "PaintedMetal006", s = 0.45, tint = Color(0.42, 0.45, 0.45), desat = 0.55, contrast = 0.6, grime = 0.4, wet = 0.0, puddles = 0.0, rough_add = 0.32, wear = 1.0, specular = 0.4},
 	&"floor_red": {tex = "PaintedMetal004", s = 0.4, tint = Color(0.44, 0.31, 0.28), desat = 0.5, contrast = 0.5, grime = 0.5, wet = 0.0, puddles = 0.0, rough_add = 0.32, wear = 1.0, specular = 0.4},
 	&"diamond": {tex = "DiamondPlate003", s = 0.9, tint = Color(0.60, 0.60, 0.58), grime = 0.45, wet = 0.0, puddles = 0.03, rough_add = 0.18, specular = 0.4},
 	&"deck_ext": {tex = "DiamondPlate008A", s = 0.8, tint = Color(0.7, 0.72, 0.72), grime = 0.3, wet = 0.75, puddles = 0.85, leaks = 0.0},
@@ -39,7 +39,7 @@ const DEFS := {
 	&"rust": {tex = "Rust007", s = 0.5, metal_mul = 0.0, grime = 0.2},
 	&"rust_plates": {tex = "MetalPlates011", s = 0.4, grime = 0.3},
 	&"plates": {tex = "MetalPlates009", s = 0.5, tint = Color(0.62, 0.62, 0.61), grime = 0.35, leaks = 0.15, specular = 0.18, rough_add = 0.30},
-	&"plates_dark": {tex = "MetalPlates006", s = 0.6, tint = Color(0.7, 0.7, 0.7), grime = 0.35, specular = 0.18, rough_add = 0.30},
+	&"plates_dark": {tex = "MetalPlates009", s = 0.25, tint = Color(0.44, 0.46, 0.45), contrast = 0.8, grime = 0.6, leaks = 0.0, specular = 0.14, rough_add = 0.34, metal_mul = 0.5, seams = 1.0, seam_flat = Vector2(2.4, 6.0)},
 	&"corrugated": {tex = "CorrugatedSteel005", s = 0.5, tint = Color(0.66, 0.66, 0.66), grime = 0.2},
 	&"tiles_white": {tex = "Tiles107", s = 0.55, metal_mul = 0.0, tint = Color(0.62, 0.64, 0.62), grime = 0.5, leaks = 0.2, wet = 0.0, puddles = 0.0, rough_add = 0.28},
 	&"tiles_checker": {tex = "Tiles074", s = 0.45, metal_mul = 0.0, tint = Color(0.7, 0.68, 0.64), contrast = 0.7, grime = 0.4, wet = 0.0, puddles = 0.0, rough_add = 0.28},
@@ -188,6 +188,11 @@ func _surface(d: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("wear_patches", d.get("wear", 0.0))
 	m.set_shader_parameter("band_h", d.get("band", 0.0))
 	m.set_shader_parameter("band_color", d.get("band_col", Color(0.3, 0.33, 0.31)))
+	m.set_shader_parameter("seams", d.get("seams", 0.0))
+	if d.has("seam_wall"):
+		m.set_shader_parameter("seam_wall", d.seam_wall)
+	if d.has("seam_flat"):
+		m.set_shader_parameter("seam_flat", d.seam_flat)
 	var frost: float = d.get("frost", 0.0)
 	m.set_shader_parameter("frost", frost)
 	if frost > 0.0:

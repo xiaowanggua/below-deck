@@ -18,6 +18,7 @@ var _hold := 0.0
 func _ready() -> void:
 	for l in lights:
 		_base.append((l as Light3D).light_energy)
+		(l as Light3D).set_meta(&"base_energy", (l as Light3D).light_energy)   # LightGuard reads it, not the flicker
 	if material is StandardMaterial3D:
 		_mat_base = (material as StandardMaterial3D).emission_energy_multiplier
 	_t = randf() * 10.0

@@ -110,9 +110,9 @@ func _ready() -> void:
 	l.light_color = light_color
 	l.light_energy = energy
 	l.shadow_enabled = shadow
-	l.shadow_bias = 0.03
+	l.shadow_bias = 0.015          # keep it under the deckhead thickness (ShipLayout.CEIL)
 	l.shadow_normal_bias = 1.0
-	l.light_size = 0.05
+	l.light_size = 0.0             # no PCSS: it lets light seep through thin walls (see ShipBuilder.shadow_settings)
 	l.light_volumetric_fog_energy = 1.6
 	l.distance_fade_enabled = true
 	l.distance_fade_begin = 24.0

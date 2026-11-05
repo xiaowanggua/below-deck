@@ -4,7 +4,7 @@
 	"name": "货舱",
 	"row0": 0,
 	"style": "lower",
-	"flags": {"open_floor": "plates_dark", "open_wall": "wall_hold", "deck_roof": true},
+	"flags": {"open_floor": "diamond", "open_wall": "wall_hold", "deck_roof": true},
 	"layers": [
 		{
 			"y": -9,
@@ -21,7 +21,7 @@
 				"vKKKKKKKKKKKKKKv",
 				"vKKKKKKKKKKKKKKv",
 				"vKKKKKKKKKKKKKKv",
-				"@KKKKKKKKKKKKKKv",
+				"@KKKKKKKKKKKKKK@",
 				"vKKKKKKKKKKKKKKv",
 				"vKKKKKKKKKKKKKKv",
 				"vKKKKKKKKKKKKKKv",
@@ -129,7 +129,7 @@
 		{"id": "i28", "type": "pipe_run", "layer": 0, "pos": [-13.8, -5.26, -52.74], "yaw": 0, "seed": 1121148345, "p": {"pts": [[0, 0, 0], [8.22, 0, 0]], "r": 0.09, "mat": "paint_grey", "ceil": 0.4, "step": 1.4, "flanges": true, "tint": []}},
 		{"id": "i29", "type": "puddle", "layer": 0, "pos": [-8.5, -9, -53.6], "yaw": 0, "seed": 293657290, "p": {"size": 1.2}},
 		{"id": "i30", "type": "fluoro", "layer": 0, "pos": [-10.627, -4.88, -54], "yaw": 90, "seed": 1620240484, "p": {"mode": "on", "shadow": true, "energy": 2.2, "length": 1.25, "fill": true}},
-		{"id": "i31", "type": "fluoro", "layer": 0, "pos": [-7.373, -4.88, -54], "yaw": 90, "seed": 1882740812, "p": {"mode": "flicker", "shadow": false, "energy": 2.2, "length": 1.25, "fill": true}},
+		{"id": "i31", "type": "fluoro", "layer": 0, "pos": [-7.373, -4.88, -54], "yaw": 90, "seed": 1882740812, "p": {"mode": "on", "shadow": false, "energy": 2.2, "length": 1.25, "fill": true}},
 		{"id": "i32", "type": "omni", "layer": 0, "pos": [-9, -6.723, -54], "yaw": 0, "seed": 531410436, "p": {"energy": 0.45, "range": 7.808, "shadow": false, "fog": 1.2}},
 		{"id": "i33", "type": "table", "layer": 1, "pos": [-10.63, -4.5, -57.48], "yaw": 0, "seed": 1048423030, "p": {"w": 2.4, "d": 0.8, "h": 0.9, "top": "wood", "fiddle": false}},
 		{"id": "i34", "type": "vice", "layer": 1, "pos": [-9.73, -3.58, -57.18], "yaw": 0, "seed": 1015062924},
@@ -187,7 +187,7 @@
 		{"id": "i88", "type": "container", "layer": 0, "pos": [3.593, -3.8, -81.77], "yaw": -0.27, "seed": 325619765, "p": {"color": "green"}},
 		{"id": "i89", "type": "container", "layer": 0, "pos": [3.611, -9, -69.97], "yaw": -0.18, "seed": 2037729148, "p": {"color": "red"}},
 		{"id": "i90", "type": "container", "layer": 0, "pos": [3.578, -9, -63.67], "yaw": 0.06, "seed": 1172179049, "p": {"color": "grey"}},
-		{"id": "i91", "type": "container", "layer": 0, "pos": [3.611, -6.4, -63.67], "yaw": 0.37, "seed": 1341598822, "p": {"color": "blue"}},
+		{"id": "i91", "type": "container", "layer": 0, "pos": [3.611, -6.4, -67.5], "yaw": 0.37, "seed": 1341598822, "p": {"color": "blue"}},
 		{"id": "i92", "type": "container", "layer": 0, "pos": [6.222, -9, -94.37], "yaw": 0.05, "seed": 1398691939, "p": {"color": "blue"}},
 		{"id": "i93", "type": "container", "layer": 0, "pos": [6.224, -9, -88.07], "yaw": -0.01, "seed": 276683501, "p": {"color": "red"}},
 		{"id": "i94", "type": "container", "layer": 0, "pos": [6.199, -9, -81.77], "yaw": -0.2, "seed": 1867102994, "p": {"color": "green"}},
@@ -269,9 +269,9 @@
 		{"id": "i172", "type": "highbay_lamp", "layer": 0, "pos": [-6, -1.2, -88], "yaw": 0, "seed": 976480563, "p": {"cable": 0.6, "bulb": true, "energy": 10, "range": 16, "angle": 75, "shadow": true, "mode": "on", "fog": 1.6}},
 		{"id": "i173", "type": "highbay_lamp", "layer": 0, "pos": [6, -1.2, -88], "yaw": 0, "seed": 601579033, "p": {"cable": 0.6, "bulb": true, "energy": 10, "range": 16, "angle": 75, "shadow": false, "mode": "dead", "fog": 1.6}},
 		{"id": "i174", "type": "highbay_lamp", "layer": 0, "pos": [-6, -1.2, -74], "yaw": 0, "seed": 1591375728, "p": {"cable": 0.6, "bulb": true, "energy": 10, "range": 16, "angle": 75, "shadow": true, "mode": "on", "fog": 1.6}},
-		{"id": "i175", "type": "highbay_lamp", "layer": 0, "pos": [6, -1.2, -74], "yaw": 0, "seed": 548564008, "p": {"cable": 0.6, "bulb": true, "energy": 10, "range": 16, "angle": 75, "shadow": false, "mode": "flicker", "fog": 1.6}},
+		{"id": "i175", "type": "highbay_lamp", "layer": 0, "pos": [6, -1.2, -74], "yaw": 0, "seed": 548564008, "p": {"cable": 0.6, "bulb": true, "energy": 10, "range": 16, "angle": 75, "shadow": false, "mode": "on", "fog": 1.6}},
 		{"id": "i176", "type": "highbay_lamp", "layer": 0, "pos": [0, -1.2, -64], "yaw": 0, "seed": 602479326, "p": {"cable": 0.6, "bulb": true, "energy": 10, "range": 16, "angle": 75, "shadow": true, "mode": "on", "fog": 1.6}},
-		{"id": "i177", "type": "cage_lamp", "layer": 0, "pos": [-13.86, -6.4, -92.5], "yaw": 90, "seed": 1082202533, "p": {"energy": 1.3, "range": 7, "shadow": false, "mode": "on", "ceiling": false}},
+		{"id": "i177", "type": "cage_lamp", "layer": 0, "pos": [-13.86, -6.4, -91.5], "yaw": 90, "seed": 1082202533, "p": {"energy": 1.3, "range": 7, "shadow": false, "mode": "on", "ceiling": false}},
 		{"id": "i178", "type": "cage_lamp", "layer": 0, "pos": [13.86, -6.4, -92.5], "yaw": -90, "seed": 1446992622, "p": {"energy": 1.3, "range": 7, "shadow": false, "mode": "on", "ceiling": false}},
 		{"id": "i179", "type": "cage_lamp", "layer": 0, "pos": [-13.86, -6.4, -87], "yaw": 90, "seed": 1602673431, "p": {"energy": 1.3, "range": 7, "shadow": false, "mode": "dead", "ceiling": false}},
 		{"id": "i180", "type": "cage_lamp", "layer": 0, "pos": [13.86, -6.4, -85.5], "yaw": -90, "seed": 663773696, "p": {"energy": 1.3, "range": 7, "shadow": false, "mode": "on", "ceiling": false}},
@@ -300,6 +300,7 @@
 		{"id": "i203", "type": "cage_lamp", "layer": 1, "pos": [13.88, -2.2, -69], "yaw": -90, "seed": 927814357, "p": {"energy": 1.1, "range": 6, "shadow": false, "mode": "on", "ceiling": false}},
 		{"id": "i204", "type": "cage_lamp", "layer": 1, "pos": [13.88, -2.2, -65], "yaw": -90, "seed": 1045369784, "p": {"energy": 1.1, "range": 6, "shadow": true, "mode": "dead", "ceiling": false}},
 		{"id": "i205", "type": "cage_lamp", "layer": 1, "pos": [13.88, -2.2, -61], "yaw": -90, "seed": 2113902066, "p": {"energy": 1.1, "range": 6, "shadow": false, "mode": "on", "ceiling": false}},
-		{"id": "i206", "type": "cage_lamp", "layer": 1, "pos": [13.88, -2.2, -57], "yaw": -90, "seed": 1901137164, "p": {"energy": 1.1, "range": 6, "shadow": true, "mode": "on", "ceiling": false}}
+		{"id": "i206", "type": "cage_lamp", "layer": 1, "pos": [13.88, -2.2, -57], "yaw": -90, "seed": 1901137164, "p": {"energy": 1.1, "range": 6, "shadow": true, "mode": "on", "ceiling": false}},
+		{"id": "i214", "type": "pipe_run", "layer": 0, "pos": [-32.5, -4.88, -103], "yaw": 0, "seed": 1975988523}
 	]
 }
