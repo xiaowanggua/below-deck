@@ -32,10 +32,10 @@ const POSSESS_TIME := 1.5
 const LATCH_TIME := 0.4
 const SWIPE_RANGE := 3.8
 const SWIPE_HALF := 50.0
-const WINDUP := 0.2
-const SWEEP := 0.15
-const RECOVER := 0.24
-const STYLES := ["sweep", "rising", "sweep", "slam"]    ## swing shapes, cycled with some shuffle
+const WINDUP := 0.22             ## anticipation a touch longer, the strike itself snappier;
+const SWEEP := 0.12              ## the hit still lands ~0.28 s after release and a swing
+const RECOVER := 0.26            ## still takes ~0.6 s (a queued strike cuts the recovery)
+const STYLES := ["sweep", "rising", "sweep", "slam"]    ## swing shapes, cycled in order (sides alternate too)
 const POUNCE_MULT := 1.7        ## lunge + strike: a heavier blow
 const MONSTER_HP := 100.0
 const MONSTER_BULLET := 20.0    ## five bullets kill the parasite
@@ -720,7 +720,7 @@ func _attack_tick(delta: float) -> void:
 				_queued = false
 				attack_phase = "aim"
 				attack_side = 1 - attack_side
-				_style_i = (_style_i + 1 + (1 if randf() < 0.3 else 0)) % STYLES.size()
+				_style_i = (_style_i + 1) % STYLES.size()
 				attack_style = STYLES[_style_i]
 				viewmodel.call(&"set_style", attack_style)
 				viewmodel.call(&"aim", 1.0, attack_side)

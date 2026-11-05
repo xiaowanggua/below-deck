@@ -708,8 +708,29 @@ func blood(pos: Vector3, dir: Vector3) -> void:
 		w.global_transform = Transform3D(Basis(x, up, x.cross(up)), hit.position)
 
 
+## Soft round puff for the blood mist (an untextured quad read as a hard red square).
+var _puff_tex: Texture2D
+
+
+func _puff() -> Texture2D:
+	if _puff_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.45, Color(1, 1, 1, 0.55))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		_puff_tex = t
+	return _puff_tex
+
+
 ## A body cut down by the sweep: a burst of blood and mist thrown along the blow, spatter on the
-## floor and on whatever stands behind, and a red flash of light.
+## floor and on whatever stands behind. No coloured flash light: the ship keeps one light colour.
 func gore(c: Crew, dir: Vector3) -> void:
 	var chest := c.global_position + Vector3(0, 1.15, 0)
 	for pass_i in 2:
@@ -735,8 +756,10 @@ func gore(c: Crew, dir: Vector3) -> void:
 		qm.size = Vector2(0.03, 0.03) if pass_i == 0 else Vector2(0.22, 0.22)
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = Color(0.42, 0.02, 0.02) if pass_i == 0 else Color(0.35, 0.02, 0.02, 0.35)
+		mat.albedo_color = Color(0.42, 0.02, 0.02) if pass_i == 0 else Color(0.3, 0.02, 0.02, 0.4)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if pass_i == 1 else BaseMaterial3D.TRANSPARENCY_DISABLED
+		if pass_i == 1:
+			mat.albedo_texture = _puff()
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		mat.vertex_color_use_as_albedo = false
 		qm.material = mat
@@ -745,16 +768,6 @@ func gore(c: Crew, dir: Vector3) -> void:
 		p.global_position = chest
 		p.emitting = true
 		get_tree().create_timer(2.0).timeout.connect(p.queue_free)
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.25, 0.18)
-	l.light_energy = 2.0
-	l.omni_range = 3.0
-	l.shadow_enabled = false
-	fx_root.add_child(l)
-	l.global_position = chest
-	var tw := l.create_tween()
-	tw.tween_property(l, "light_energy", 0.0, 0.25)
-	tw.tween_callback(l.queue_free)
 	blood(c.global_position + dir * 0.6, dir)
 	# a long smear along the throw
 	if ship != null:

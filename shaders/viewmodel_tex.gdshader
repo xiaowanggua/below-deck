@@ -9,7 +9,7 @@ uniform float swell = 0.0;          // 0..1 aiming / striking
 uniform float wear = 0.0;           // 0..1 how far the body is spent
 
 void vertex() {
-	VERTEX += NORMAL * swell * 0.006;
+	VERTEX += NORMAL * swell * (0.009 + 0.003 * sin(TIME * 13.0));  // straining, twitching
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION.z = mix(POSITION.z, POSITION.w, 0.96);
 }

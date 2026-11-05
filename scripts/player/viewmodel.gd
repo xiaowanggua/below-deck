@@ -1,27 +1,38 @@
 extends Node3D
 ## First-person flesh. Parasite: three wet tendrils at the bottom of the view that paddle as it
 ## crawls and lash out when it takes a body. Host: the stolen forearms (a Tripo model, mirrored for
-## the left); aiming swells the arm, the wind-up splits it and a tentacle whips across 100 degrees
-## (with a smear of lagging copies), then retracts. Tendrils are rebuilt every frame as tubes.
+## the left). Aiming cocks the striking arm back by the shoulder and swells it; the wind-up splits it
+## and coils a tentacle behind; the strike lashes it across the view while the arm drives through;
+## the recovery overshoots, then reels the tentacle back in. Everything is rebuilt every frame as
+## tubes, and a translucent ribbon between the last few frames of the lash is its motion smear.
+##
+## The rig lags a little behind the camera when you turn (look inertia), breathes when still, bobs
+## on the walk and pumps on the run. A faint cold fill light that only touches the viewmodel layer
+## keeps the hands readable in the dark rooms without lighting the scene.
 
 const SLEEVES := {
 	"deckhand": Color(0.85, 0.36, 0.08), "engineer": Color(0.12, 0.15, 0.24), "officer": Color(0.82, 0.82, 0.8),
 	"cook": Color(0.86, 0.85, 0.82), "bosun": Color(0.82, 0.66, 0.12), "sailor_f": Color(0.13, 0.17, 0.26),
 }
 const GLOVES := {"deckhand": true, "engineer": true, "bosun": true}
+const VM_LAYER := 1 << 19           ## render layer 20: the viewmodel, the only layer the fill light touches
+const FILL := {"monster": 0.08, "host": 0.3}
 
 var form := "monster"
 var model_id := ""
 var _flesh: ShaderMaterial
 var _sleeve_mat: ShaderMaterial
 var _skin_mat: ShaderMaterial
+var _smear_mat: ShaderMaterial
 var _im_flesh := ImmediateMesh.new()
 var _im_sleeve := ImmediateMesh.new()
 var _im_skin := ImmediateMesh.new()
+var _im_smear := ImmediateMesh.new()
 var _t := 0.0
 var _speed := 0.0
 var _bob := 0.0
 var _fast := false
+var _sprint := 0.0
 var _possess := -1.0
 var _aim := 0.0
 var _aim_target := 0.0
@@ -34,6 +45,11 @@ var _dead := 0.0
 var _dying := false
 var _arms: Array[Node3D] = []       ## right, left forearm models
 var _arm_mat: ShaderMaterial
+var _fill: OmniLight3D
+var _cam_prev := Vector2.INF        ## camera yaw / pitch last frame, for the look inertia
+var _sway := Vector3.ZERO           ## inertia offset: x, y, roll
+var _sway_v := Vector3.ZERO         ## its velocity (second-order spring)
+var _trail: Array[PackedVector3Array] = []   ## the lash on the last few frames (newest first)
 var wear := 0.0
 var _style := "sweep"
 const ARM_MODEL := "res://assets/models/host_arm.glb"
@@ -41,6 +57,11 @@ const ARM_MODEL := "res://assets/models/host_arm.glb"
 const ARM_AXIS := Vector3(-0.054, 0.300, 0.952)
 const ARM_PALM := Vector3(0.99, 0.02, -0.13)
 const ARM_HALF := 0.27
+const TRAIL_FRAMES := 3
+## Rest pose of the right arm in camera space (the left is mirrored). The hands sit in the lower
+## corners, well inside the frame: at 74 degrees the wrist is about three quarters of the way down.
+const ELBOW := Vector3(0.27, -0.375, 0.05)
+const WRIST := Vector3(0.19, -0.222, -0.35)
 
 
 func _ready() -> void:
@@ -51,15 +72,30 @@ func _ready() -> void:
 	_flesh.set_shader_parameter("pulse", 0.6)
 	_sleeve_mat = _vm_mat(Color(0.5, 0.5, 0.5), 0.85)
 	_skin_mat = _vm_mat(Color(0.62, 0.45, 0.38), 0.6)
-	for pair: Array in [[_im_flesh, _flesh], [_im_sleeve, _sleeve_mat], [_im_skin, _skin_mat]]:
+	_smear_mat = ShaderMaterial.new()
+	_smear_mat.shader = preload("res://shaders/flesh_smear.gdshader")
+	for pair: Array in [[_im_flesh, _flesh], [_im_sleeve, _sleeve_mat], [_im_skin, _skin_mat], [_im_smear, _smear_mat]]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = pair[0]
 		mi.material_override = pair[1]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 4.0
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mi.layers = VM_LAYER
 		add_child(mi)
 	_make_arms()
+	# top fill from just above the eye: same cold white as the ship, only on the viewmodel layer
+	_fill = OmniLight3D.new()
+	_fill.light_color = ShipBuilder.LIGHT_COL
+	_fill.light_energy = FILL.monster
+	_fill.light_specular = 0.25
+	_fill.omni_range = 1.5
+	_fill.omni_attenuation = 1.2
+	_fill.light_cull_mask = VM_LAYER
+	_fill.shadow_enabled = false
+	_fill.light_volumetric_fog_energy = 0.0
+	_fill.position = Vector3(0.0, 0.3, 0.08)
+	add_child(_fill)
 
 
 func _make_arms() -> void:
@@ -73,6 +109,7 @@ func _make_arms() -> void:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			m.extra_cull_margin = 2.0
+			m.layers = VM_LAYER
 			if _arm_mat == null:
 				var src := m.get_active_material(0) as BaseMaterial3D
 				_arm_mat = ShaderMaterial.new()
@@ -110,6 +147,9 @@ func set_form(f: String, host: Node) -> void:
 	_aim_target = 0.0
 	_detach = -1.0
 	_gone = [false, false]
+	_trail.clear()
+	if _fill:
+		_fill.light_energy = FILL.get(f, FILL.monster)
 	if host:
 		model_id = host.get(&"model_id")
 		_sleeve_mat.set_shader_parameter("albedo", SLEEVES.get(model_id, Color(0.4, 0.4, 0.4)))
@@ -179,31 +219,66 @@ func _process(delta: float) -> void:
 	_t += delta
 	_aim = move_toward(_aim, _aim_target, delta * 5.0)
 	_dead = move_toward(_dead, 1.0 if _dying else 0.0, delta * 0.8)
-	_im_flesh.clear_surfaces()
-	_im_sleeve.clear_surfaces()
-	_im_skin.clear_surfaces()
-	_im_flesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	_im_sleeve.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	_im_skin.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_sprint = move_toward(_sprint, 1.0 if _fast and _phase == "" and _aim < 0.05 else 0.0, delta * 4.0)
+	_inertia(delta)
+	for im in [_im_flesh, _im_sleeve, _im_skin, _im_smear]:
+		(im as ImmediateMesh).clear_surfaces()
+		(im as ImmediateMesh).surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	if form == "monster" or _detach >= 0.0:
 		_tendrils()
 	for side in _arms.size():
 		_arms[side].visible = false
+	var lashing := false
 	if form == "host" and _detach < 0.4:
 		for side in 2:
 			if not _gone[side]:
-				_arm(side)
+				lashing = _arm(side) or lashing
+	if not lashing:
+		_trail.clear()
+	_smear()
 	if _arm_mat:
 		_arm_mat.set_shader_parameter("swell", _aim)
 		_arm_mat.set_shader_parameter("wear", wear)
 	_flesh.set_shader_parameter("pulse", 0.6 + _aim * 1.4 + (1.0 if _phase in ["windup", "sweep"] else 0.0))
-	for im in [_im_flesh, _im_sleeve, _im_skin]:
+	for im in [_im_flesh, _im_sleeve, _im_skin, _im_smear]:
 		# ImmediateMesh refuses an empty surface; give it a degenerate triangle
 		(im as ImmediateMesh).surface_set_normal(Vector3.UP)
+		if im == _im_smear:
+			_im_smear.surface_set_color(Color(0, 0, 0, 0))
 		(im as ImmediateMesh).surface_add_vertex(Vector3.ZERO)
 		(im as ImmediateMesh).surface_add_vertex(Vector3.ZERO)
 		(im as ImmediateMesh).surface_add_vertex(Vector3.ZERO)
 		(im as ImmediateMesh).surface_end()
+
+
+## The rig trails the camera when it turns and rolls a little into the turn, then springs back:
+## a damped spring (about 13 rad/s, damping 0.8), so it settles with a hint of overshoot instead
+## of the dead ease of a plain lerp.
+func _inertia(delta: float) -> void:
+	var cam := get_parent() as Node3D
+	if cam == null or delta <= 1e-5:
+		return
+	var f := -cam.global_basis.z
+	var now := Vector2(atan2(-f.x, -f.z), asin(clampf(f.y, -1.0, 1.0)))
+	var want := Vector3.ZERO
+	if _cam_prev != Vector2.INF:
+		var d := Vector2(wrapf(now.x - _cam_prev.x, -PI, PI), now.y - _cam_prev.y)
+		if d.length() < 0.5:            # a teleport is not a turn
+			var rate := d / delta
+			want.x = clampf(rate.x * 0.006, -0.04, 0.04)
+			want.y = clampf(-rate.y * 0.005, -0.03, 0.03)
+			want.z = want.x * 1.4
+	_cam_prev = now
+	var w := 13.0
+	var z := 0.8
+	var steps := ceili(minf(delta, 0.1) / (1.0 / 120.0))
+	var h := minf(delta, 0.1) / steps
+	for i in steps:
+		_sway_v += ((want - _sway) * w * w - _sway_v * 2.0 * z * w) * h
+		_sway += _sway_v * h
+	_sway = _sway.clamp(Vector3(-0.045, -0.035, -0.045), Vector3(0.045, 0.035, 0.045))
+	position = Vector3(_sway.x, _sway.y, 0.0)
+	rotation = Vector3(0.0, 0.0, _sway.z)
 
 
 func _tendrils() -> void:
@@ -227,20 +302,63 @@ func _tendrils() -> void:
 			var p := base.lerp(ctrl, u).lerp(ctrl.lerp(tip, u), u)
 			p += Vector3(sin(u * 6.0 + _t * 4.0 + i), cos(u * 5.0 + _t * 3.3 + i), 0) * 0.006 * u
 			pts.append(p)
-			radii.append(lerpf(0.042, 0.004, pow(u, 0.8)) * (1.0 + lunge * 0.25))
+			radii.append(lerpf(0.042, 0.004, pow(u, 0.8)) * (1.0 + lunge * 0.15))
 		tube(_im_flesh, pts, radii, 9)
 
 
-func _arm(side: int) -> void:
+static func _ease_out(x: float) -> float:
+	var c := clampf(x, 0.0, 1.0)
+	return 1.0 - (1.0 - c) * (1.0 - c)
+
+
+## Wrist and elbow offsets of the striking arm for the current phase: cocked back while aiming and
+## winding up, driven through the target on the strike, eased home on the recovery.
+func _strike_pose(sgn: float, raise: float) -> Array:
+	var cock := Vector3(sgn * 0.07, 0.07, 0.13)
+	var thru := Vector3(-sgn * 0.22, 0.03, -0.12)
+	match _style:
+		"rising":
+			cock = Vector3(sgn * 0.08, -0.03, 0.1)
+			thru = Vector3(-sgn * 0.18, 0.12, -0.1)
+		"slam":
+			cock = Vector3(sgn * 0.04, 0.15, 0.06)
+			thru = Vector3(-sgn * 0.03, -0.13, -0.12)
+	var w := cock * 0.7 * raise
+	match _phase:
+		"windup":
+			w = (cock * 0.7).lerp(cock, _ease_out(_k))
+		"sweep":
+			w = cock.lerp(thru, _ease_out(_k * 1.5))
+		"recover":
+			w = thru.lerp(Vector3.ZERO, smoothstep(0.0, 1.0, _k))
+	return [w, w * 0.45]
+
+
+## Returns true while this arm is lashing (so the smear trail keeps its history).
+func _arm(side: int) -> bool:
 	var sgn := 1.0 if side == 0 else -1.0       # right arm on the right of the view
-	var walk := clampf(_speed / 4.0, 0.0, 1.0)
-	var sway := Vector3(sin(_bob + side * PI) * 0.012 * walk, absf(cos(_bob)) * 0.01 * walk, 0)
-	var active := side == _side and (_aim > 0.01 or _phase != "")
+	var mir := Vector3(sgn, 1, 1)
+	var walk := clampf(_speed / 4.0, 0.0, 1.0) * (1.0 - _sprint)
+	var ph := _bob + side * PI
+	var breathe := sin(_t * 1.6 + side * 0.7) * 0.004 * (1.0 - walk)
+	var sway := Vector3(sin(ph) * 0.014 * walk, absf(cos(_bob)) * 0.012 * walk + breathe, 0)
+	# running: the arms pump fore and aft, a little lower and wider
+	sway += Vector3(sgn * 0.02, -0.035 + sin(ph) * 0.02, -sin(ph) * 0.07) * _sprint
+	var busy := _aim > 0.01 or _phase != ""
+	var active := side == _side and busy
 	var raise := _aim if active else 0.0
 	var drop := clampf(_detach * 3.0, 0.0, 1.0) if _detach >= 0.0 else 0.0
-	var tremble := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.004 * raise
-	var elbow := Vector3(sgn * 0.3, -0.42, 0.06) + sway
-	var wrist := Vector3(sgn * 0.21, -0.27 + raise * 0.08, -0.34 + raise * 0.06) + sway + tremble
+	var tremble := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.004 * raise * (1.0 if _phase in ["", "windup"] else 0.0)
+	var elbow := ELBOW * mir + sway
+	var wrist := WRIST * mir + sway + tremble
+	if active:
+		var pose := _strike_pose(sgn, raise)
+		wrist += pose[0]
+		elbow += pose[1]
+	elif busy:
+		# the free hand drops away while the other one works
+		wrist.y -= _aim * 0.035
+		elbow.y -= _aim * 0.02
 	wrist.y -= drop * 0.4
 	elbow.y -= drop * 0.4
 	var split := 0.0
@@ -248,24 +366,18 @@ func _arm(side: int) -> void:
 		"windup": split = _k if active else 0.0
 		"sweep": split = 1.0 if active else 0.0
 		"recover": split = (1.0 - _k) if active else 0.0
+	var fwd := (wrist - elbow).normalized()
 	if side < _arms.size():
 		_place_arm(side, elbow, wrist, sgn, split)
-		var fwd2 := (wrist - elbow).normalized()
 		if split > 0.0:
-			_tentacle(elbow + fwd2 * ARM_HALF * 1.25, fwd2, sgn, split)
-			if _phase == "sweep":
-				var k2 := _k
-				for g in 2:
-					_k = maxf(k2 - 0.12 * (g + 1), 0.0)
-					_tentacle(elbow + fwd2 * ARM_HALF * 1.25, fwd2, sgn, split * (0.55 - g * 0.2))
-				_k = k2
-		return
+			_tentacle(elbow + fwd * ARM_HALF * 1.25, fwd, sgn, split)
+			return true
+		return false
 	# sleeve
 	var sl := PackedVector3Array([elbow + Vector3(0, -0.05, 0.08), elbow, elbow.lerp(wrist, 0.55), wrist.lerp(elbow, 0.12)])
 	var sr := PackedFloat32Array([0.058, 0.055, 0.047 + split * 0.01, 0.042 + split * 0.012])
 	tube(_im_sleeve, sl, sr, 10)
 	# hand: palm + fingers, curled; swollen flesh bursting from the cuff once it splits
-	var fwd := (wrist - elbow).normalized()
 	var right := fwd.cross(Vector3.UP).normalized() * sgn
 	var up := right.cross(fwd).normalized() * sgn
 	if split < 0.5:
@@ -288,13 +400,8 @@ func _arm(side: int) -> void:
 			tube(_im_flesh, PackedVector3Array([vp, vp + fwd * 0.04 + right * 0.01, vp + fwd * 0.08]), PackedFloat32Array([0.006 + raise * 0.006, 0.008 + raise * 0.008, 0.004]), 6)
 	if split > 0.0:
 		_tentacle(wrist, fwd, sgn, split)
-		if _phase == "sweep":
-			# motion smear: thinner copies trailing the swing
-			var k := _k
-			for g in 2:
-				_k = maxf(k - 0.12 * (g + 1), 0.0)
-				_tentacle(wrist, fwd, sgn, split * (0.55 - g * 0.2))
-			_k = k
+		return true
+	return false
 
 
 ## Pose the forearm model: cuff at the elbow point, pointing at the wrist, palm turned inwards
@@ -316,50 +423,96 @@ func _place_arm(side: int, elbow: Vector3, wrist: Vector3, sgn: float, split: fl
 	holder.position = elbow + f * (ARM_HALF - 0.03) - f * split * 0.05
 
 
-## The striking tentacle: grows from the wrist, coils back during the wind-up, whips right-to-left.
+## The striking tentacle: grows from the wrist and coils back behind the shoulder on the wind-up,
+## lashes across (its tip trailing, then snapping past), overshoots, and reels back in coiling.
 func _tentacle(base: Vector3, fwd: Vector3, sgn: float, split: float) -> void:
-	var pts := PackedVector3Array()
-	var radii := PackedFloat32Array()
-	var length := 0.0
-	var ang := 0.0
-	# the plane of the swing and its start / end angles per style
 	var axis := Vector3.UP
-	var a0 := 55.0 * sgn
-	var a1 := -55.0 * sgn
-	var back := 75.0 * sgn
+	var a0 := 75.0 * sgn            # cocked: behind the striking shoulder
+	var a1 := -60.0 * sgn           # where the strike ends
+	var tilt := 5.0                 # the flat sweep leans up so it crosses the middle of the view
+	var full := 3.3
+	var back := Vector3(sgn * 0.2, 0.15, 0.25)
 	match _style:
 		"rising":
-			axis = Vector3(0.55 * sgn, 0.84, 0.0).normalized()
+			axis = Vector3(0.72 * sgn, 0.7, 0.0).normalized()
+			tilt = 0.0
 		"slam":
 			axis = Vector3.RIGHT
-			a0 = 70.0
-			a1 = -32.0
-			back = 100.0
+			a0 = 105.0
+			a1 = -35.0
+			tilt = 0.0
+			full = 2.9
+			back = Vector3(sgn * 0.06, 0.26, 0.2)
+	var length := 0.0
+	var ang := 0.0
+	var curl := 0.0                 # extra bend that grows towards the tip, in the cocked direction
+	var coil_amt := 0.4
+	var k := clampf(_k, 0.0, 1.0)
 	match _phase:
 		"windup":
-			length = lerpf(0.08, 0.8, _k)
-			ang = deg_to_rad(lerpf(a0, back, _k))
+			length = lerpf(0.1, 0.85, k)
+			ang = deg_to_rad(lerpf(a0 * 0.6, a0, _ease_out(k)))
+			curl = 0.9 * k
+			coil_amt = 1.0
 		"sweep":
-			length = 3.3 if _style != "slam" else 2.9
-			var e := 1.0 - pow(1.0 - _k, 2.2)          # whips fast, then follows through
+			var e := 1.0 - pow(1.0 - k, 2.2)          # whips fast, then follows through
+			length = lerpf(0.85, full, _ease_out(k * 2.5))
 			ang = deg_to_rad(lerpf(a0, a1, e))
+			curl = lerpf(0.9, -0.45, e)                # the tip lags, then snaps past
+			coil_amt = 0.3
 		"recover":
-			length = lerpf(2.0, 0.0, _k)
-			ang = deg_to_rad(a1 * 1.02)
+			# reels in fast at first so the view clears, settling into the cuff at the end
+			var r := smoothstep(0.0, 1.0, k)
+			length = lerpf(full * 0.94, 0.0, 1.0 - pow(1.0 - k, 2.6))
+			var over := sin(minf(k * 2.5, 1.0) * PI * 0.5) * (1.0 - r)
+			ang = deg_to_rad(a1 + (a1 - a0) * 0.08 * over - a1 * 0.5 * r)
+			curl = lerpf(-0.45, 0.8, r)                # coils up as it comes home
+			coil_amt = 0.4 + 0.8 * r
+	var bend := signf(a0)
+	var lean := Basis(Vector3.RIGHT, deg_to_rad(tilt))
+	var pts := PackedVector3Array()
+	var radii := PackedFloat32Array()
 	var n := 22
-	var dir0 := fwd
 	for s in n:
 		var u := s / float(n - 1)
-		var d: float = length * u
-		var a: float = ang * (0.3 + u * 0.7)
-		var coil := sin(u * 7.0 - _t * 9.0) * 0.06 * u * (1.0 if _phase == "windup" else 0.4)
-		var dir := (Basis(axis, a) * Vector3(0, 0, -1)).normalized()
-		var p := base + dir0 * minf(d, 0.08) + dir * maxf(d - 0.08, 0.0) + Vector3(coil, coil * 0.6 + sin(u * PI) * 0.12 * length * 0.3, 0)
+		var d := length * u
+		var a := ang * (0.3 + u * 0.7) + deg_to_rad(55.0) * curl * u * u * bend
+		var coil := sin(u * 7.0 - _t * 9.0) * 0.06 * u * coil_amt
+		var dir := (lean * (Basis(axis, a) * Vector3(0, 0, -1))).normalized()
+		var p := base + fwd * minf(d, 0.08) + dir * maxf(d - 0.08, 0.0) + Vector3(coil, coil * 0.6 + sin(u * PI) * 0.036 * length, 0)
 		if _phase == "windup":
-			p += Vector3(sgn * 0.2, 0.15, 0.25) * u * _k
+			p += back * u * k
 		pts.append(p)
 		radii.append(lerpf(0.055, 0.008, pow(u, 0.7)) * (0.6 + split * 0.4))
 	tube(_im_flesh, pts, radii, 10)
+	_trail.push_front(pts)
+	if _trail.size() > TRAIL_FRAMES:
+		_trail.resize(TRAIL_FRAMES)
+
+
+## Motion smear: a translucent ribbon swept between the lash on the last few frames. It has area
+## only while the tentacle moves fast, so it shows on the strike and vanishes at rest (and freezes
+## with the hit-stop, when consecutive frames are the same).
+func _smear() -> void:
+	if _trail.size() < 2:
+		return
+	var im := _im_smear
+	im.surface_set_normal(Vector3(0, 0, 1))
+	for j in _trail.size() - 1:
+		var a: PackedVector3Array = _trail[j]
+		var b: PackedVector3Array = _trail[j + 1]
+		var n := mini(a.size(), b.size())
+		var fa := 0.55 * (1.0 - float(j) / TRAIL_FRAMES)
+		var fb := 0.55 * (1.0 - float(j + 1) / TRAIL_FRAMES)
+		for s in n - 1:
+			var u0 := float(s) / (n - 1)
+			var u1 := float(s + 1) / (n - 1)
+			var w0 := 0.15 + 0.85 * u0
+			var w1 := 0.15 + 0.85 * u1
+			var quad := [[a[s], fa * w0], [a[s + 1], fa * w1], [b[s], fb * w0], [b[s], fb * w0], [a[s + 1], fa * w1], [b[s + 1], fb * w1]]
+			for q: Array in quad:
+				im.surface_set_color(Color(1, 1, 1, q[1]))
+				im.surface_add_vertex(q[0])
 
 
 ## Appends a tube along pts (radii per point) to an ImmediateMesh surface in progress.

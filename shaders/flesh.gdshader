@@ -4,7 +4,7 @@ render_mode cull_back;
 // kept moderate. Optional viewmodel depth squash so first-person tendrils never sink into walls.
 
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform vec3 base_col : source_color = vec3(0.32, 0.05, 0.05);
+uniform vec3 base_col : source_color = vec3(0.40, 0.075, 0.065);
 uniform vec3 vein_col : source_color = vec3(0.10, 0.01, 0.02);
 uniform vec3 tendon_col : source_color = vec3(0.62, 0.42, 0.36);
 uniform float pulse = 0.0;
@@ -41,7 +41,8 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = mix(0.32, 0.6, n2.r);
 	SPECULAR = 0.45;
-	EMISSION = vec3(0.35, 0.02, 0.02) * veins * pulse * throb;
+	// the veins darken and throb rather than glow: a hint of heat only when it strains
+	EMISSION = vec3(0.11, 0.008, 0.006) * veins * pulse * throb;
 	BACKLIGHT = vec3(0.4, 0.06, 0.04);
 	NORMAL_MAP = vec3(0.5 + (n2.r - 0.5) * 0.5, 0.5 + (n2.g - 0.5) * 0.5, 1.0);
 }
