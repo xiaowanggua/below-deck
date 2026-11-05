@@ -1,6 +1,10 @@
 extends Node
 ## End-to-end gameplay test: godot --path . -- --playtest  (add --headless for CI)
 ## Drives the real player through the design's loop and prints PASS/FAIL per step.
+##
+## Rules this follows: a stolen body is a disguise, not a two-hit resource. Every sweep costs
+## 10 % of the body's health (never enough to kill it), the first strike breaks the disguise,
+## and the body is only lost when it is shot dead. Crew take two sweeps to go down.
 
 var p: CharacterBody3D
 var d: Director
@@ -30,16 +34,35 @@ func _wait(t: float) -> void:
 		e += get_physics_process_delta_time()
 
 
+## Poll until `cond` holds (or the timeout runs out).
+func _until(cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if cond.call():
+			return true
+		await _wait(0.1)
+		t += 0.1
+	return cond.call()
+
+
 func _check(name: String, cond: bool, info := "") -> void:
 	results.append([name, cond, info])
 
 
-func _crew_near(pos: Vector3, r := 1.5) -> Crew:
+## The nearest living crewman to `pos` (a possessed body is not a target), optionally capped by
+## max health so a two-sweep kill is actually a two-sweep kill (a bosun takes three).
+func _crew_near(pos: Vector3, r := 1.5, max_hp := 999.0) -> Crew:
+	var best: Crew = null
+	var bd := r
 	for c in get_tree().get_nodes_in_group(&"crew"):
 		var cr := c as Crew
-		if cr.alive and cr.state != Crew.S.HOST and cr.global_position.distance_to(pos) < r:
-			return cr
-	return null
+		if not cr.alive or cr.state == Crew.S.HOST or cr.max_hp > max_hp:
+			continue
+		var d := cr.global_position.distance_to(pos)
+		if d < bd:
+			bd = d
+			best = cr
+	return best
 
 
 func _face(from: Vector3, to: Vector3) -> float:
@@ -63,9 +86,37 @@ func _shot(name: String) -> void:
 		Game.save_screenshot("pt_" + name)
 
 
+## One full sweep aimed at `target`. The strike lands ~0.28 s after the release, so the player is
+## re-anchored right then: a crewman that backs away (combat keeps its distance) is still inside
+## the arc, which is the difference between "the swing missed" and "the rules are wrong".
+func _swipe_at(target: Crew, shot := "") -> void:
+	var st := target.global_position + target.forward() * -1.2
+	p.call(&"teleport", st, _face(st, target.global_position), 0.0)
+	await _wait(0.3)
+	Input.action_press("primary")
+	await _wait(0.4)
+	st = target.global_position + target.forward() * -1.2
+	p.call(&"teleport", st, _face(st, target.global_position), 0.0)
+	_shot(shot)
+	Input.action_release("primary")
+	await _wait(0.95)
+	print("  sweep %s hp=%.0f/%.0f" % [target.model_id, target.hp, target.max_hp])
+
+
+## A hold spot no crew member can see and nobody stands near: used for the swing-cost check so
+## a stray bullet cannot be mistaken for a swing.
+func _quiet_spot() -> Vector3:
+	var spots: Array[Vector3] = [d.call(&"spawn_point", 0).origin, Vector3(-11, -9, -86), Vector3(11, -9, -86)]
+	for s: Vector3 in spots:
+		var seen: Array = d.call(&"watchers", [s + Vector3(0, 1.3, 0)], p, 12.0)
+		if seen.is_empty() and _crew_near(s, 6.0) == null:
+			return s
+	return spots[0]
+
+
 func _run() -> void:
 	# A: take the lone engineer in the workshop from behind
-	var eng := _crew_near(Vector3(-9, -4.5, -57.3), 1.2)
+	var eng := _crew_near(Vector3(-9, -4.5, -57.3), 1.6)
 	_check("A workshop crew exists", eng != null)
 	if eng == null:
 		return
@@ -81,32 +132,13 @@ func _run() -> void:
 	_check("A host intact (disguise)", not bool(p.call(&"host_flawed")))
 	await _wait(0.5)
 	_shot("host")
-	# B: swipe the officer in the control room
-	var off := _crew_near(Vector3(8.6, -4.5, -56.6), 1.5)
-	_check("B control-room crew exists", off != null)
-	if off:
-		var stand := off.global_position + Vector3(-1.6, 0, 0.6)
-		p.call(&"teleport", stand, _face(stand, off.global_position), 0.0)
-		await _wait(0.3)
-		await _press("primary", 0.6, 0.45, "aim")
-		await _wait(0.42)
-		_shot("sweep")
-		await _wait(0.9)
-		_check("B target killed", not off.alive)
-		_check("B one arm spent", int(p.call(&"arms_left")) == 1, "arms=%d" % int(p.call(&"arms_left")))
-		_check("B pistol dropped / flawed", bool(p.call(&"host_flawed")) and eng.body.holster_empty)
-	# C: a miss against a wall costs nothing
-	var wall_pt := Vector3(-9, -4.5, -57.0)
-	p.call(&"teleport", wall_pt, 0.0, 0.0)
-	await _wait(0.3)
-	await _press("primary", 0.2)
-	await _wait(1.3)
-	_check("C miss keeps the arm", int(p.call(&"arms_left")) == 1)
-	# console unlock (host hands) and the bulkhead to the engine room
+	# F: the stolen body has hands, so the console opens the bulkhead. Done while nobody has been
+	# alerted: the only thing that can block it here is the rules (no hands / under fire).
 	var con: Node3D = null
 	for c in get_tree().get_nodes_in_group(&"console"):
 		if int(c.get(&"zone")) == 0:
 			con = c
+			break
 	_check("F console exists", con != null)
 	if con:
 		var front := con.global_position + con.global_basis.z * 0.9
@@ -117,6 +149,31 @@ func _run() -> void:
 		await _wait(2.0)
 		var door: Node3D = d.call(&"_bulkhead", 1)
 		_check("F bulkhead open", door != null and float(door.get(&"target")) > 5.0, "door=%s" % door)
+	# C: a swing costs a tenth of the body even when it hits nothing (a miss is no longer free),
+	# and the first swing tears the disguise: the pistol drops.
+	var quiet := _quiet_spot()
+	p.call(&"teleport", quiet, 0.0, 0.0)
+	await _wait(0.4)
+	var hp0: float = float(p.get(&"host_hp"))
+	await _press("primary", 0.6, 0.45, "whiff")
+	await _wait(1.0)
+	var hp1: float = float(p.get(&"host_hp"))
+	_check("C a whiff costs a tenth of the body", is_equal_approx(hp1, hp0 - 15.0), "%.0f -> %.0f" % [hp0, hp1])
+	_check("C the first swing breaks the disguise", bool(p.call(&"host_flawed")) and eng.body.holster_empty)
+	_check("C the body survives its own swings", bool(p.get(&"alive")) and hp1 >= 1.0)
+	# B: one sweep only wounds a crewman; the second puts him down.
+	var off := _crew_near(Vector3(8.6, -4.5, -56.6), 3.5, 120.0)
+	if off == null:
+		off = _crew_near(Vector3(8.6, -4.5, -56.6), 12.0, 120.0)
+	_check("B control-room crew exists", off != null)
+	if off:
+		await _swipe_at(off, "aim")
+		_check("B one sweep only wounds", off.alive and off.hp < off.max_hp, "hp=%.0f/%.0f" % [off.hp, off.max_hp])
+		_shot("wound")
+		await _swipe_at(off, "kill")
+		_check("B two sweeps kill", not off.alive)
+		_shot("sweep")
+		_check("B the body pays for both", float(p.get(&"host_hp")) <= 105.01, "hp=%.0f" % float(p.get(&"host_hp")))
 	# walk into zone 1 and let the door seal behind
 	var sp1: Transform3D = d.call(&"spawn_point", 1)
 	p.call(&"teleport", sp1.origin + Vector3(0, 0, 1.5), 180.0, 0.0)
@@ -126,22 +183,23 @@ func _run() -> void:
 	await _wait(3.0)
 	_check("G zone 0 unloaded", not d.ship.zones.has(0))
 	_check("G unplayed zones stay unloaded", not d.ship.zones.has(2) and not d.ship._building.has(2))
-	# D: second hit spends the last arm -> fast detach
-	var mech := _crew_near(Vector3(-8.0, -9.0, -31.0), 2.5)
+	# D: two sweeps drop a zone-1 crewman; the body is only lost when it is shot dead.
+	var mech := _crew_near(Vector3(-8.0, -9.0, -31.0), 4.0, 120.0)
 	if mech == null:
 		for c in get_tree().get_nodes_in_group(&"crew"):
-			if (c as Crew).alive and (c as Crew).zone == 1 and (c as Crew).state != Crew.S.HOST:
-				mech = c
+			var cr := c as Crew
+			if cr.alive and cr.zone == 1 and cr.state != Crew.S.HOST and cr.max_hp <= 120.0:
+				mech = cr
 				break
 	_check("D zone 1 crew exists", mech != null)
 	if mech:
-		var st2 := mech.global_position + mech.forward() * -1.5
-		p.call(&"teleport", st2, _face(st2, mech.global_position), 0.0)
-		await _wait(0.3)
-		await _press("primary", 0.2)
-		await _wait(1.6)
-		_check("D second target killed", not mech.alive)
-		_check("D detached to parasite", p.get(&"form") == "monster", "form=%s" % p.get(&"form"))
+		for i in 2:
+			await _swipe_at(mech, "d%d" % i)
+		_check("D two sweeps drop the crewman", not mech.alive, "hp=%.0f" % mech.hp)
+		_check("D swinging never ejects the body", p.get(&"form") == "host", "form=%s" % p.get(&"form"))
+		p.call(&"take_damage", 999.0, mech)
+		await _wait(1.5)
+		_check("D the body shot dead -> detach", p.get(&"form") == "monster" and p.get(&"host") == null, "form=%s" % p.get(&"form"))
 	# E: into a duct and out of another mouth
 	var vent: Node3D = null
 	for v in get_tree().get_nodes_in_group(&"vent"):
@@ -170,7 +228,7 @@ func _run() -> void:
 			await _press("interact", 0.1)
 			await _wait(0.9)
 			_check("E exited at far mouth", not bool(p.get(&"in_duct")) and p.global_position.distance_to(far.call(&"outside_point")) < 1.0)
-	# H: stand in front of a crew member -> confirmation -> combat -> shots
+	# H: stand in front of a crew member -> confirmation -> ready -> combat -> shots
 	await _wait(3.0)
 	var watcher: Crew = null
 	for c in get_tree().get_nodes_in_group(&"crew"):
@@ -181,17 +239,18 @@ func _run() -> void:
 	if watcher:
 		var front2 := watcher.global_position + watcher.forward() * 2.5
 		p.call(&"teleport", front2, _face(front2, watcher.global_position), 20.0)
-		await _wait(2.0)
-		_check("H crew confirmed the parasite", watcher.knows_monster and watcher.state == Crew.S.COMBAT, "state=%d confirm=%.2f" % [watcher.state, watcher.confirm])
-		_check("H readies before shooting", watcher.ready_t > 0.0 and int(p.get(&"monster_hp")) == 2, "ready=%.2f" % watcher.ready_t)
+		var seen := await _until(func() -> bool: return watcher.state == Crew.S.COMBAT, 8.0)
+		_check("H crew confirmed the parasite", seen and watcher.knows_monster, "state=%d confirm=%.2f" % [watcher.state, watcher.confirm])
+		_check("H readies before shooting", watcher.ready_t > 0.0 and float(p.get(&"monster_hp")) >= 99.9,
+			"ready=%.2f hp=%.0f" % [watcher.ready_t, float(p.get(&"monster_hp"))])
 		if vent:
 			p.call(&"teleport", vent.call(&"inside_point"), 0.0, 0.0)
-			await _wait(2.8)
-			_check("I duct shakes them off", watcher.state in [Crew.S.RETURN, Crew.S.WORK] and not watcher.knows_monster, "state=%d" % watcher.state)
+			var shook := await _until(func() -> bool: return not watcher.knows_monster and watcher.state in [Crew.S.RETURN, Crew.S.WORK], 6.0)
+			_check("I duct shakes them off", shook, "state=%d" % watcher.state)
 			p.call(&"teleport", front2, _face(front2, watcher.global_position), 20.0)
 			await _wait(4.0)
 		var t := 0.0
-		while bool(p.get(&"alive")) and t < 25.0:
+		while bool(p.get(&"alive")) and t < 40.0:
 			await _wait(0.5)
 			t += 0.5
 			if int(t * 2.0) % 4 == 0:
@@ -204,4 +263,4 @@ func _run() -> void:
 		d.restart_checkpoint()
 		await _wait(1.5)
 		_check("H checkpoint restored", d.state == "play" and bool(p.get(&"alive")) and int(d.get(&"cur")) == 1)
-		_check("H host restored from checkpoint", p.get(&"form") == "host" and int(p.call(&"arms_left")) == 1, "form=%s" % p.get(&"form"))
+		_check("H host restored from checkpoint", p.get(&"form") == "host" and bool(p.call(&"host_flawed")), "form=%s" % p.get(&"form"))

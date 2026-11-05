@@ -161,7 +161,7 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 - 贴图 ambientCG（CC0），音效 Freesound / Kenney（CC0，见 `assets/audio/CREDITS.md`）。
 
 ## 测试工具
-- `godot --path . -- --qa=res://tools/tutorial_test.gd`：教学关流程测试。`-- --playtest`：正式关卡流程测试（仍是旧的双臂规则，需要更新）。
+- `godot --path . -- --qa=res://tools/tutorial_test.gd`：教学关流程测试。`-- --playtest`：正式关卡流程测试（夺舍 → 宿主按控制台开门 → 空挥扣血 → 两下横扫杀敌 → 换区 → 被打死才脱体 → 管道进出 → 被识破击毙 → 检查点）。`--headless` 也能跑。
 - `godot --headless --path . -- --touch --qa=res://tools/touch_test.gd`：触屏控件测试（浮动摇杆、视角、通用键夺舍与横扫、疾跑/扑击小键、暂停）。加 `--mobile` 同时检查手机预设（画质 0、60 Hz）。
 - `godot --path . -- --cover=输出路径.png`：渲染不带菜单的标题画面作为封面；`--notutorial` / `--nomenu` 跳过教学关 / 标题页。
 - `godot --headless --path . res://tools/check_scripts.tscn`：编译检查所有脚本。
