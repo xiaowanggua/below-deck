@@ -558,20 +558,26 @@ func fluoro(pos: Vector3, along_z := true, mode := "on", shadow := true, energy 
 
 
 ## Caged bulkhead lamp (wall or ceiling). n = mount normal (direction the lamp points).
-## It always casts its shadow: the bars throw the cage onto the wall, and with sharp shadows a cage
-## lamp without one looks wrong next to one with it. (The low quality presets may still drop it.)
-func cage_lamp(pos: Vector3, n: Vector3, col := LIGHT_COL, energy := 1.6, rng_m := 6.0, mode := "on") -> Node3D:
+## The cage is its own mesh and casts no shadow: bars a few centimetres from the bulb would throw a
+## hard black cross over the whole wall.
+func cage_lamp(pos: Vector3, n: Vector3, col := LIGHT_COL, energy := 1.6, rng_m := 6.0, shadow := true, mode := "on") -> Node3D:
 	var b := facing_any(-n)
-	k.push(Transform3D(b, pos))
-	k.cyl(&"paint_grey", Vector3(0, 0, 0), Vector3(0, 0, -0.06), 0.09, 12)
-	for i in 4:
-		var a := TAU * i / 4.0 + PI * 0.25
-		k.pipe(&"paint_grey", PackedVector3Array([Vector3(cos(a), sin(a), 0) * 0.085 + Vector3(0, 0, -0.06),
-			Vector3(cos(a), sin(a), 0) * 0.085 + Vector3(0, 0, -0.17), Vector3(0, 0, -0.24)]), 0.007, 4, 0.05)
-	k.torus(&"paint_grey", Vector3(0, 0, -0.13), Vector3.FORWARD, 0.085, 0.007, 16, 4)
-	k.pop()
 	var holder := _node("CageLamp", dyn_root)
 	holder.position = pos
+	var ck := Kit.new(mats)
+	ck.push(Transform3D(b, Vector3.ZERO))
+	ck.cyl(&"paint_grey", Vector3(0, 0, 0), Vector3(0, 0, -0.06), 0.09, 12)
+	for i in 4:
+		var a := TAU * i / 4.0 + PI * 0.25
+		ck.pipe(&"paint_grey", PackedVector3Array([Vector3(cos(a), sin(a), 0) * 0.085 + Vector3(0, 0, -0.06),
+			Vector3(cos(a), sin(a), 0) * 0.085 + Vector3(0, 0, -0.17), Vector3(0, 0, -0.24)]), 0.007, 4, 0.05)
+	ck.torus(&"paint_grey", Vector3(0, 0, -0.13), Vector3.FORWARD, 0.085, 0.007, 16, 4)
+	ck.pop()
+	var cage := MeshInstance3D.new()
+	cage.name = "Cage"
+	cage.mesh = ck.build_mesh()
+	cage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(cage)
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.07
@@ -588,8 +594,7 @@ func cage_lamp(pos: Vector3, n: Vector3, col := LIGHT_COL, energy := 1.6, rng_m 
 	holder.add_child(mi)
 	if mode == "dead":
 		return holder
-	var l := omni(b * Vector3(0, 0, -0.2), col, energy, rng_m, true, holder)
-	l.set_meta(&"cage", true)
+	var l := omni(b * Vector3(0, 0, -0.2), col, energy, rng_m, shadow, holder)
 	if mode != "on":
 		var f: Node = FlickerScript.new()
 		f.set(&"mode", mode)

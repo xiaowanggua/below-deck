@@ -745,7 +745,7 @@ func _doors() -> void:
 			if style == "watertight":
 				var lamp := String(dr.get("lamp", "on"))
 				if lamp != "":
-					b.cage_lamp((dr.pos as Vector3) + (dr.n as Vector3) * (T * 0.5 + 0.02) + Vector3(0, h + 0.42, 0), dr.n, LIGHT, 1.0, 5.0, lamp)
+					b.cage_lamp((dr.pos as Vector3) + (dr.n as Vector3) * (T * 0.5 + 0.02) + Vector3(0, h + 0.42, 0), dr.n, LIGHT, 1.0, 5.0, false, lamp)
 	var e = Z.get("entry")
 	if e != null:
 		var d: Vector2i = e.dir
@@ -763,7 +763,7 @@ func _doors() -> void:
 			if sealed:
 				sealed.add_to_group(&"sealed")
 			var into := Vector3(nd.x, 0, nd.y)          # from the sealed side back towards us
-			b.cage_lamp(_entry_pos(nz) + into * 0.16 + Vector3(0, 2.35, 0), into, LIGHT, 1.4, 6.0, "dying")
+			b.cage_lamp(_entry_pos(nz) + into * 0.16 + Vector3(0, 2.35, 0), into, LIGHT, 1.4, 6.0, true, "dying")
 
 
 ## Built doors carry their map id so a console can find the ones it opens.

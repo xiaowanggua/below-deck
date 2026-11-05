@@ -63,6 +63,8 @@ func _ready() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = k.build_mesh()
 	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	if style == "cage":
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # its bars would cross the room
 	_arm.add_child(mi)
 	if payload:
 		# something heavy hangs from the hook (a carcass): drop it under the hook point

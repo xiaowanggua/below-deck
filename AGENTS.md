@@ -139,7 +139,8 @@ CLI：`python3 tools/agent/editor_bridge.py call|exec|shot|launch`。
   * 不投阴影的灯会直接穿过墙/甲板。建区后 `LightGuard`（`scripts/build/light_guard.gd`）按网格
     检查：照得到墙后另一个空间的主灯自动开阴影，补光（`fill` 元数据或弱而短的灯）缩短范围；
     低画质砍掉阴影时也改为缩短。新加灯不用手动处理，但别绕开 `ShipBuilder.omni/spot`。
-  * 笼灯总是投射阴影（灯笼的影子是它的样子，一盏有一盏没有会很怪）。
+* 灯具自己的灯笼/栏杆/灯泡不投影（`cast_shadow` 关掉、单独成网格）：阴影是清晰的，贴着灯泡几厘米
+  的细杆会在整面墙上投出硬黑的十字。
 * 一物一脚本、房间/检查/agent 命令也是自动登记；不要做“规则编辑器”（房间内容是普通物件 +
   坐标）；随机只作为一次性生成工具。
 * 不要重新运行 `tools/convert_maps.tscn`（会覆盖编辑器里做的地图修改）。
