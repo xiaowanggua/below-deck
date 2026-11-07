@@ -176,6 +176,7 @@ godot --headless --path . --export-debug   "Android" build/android/BelowDeck.apk
 - `godot --path . -- --allzones --shoteye=1.6 --shots="名字:x,y,z,yaw,pitch;..." --out=/tmp/shots`：定点截图（`--allzones` 一次建好所有区，`--shoteye` 抬高镜头且船员不感知）。`tools/contact.gd` 拼接截图。
 - `godot --path . -- --zone=engine [--at=x,y,z,yaw] [--maps=目录]`：直接进入某个区（可指定位置、换一套地图目录），编辑器试玩用的就是这个。
 - `godot --headless --path . res://tools/map_check.tscn`：对所有区运行地图检查，有错误时返回 1。
+- `godot --headless --path . res://tools/zfight_check.tscn [-- --zone=hold,engine] [--out=/tmp/zfight.json]`：建造指定区域（默认战役 + 教学关）并检查所有渲染三角面的共面重叠（Z 战：同向、间距 ≤ 2 mm、重叠 > 4 cm²），每区打印面积最大的 30 条、完整列表写 JSON，有问题返回 1；默认跳过双层舱壁夹缝里看不见的重复面（`--no-occlusion` 关闭该过滤）。
 - `godot --headless --path . res://tools/items_audit.tscn`：检查所有物件类型的元数据和构建（含交互部件的开关），有错误时返回 1。
 - `godot --path . res://tools/item_gallery.tscn -- --cat=交互 --out=/tmp/g.png`：把所有物件（或一个分类、`--ids=a,b`）摆进展厅截图，检查外观。
 - `godot --path . res://scenes/map_editor.tscn -- --qa=res://tools/editor_test.gd --out=/tmp/ed`：地图编辑器测试（真实鼠标点击、拖动、手柄，所有工具、预制件、撤销、2D/3D、试玩导出），过程截图存到 `--out`。

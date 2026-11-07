@@ -59,6 +59,7 @@ python3 tools/agent/editor_bridge.py launch
 godot --headless --path . res://tools/check_scripts.tscn      # 全量编译检查
 godot --headless --path . res://tools/build_test.tscn         # 建区 + 导航烘焙
 godot --headless --path . res://tools/map_check.tscn          # 地图检查，有错返回 1
+godot --headless --path . res://tools/zfight_check.tscn       # 共面 Z 战检查，有问题返回 1
 godot --headless --path . -- --qa=res://tools/tutorial_test.gd    # 教学关流程
 godot --headless --path . -- --touch --qa=res://tools/touch_test.gd  # 触屏控件
 godot --path . --resolution 1600x900 res://scenes/map_editor.tscn -- --qa=res://tools/editor_test.gd --out=/tmp/ed
