@@ -287,12 +287,12 @@
 		{"id": "i277", "type": "climb_point", "layer": 0, "pos": [9.66, -9, -78.5], "yaw": -90, "seed": 2126121013.0, "p": {"style": "rungs", "h": 2.59}},
 		{"id": "i278", "type": "topple_stack", "layer": 0, "pos": [0, -9, -76.2], "yaw": 0, "seed": 457125559, "p": {"w": 1.3, "h": 2.6, "d": 1.3}},
 		{"id": "i279", "type": "topple_stack", "layer": 0, "pos": [8.55, -9, -91], "yaw": 90, "seed": 1011272, "p": {"w": 1.2, "h": 2.5, "d": 1.3}},
-		{"id": "i280", "type": "gas_can", "layer": 0, "pos": [1, -9, -70.6], "yaw": 15, "seed": 579380293},
-		{"id": "i281", "type": "gas_can", "layer": 0, "pos": [1.6, -9, -70.3], "yaw": -40, "seed": 1856143004.0},
+		{"id": "i280", "type": "gas_can", "layer": 0, "pos": [1, -9, -71.3], "yaw": 15, "seed": 579380293},
+		{"id": "i281", "type": "gas_can", "layer": 0, "pos": [1.7, -9, -70], "yaw": -40, "seed": 1856143004.0},
 		{"id": "i282", "type": "gas_can", "layer": 0, "pos": [12.8, -9, -84.5], "yaw": 80, "seed": 2085054259.0},
-		{"id": "i283", "type": "gas_can", "layer": 1, "pos": [-4, -4.5, -58.7], "yaw": 0, "seed": 2093489594.0},
-		{"id": "i284", "type": "gas_can", "layer": 1, "pos": [-3.4, -4.5, -58.9], "yaw": 35, "seed": 1725313060.0},
-		{"id": "i285", "type": "gas_can", "layer": 0, "pos": [-12.8, -9, -90.5], "yaw": 10, "seed": 1272900802.0},
+		{"id": "i283", "type": "gas_can", "layer": 1, "pos": [-4.3, -4.5, -58.7], "yaw": 0, "seed": 2093489594.0},
+		{"id": "i284", "type": "gas_can", "layer": 1, "pos": [-3.5, -4.5, -58.7], "yaw": 35, "seed": 1725313060.0},
+		{"id": "i285", "type": "gas_can", "layer": 0, "pos": [-12.8, -9, -88.6], "yaw": 10, "seed": 1272900802.0},
 		{"id": "i286", "type": "barrel", "layer": 0, "pos": [2.6, -9, -69.4], "yaw": 0, "seed": 653146725, "p": {"color": [0.55, 0.12, 0.1]}},
 		{"id": "i287", "type": "barrel", "layer": 0, "pos": [0.4, -9, -69.8], "yaw": 0, "seed": 2142981916.0, "p": {"color": [0.55, 0.12, 0.1]}}
 	]

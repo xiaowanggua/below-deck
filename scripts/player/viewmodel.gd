@@ -58,6 +58,11 @@ var _shot_end := Vector3.ZERO        ## world point the spear flies to
 var _push := -1.0
 var _throw := -1.0
 var _carry := false
+var _tentacled := false              ## the hands have turned into tentacles for good
+var _morph := -1.0                   ## 0..1 while they turn (-1 = not turning)
+var _grab_k := -1.0                  ## 0..1 tentacles reaching for a drum
+var _grab_to := Vector3.ZERO         ## ... at this local point
+var _carry_node: Node3D = null       ## the drum held up in the coils
 const ARM_MODEL := "res://assets/models/host_arm.glb"
 # the model's own frame: elbow -> fingertips, and the way the palm faces (right hand)
 const ARM_AXIS := Vector3(-0.054, 0.300, 0.952)
@@ -96,7 +101,7 @@ func _ready() -> void:
 	_fill.light_color = ShipBuilder.LIGHT_COL
 	_fill.light_energy = FILL.monster
 	_fill.light_specular = 0.25
-	_fill.omni_range = 1.5
+	_fill.omni_range = 2.3                # reaches a drum held up in the coils
 	_fill.omni_attenuation = 1.2
 	_fill.light_cull_mask = VM_LAYER
 	_fill.shadow_enabled = false
@@ -154,6 +159,12 @@ func set_form(f: String, host: Node) -> void:
 	_aim_target = 0.0
 	_detach = -1.0
 	_gone = [false, false]
+	_tentacled = false
+	_morph = -1.0
+	_grab_k = -1.0
+	_carry_node = null
+	for a in _arms:
+		a.scale = Vector3.ONE
 	_trail.clear()
 	if _fill:
 		_fill.light_energy = FILL.get(f, FILL.monster)
@@ -233,6 +244,26 @@ func stab(k: float, side: int) -> void:
 	_aim_target = 0.6
 
 
+## The stolen hands split into tentacles, for good (instant: restored from a checkpoint).
+func mutate(instant: bool) -> void:
+	if _tentacled:
+		return
+	if instant:
+		_tentacled = true
+		_morph = 1.0
+	elif _morph < 0.0:
+		_morph = 0.0
+
+
+func grab(k: float, to_local_pt: Vector3) -> void:
+	_grab_k = k
+	_grab_to = to_local_pt
+
+
+func carry_node(n: Node3D) -> void:
+	_carry_node = n
+
+
 func push() -> void:
 	_push = 0.0
 
@@ -270,6 +301,10 @@ func _process(delta: float) -> void:
 	_dead = move_toward(_dead, 1.0 if _dying else 0.0, delta * 0.8)
 	_sprint = move_toward(_sprint, 1.0 if _fast and _phase == "" and _aim < 0.05 else 0.0, delta * 4.0)
 	_leap = move_toward(_leap, _leap_target, delta * 6.0)
+	if _morph >= 0.0 and not _tentacled:
+		_morph = minf(_morph + delta / 0.6, 1.0)
+		if _morph >= 1.0:
+			_tentacled = true
 	if _push >= 0.0:
 		_push += delta
 		if _push > 0.6:
@@ -462,6 +497,8 @@ func _arm(side: int) -> bool:
 		"shot": split = 1.0 if active else 0.0
 		"stab": split = (1.0 if _k > 0.04 and _k < 0.8 else 0.0) if active else 0.0
 	var fwd := (wrist - elbow).normalized()
+	if _tentacled or _morph >= 0.0:
+		return _tentacle_arm(side, elbow, wrist, fwd, sgn, split)
 	if side < _arms.size():
 		_place_arm(side, elbow, wrist, sgn, split)
 		if split > 0.0:
@@ -758,3 +795,105 @@ func _stump(side: int) -> void:
 		var end := to_local(_shot_end)
 		var start := (WRIST * mir).lerp(end, f)
 		tube(_im_flesh, PackedVector3Array([start, start.lerp(end, 0.5), end]), PackedFloat32Array([0.035 * (1.0 - f), 0.025 * (1.0 - f), 0.01]), 7)
+
+
+# ------------------------------------------------------------------ tentacle arms
+
+## After the first use the hands are gone for good: a torn cuff and a tentacle where the forearm
+## was. While they turn (_morph 0..1) the hand swells and shudders, then splits away as the
+## tentacle pushes out of the sleeve.
+func _tentacle_arm(side: int, elbow: Vector3, wrist: Vector3, fwd: Vector3, sgn: float, split: float) -> bool:
+	var m := 1.0 if _tentacled else _morph
+	if side < _arms.size():
+		var holder := _arms[side]
+		if m < 0.55:
+			_place_arm(side, elbow, wrist, sgn, maxf(split, m))
+			var sw := 1.0 + m * 0.8
+			holder.scale = Vector3(sw, sw * 1.1, sw)
+			holder.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.008 * m
+		else:
+			holder.visible = false
+			holder.scale = Vector3.ONE
+	var cuff := elbow + fwd * 0.13
+	var right := fwd.cross(Vector3.UP).normalized()
+	var up := right.cross(fwd).normalized()
+	tube(_im_sleeve, PackedVector3Array([elbow + Vector3(0, -0.05, 0.08), elbow, cuff]), PackedFloat32Array([0.058, 0.056, 0.05]), 10)
+	for i in 4:
+		var a := TAU * i / 4.0 + side
+		var d := (right * cos(a) + up * sin(a)) * 0.042
+		var w := sin(_t * 4.0 + i * 1.7) * 0.006
+		tube(_im_flesh, PackedVector3Array([cuff - fwd * 0.01 + d * 0.8, cuff + fwd * 0.045 + d * 1.25 + up * w]), PackedFloat32Array([0.013, 0.004]), 5)
+	if m < 1.0 and m > 0.3:
+		# bits of the hand torn off as it goes
+		for i in 3:
+			var off := Vector3(sin(i * 2.1 + side), cos(i * 1.3), -0.5) * (m - 0.3) * 0.25
+			tube(_im_flesh, PackedVector3Array([wrist + off, wrist + off * 1.15 + fwd * 0.02]), PackedFloat32Array([0.012 * (1.0 - m), 0.004]), 5)
+	if split > 0.0:
+		_tentacle(cuff, fwd, sgn, split)
+		return true
+	_rest_tentacle(cuff, wrist, fwd, right, up, sgn, side, smoothstep(0.3, 1.0, m))
+	return false
+
+
+## The tentacle at rest (writhing, tip curled back), reaching for a drum, wrapped round one, or
+## shoving / flinging.
+func _rest_tentacle(cuff: Vector3, wrist: Vector3, fwd: Vector3, right: Vector3, up: Vector3, sgn: float, side: int, grow: float) -> void:
+	if grow <= 0.0:
+		return
+	var pts := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	var n := 20
+	var drum := _carry_node if _carry_node != null and is_instance_valid(_carry_node) and _carry_node.get_parent() == self else null
+	if drum:
+		# coiled round the drum: out to it, then a turn and a half round its body
+		var xf := drum.transform
+		var axis := xf.basis.y.normalized()
+		var c := xf.origin + axis * 0.44
+		var e1 := axis.cross(Vector3.RIGHT).normalized()
+		var e2 := axis.cross(e1).normalized()
+		var h0 := 0.3 if side == 0 else 0.1
+		var a0 := (0.2 if side == 0 else PI - 0.2)
+		var first := c + axis * h0 + (e1 * cos(a0) + e2 * sin(a0)) * 0.31
+		for s in n:
+			var u := s / (n - 1.0)
+			var p: Vector3
+			if u < 0.3:
+				var k := u / 0.3
+				p = cuff.lerp(first, k) + up * sin(k * PI) * 0.05
+			else:
+				var k2 := (u - 0.3) / 0.7
+				var a := a0 + k2 * PI * 1.5 * sgn
+				p = c + axis * (h0 + k2 * 0.08 * sgn) + (e1 * cos(a) + e2 * sin(a)) * (0.315 + sin(k2 * 9.0 + _t * 3.0) * 0.006)
+			pts.append(p)
+			radii.append(lerpf(0.048, 0.014, u))
+		tube(_im_flesh, pts, radii, 9)
+		return
+	if _grab_k >= 0.0:
+		# lashing out to the drum
+		var tgt := _grab_to + right * sgn * 0.18 + up * (0.12 if side == 0 else -0.1)
+		var reach := _ease_out(_grab_k)
+		for s in n:
+			var u := s / (n - 1.0)
+			var p := cuff.lerp(tgt, u * reach)
+			p += (right * sin(u * 7.0 - _t * 12.0) * 0.03 + up * cos(u * 5.0 - _t * 10.0) * 0.02) * u * (1.0 - reach * 0.6)
+			pts.append(p)
+			radii.append(lerpf(0.048, 0.01, pow(u, 0.8)))
+		tube(_im_flesh, pts, radii, 9)
+		return
+	var push := sin(clampf(_push / 0.55, 0.0, 1.0) * PI) if _push >= 0.0 else 0.0
+	var fling := sin(clampf(_throw / 0.35, 0.0, 1.0) * PI) if _throw >= 0.0 else 0.0
+	var thrust := maxf(push, fling)
+	# it lies where the forearm was, rising out of the cuff into the lower corner of the view
+	var tip := wrist + Vector3(0, 0.05, -0.12) + Vector3(0, 0.06, -0.55) * thrust
+	var curl := (1.0 - thrust) * (0.9 + sin(_t * 1.3 + side * 2.0) * 0.15)
+	for s in n:
+		var u := s / (n - 1.0)
+		var bend := curl * u * u
+		var p := cuff.lerp(cuff.lerp(tip, grow), u) - right * sgn * 0.05 * bend + up * (0.03 * sin(u * PI) - 0.03 * bend)
+		p += right * sin(u * 5.0 - _t * 3.0 + side) * 0.018 * u * (1.0 - thrust) + up * cos(u * 4.0 - _t * 2.4 + side * 1.7) * 0.014 * u
+		if u > 0.7:
+			# the tip curls back on itself
+			p += (-fwd * 0.22 + up * 0.12) * (u - 0.7) * curl
+		pts.append(p)
+		radii.append(lerpf(0.05, 0.008, pow(u, 0.75)) * (0.65 + 0.35 * grow) * (1.0 + thrust * 0.15))
+	tube(_im_flesh, pts, radii, 9)

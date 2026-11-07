@@ -205,7 +205,9 @@ func _run() -> void:
 	_check("pickup hint", p.get(&"hint") == "pickup", "hint=%s" % p.get(&"hint"))
 	await _press("interact", 0.08)
 	await _wait(0.3)
+	await _wait(0.5)
 	_check("carrying a can", p.get(&"carry") != null)
+	_shot("carry")
 	var pair: Array = []
 	for c: Crew in _crew():
 		if c.alive and c.home.z > -48.0 and c.home.z < -40.0:

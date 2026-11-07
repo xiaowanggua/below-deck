@@ -432,7 +432,10 @@ func _interact() -> void:
 		return                       # held, see _console_tick
 	if form == "monster" and t.get(&"style") != "plain":
 		Sfx.play_2d("creature_chitter", -14.0)
-		denied.emit("no_hands")
+		denied.emit("no_hands_item" if (t.is_in_group(&"gas_can") or t.is_in_group(&"push")) else "no_hands")
+		return
+	if form == "host" and (t.is_in_group(&"gas_can") or t.is_in_group(&"push")):
+		_tentacle_use(t)
 		return
 	if form == "host" and under_fire() and not (t.is_in_group(&"gas_can") or t.is_in_group(&"push")):
 		_deny()
@@ -507,6 +510,8 @@ func _physics_process(delta: float) -> void:
 			mult = 0.4
 		"stab":
 			mult = 0.25
+		"grab":
+			mult = 0.5
 	if console_t > 0.0:
 		mult = 0.0
 	var fast := _held(&"sprint") and input.length() > 0.1 and not exhausted and attack_phase == "" and console_t <= 0.0
@@ -811,6 +816,10 @@ func _host_tick(delta: float, hs: float) -> void:
 			hint = "under_fire"
 	if hint == "" and attack_phase == "" and _plank_ahead():
 		hint = "plank"
+	# the primary button works drums and crate stacks too (with the tentacles)
+	if attack_phase == "" and carry == null and hint in ["pickup", "push"] and _just(&"primary"):
+		_tentacle_use(t)
+		return
 	_console_tick(delta, t)
 	_detach_input(delta)
 	if detach_t >= 0.0:
@@ -899,14 +908,22 @@ func _attack_tick(delta: float) -> void:
 			attack_t += delta
 			if attack_t >= 0.35:
 				attack_phase = ""
+		"grab":
+			_grab_tick(delta)
 
 
 func _mutation_begins() -> void:
 	Sfx.play_at("flesh_tear", global_position + Vector3(0, 1.4, 0), 0.0)
 	_first_strike = not mutated
 	if not mutated:
+		# the stolen hands split and turn into tentacles for good: anyone who sees this body now
+		# knows it at a glance (Crew._identify)
 		mutated = true
+		exposed = true
 		host.body.drop_pistol(Basis(Vector3.UP, _yaw_s) * Vector3(0.6, 0, -0.3))
+		viewmodel.call(&"mutate", false)
+		Sfx.play_2d("flesh_tear", 2.0, 0.6)
+		Sfx.play_2d("creature_screech", -14.0, 0.6)
 
 
 ## After a blow lands: whoever watched it turns on this body at once (no noise: only eyes count).
@@ -1394,7 +1411,8 @@ func restore(d: Dictionary, pos: Vector3, yaw_deg: float) -> void:
 	if carry and is_instance_valid(carry):
 		carry.queue_free()
 	carry = null
-	viewmodel.call(&"carry", false)
+	viewmodel.call(&"carry_node", null)
+	_grab_obj = null
 	charge_k = -1.0
 	shot_target = null
 	detach_k = -1.0
@@ -1422,6 +1440,8 @@ func restore(d: Dictionary, pos: Vector3, yaw_deg: float) -> void:
 		_complete_possess(c)
 		arms = d.arms.duplicate()
 		mutated = d.mutated
+		if mutated:
+			viewmodel.call(&"mutate", true)
 		host_hp = d.hp
 		exposed = bool(d.get("exposed", false))
 		for side in 2:
@@ -1663,13 +1683,60 @@ func _plank_ahead() -> bool:
 	return false
 
 
-## A fuel can from the deck into the stolen hand (called by the can when E is pressed on it).
-func pick_up(can: Node3D) -> void:
-	if form != "host" or carry != null or attack_phase != "" or detach_t >= 0.0:
+## Drums and crate stacks are worked with the tentacles (first use turns the hands for good).
+func _tentacle_use(t: Node) -> void:
+	if form != "host" or attack_phase != "" or carry != null or detach_t >= 0.0 or console_t > 0.0:
 		return
-	carry = can
-	can.call(&"carried", viewmodel, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.27, -0.74, -0.42)))
-	viewmodel.call(&"carry", true)
+	if t.is_in_group(&"gas_can"):
+		if t.get(&"state") == "idle":
+			_start_grab(t as Node3D)
+	elif t.is_in_group(&"push") and not bool(t.get(&"fallen")):
+		_mutation_begins()
+		viewmodel.call(&"push")
+		Sfx.play_2d(FxUtil.pick(["push_strain", "human_grunt"]), -6.0)
+		_shake = maxf(_shake, 0.2)
+		t.call(&"push_from", global_position)
+		attack_phase = "throw"
+		attack_t = 0.0
+
+
+## Called by a drum when E is pressed on it.
+func pick_up(can: Node3D) -> void:
+	_tentacle_use(can)
+
+
+const GRAB_REACH := 0.3          ## tentacles reach the drum ...
+const GRAB_TOTAL := 0.62         ## ... coil round it and haul it in
+const CARRY_AT := Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0.05, -0.98, -1.0))
+var _grab_obj: Node3D = null
+
+
+func _start_grab(d: Node3D) -> void:
+	_mutation_begins()
+	attack_phase = "grab"
+	attack_t = 0.0
+	_grab_obj = d
+	d.call(&"grabbed")
+	Sfx.play_2d("flesh_squelch", -4.0, 0.8)
+
+
+func _grab_tick(delta: float) -> void:
+	attack_t += delta
+	var d := _grab_obj
+	if d == null or not is_instance_valid(d):
+		attack_phase = ""
+		viewmodel.call(&"grab", -1.0, Vector3.ZERO)
+		return
+	if attack_t < GRAB_REACH:
+		viewmodel.call(&"grab", attack_t / GRAB_REACH, viewmodel.to_local(d.global_position + Vector3(0, 0.44, 0)))
+	elif carry == null:
+		carry = d
+		d.call(&"carried", viewmodel, CARRY_AT)
+		viewmodel.call(&"grab", -1.0, Vector3.ZERO)
+		viewmodel.call(&"carry_node", d)
+		Sfx.play_2d("flesh_squelch", -2.0, 0.6)
+	if attack_t >= GRAB_TOTAL:
+		attack_phase = ""
 
 
 func _throw() -> void:
@@ -1677,31 +1744,28 @@ func _throw() -> void:
 	carry = null
 	attack_phase = "throw"
 	attack_t = 0.0
-	viewmodel.call(&"carry", false)
+	viewmodel.call(&"carry_node", null)
 	viewmodel.call(&"throw")
 	if not is_instance_valid(c):
 		return
-	var from := camera.global_position + look_dir() * 0.55 + camera.global_basis.x * 0.12 - Vector3(0, 0.1, 0)
-	c.call(&"throw_from", from, look_dir() * 9.5 + Vector3.UP * 2.0 + Vector3(velocity.x, 0, velocity.z), host)
-	Sfx.play_2d("tentacle_whoosh", -6.0, 0.7)
-	Sfx.play_2d("human_grunt", -10.0, 1.0)
+	var from := camera.global_position + look_dir() * 0.9 - Vector3(0, 0.45, 0)
+	c.call(&"throw_from", from, look_dir() * 8.5 + Vector3.UP * 2.6 + Vector3(velocity.x, 0, velocity.z), host)
+	Sfx.play_2d("tentacle_whoosh", -4.0, 0.6)
+	Sfx.play_2d("human_grunt", -10.0, 0.9)
 
 
 func _drop_carry() -> void:
+	if _grab_obj and is_instance_valid(_grab_obj) and carry == null and attack_phase == "grab":
+		carry = _grab_obj
+	_grab_obj = null
 	if carry == null:
 		return
 	var c := carry
 	carry = null
-	viewmodel.call(&"carry", false)
+	viewmodel.call(&"carry_node", null)
+	viewmodel.call(&"grab", -1.0, Vector3.ZERO)
 	if is_instance_valid(c):
-		c.call(&"throw_from", global_position + Vector3(0, 0.3, 0) + look_dir() * 0.5, Vector3.ZERO, null)
-
-
-## Shoving a crate stack over (the stack calls this, then falls a moment later).
-func push_anim() -> void:
-	viewmodel.call(&"push")
-	Sfx.play_2d(FxUtil.pick(["push_strain", "human_grunt"]), -6.0)
-	_shake = maxf(_shake, 0.2)
+		c.call(&"throw_from", global_position + Vector3(0, 0.3, 0) + look_dir() * 0.7, Vector3.ZERO, null)
 
 
 ## A blast or a crash nearby shakes the view.

@@ -290,14 +290,16 @@ func _arrow_down(pos: Vector2, a: float) -> void:
 
 
 ## A jerrycan: squat body, screw cap, top handle, pressed X.
+## A steel drum seen from the side: body, rim ellipse on top, two rolling hoops.
 func _jerrycan(pos: Vector2, s: float, col: Color) -> void:
-	var body := Rect2(pos + Vector2(-s * 0.62, -s * 0.62), Vector2(s * 1.24, s * 1.24))
-	draw_rect(body, col, false, 1.4, true)
-	var cap := Rect2(pos + Vector2(-s * 0.48, -s * 0.9), Vector2(s * 0.26, s * 0.28))
-	draw_rect(cap, col, false, 1.2, true)
-	draw_arc(pos + Vector2(s * 0.22, -s * 0.62), s * 0.30, PI, TAU, 10, col, 1.2, true)
-	draw_line(pos + Vector2(-s * 0.25, -s * 0.18), pos + Vector2(s * 0.25, s * 0.18), Color(col, col.a * 0.7), 1.0, true)
-	draw_line(pos + Vector2(-s * 0.25, s * 0.18), pos + Vector2(s * 0.25, -s * 0.18), Color(col, col.a * 0.7), 1.0, true)
+	var w := s * 0.62
+	var h := s * 0.85
+	draw_line(pos + Vector2(-w, -h), pos + Vector2(-w, h), col, 1.4, true)
+	draw_line(pos + Vector2(w, -h), pos + Vector2(w, h), col, 1.4, true)
+	draw_arc(pos + Vector2(0, -h), w, 0, TAU, 18, col, 1.2, true)
+	draw_arc(pos + Vector2(0, h), w, 0, PI, 12, col, 1.4, true)
+	for yy: float in [-0.3, 0.3]:
+		draw_arc(pos + Vector2(0, h * yy), w, 0, PI, 12, Color(col, col.a * 0.7), 1.0, true)
 
 
 ## A thrown arc over the can, ending in a small arrowhead.
@@ -491,7 +493,8 @@ func _draw_reticle(p: Node, c: Vector2) -> void:
 			"pickup":
 				_jerrycan(c + Vector2(36, 0), 9.0, Color(COL, 0.85 * a))
 				if not Game.touch:
-					_key(c + Vector2(64, 0), "E", a)
+					_mouse_glyph(c + Vector2(60, 0), a)
+					_key(c + Vector2(92, 0), "E", a)
 			"throw":
 				_jerrycan(c + Vector2(29, 2), 7.5, Color(COL, 0.85 * a))
 				_arc_arrow(c + Vector2(44, -3), a)

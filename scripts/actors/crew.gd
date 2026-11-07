@@ -396,6 +396,16 @@ func _identify(dt: float, p: Node3D, h: Crew, hp: Vector3) -> void:
 		identify = maxf(identify - dt * 0.25, 0.0)
 		return
 	var d := global_position.distance_to(h.global_position)
+	if bool(p.get(&"mutated")):
+		# tentacles where its hands were: there's no mistaking that, at any distance they can see
+		if sees(hp, SIGHT_RANGE, SIDE_COS, 1.5):
+			identify = minf(identify + dt / 0.25, 1.0)
+			if identify >= 1.0:
+				confirm_host(h, READY_TIME)
+				call_help(h)
+		else:
+			identify = maxf(identify - dt * 0.25, 0.0)
+		return
 	if d < IDENT_RANGE and sees(hp, IDENT_RANGE, SIDE_COS, 1.2):
 		identify = minf(identify + dt / IDENT_TIME * lerpf(2.2, 0.8, d / IDENT_RANGE), 1.0)
 		if is_calm() and identify > 0.25 and state != S.SUSPICIOUS:

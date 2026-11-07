@@ -1,6 +1,7 @@
 class_name GasCan
 extends RigidBody3D
-## A jerrycan of fuel. The host picks it up with E and throws it with the primary button. It
+## A steel drum of fuel (the ship's ordinary 200-litre drum, painted red). The host coils its
+## tentacles round it (primary or E), hauls it up and throws it with the primary button. It
 ## bursts where it lands (or on whoever it hits), the spill catches fire and about two seconds
 ## later it explodes: everyone within 4.5 m with a clear line to it dies, the player too gets hurt
 ## up close. A sweep that catches a can bursts it; a tentacle shot sets it off at once. Other cans
@@ -30,16 +31,17 @@ func _ready() -> void:
 	add_to_group(&"gas_can")
 	collision_layer = 1
 	collision_mask = 1 | 8
-	mass = 14.0
+	mass = 60.0
 	contact_monitor = true
 	max_contacts_reported = 4
 	continuous_cd = true
 	body_entered.connect(_on_body)
 	_cs = CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(0.18, 0.46, 0.35)
-	_cs.shape = bs
-	_cs.position = Vector3(0, 0.23, 0)
+	var cy := CylinderShape3D.new()
+	cy.radius = 0.29
+	cy.height = 0.88
+	_cs.shape = cy
+	_cs.position = Vector3(0, 0.44, 0)
 	add_child(_cs)
 	_mesh = MeshInstance3D.new()
 	_mesh.mesh = can_mesh(mats if mats else MatLib.new())
@@ -50,21 +52,15 @@ func _ready() -> void:
 	add_child(_audio)
 
 
-## The jerrycan: pressed-steel body with the X stiffener, three-bar handle, spout cap.
+## The drum: the same steel drum as the cargo barrels, red, with a yellow band and a bung on top.
 static func can_mesh(m: MatLib) -> ArrayMesh:
 	var k := Kit.new(m)
-	k.push_tint(Color(0.95, 0.3, 0.2))
-	k.box(&"paint_red", Vector3(0, 0.2, 0), Vector3(0.17, 0.38, 0.34), Basis.IDENTITY, false)
-	k.box(&"paint_red", Vector3(0, 0.405, -0.02), Vector3(0.15, 0.035, 0.28), Basis.IDENTITY, false)
-	for sx: float in [-1.0, 1.0]:
-		for d: float in [-1.0, 1.0]:
-			k.box(&"paint_red", Vector3(sx * 0.087, 0.2, 0), Vector3(0.012, 0.03, 0.4), Basis(Vector3.RIGHT, atan2(0.3, 0.26) * d), false)
-	for z: float in [-0.1, 0.0, 0.1]:
-		k.box(&"paint_red", Vector3(0, 0.45, z - 0.04), Vector3(0.028, 0.06, 0.03), Basis.IDENTITY, false)
-	k.box(&"paint_red", Vector3(0, 0.485, -0.04), Vector3(0.03, 0.026, 0.26), Basis.IDENTITY, false)
-	k.pop_tint()
-	k.cyl(&"galv", Vector3(0, 0.4, 0.12), Vector3(0, 0.47, 0.155), 0.026, 10)
-	k.cyl(&"paint_black", Vector3(0, 0.465, 0.15), Vector3(0, 0.49, 0.162), 0.03, 10)
+	k.cyl(&"paint_red", Vector3(0, 0, 0), Vector3(0, 0.88, 0), 0.29, 18, true)
+	for yy: float in [0.3, 0.58]:
+		k.torus(&"paint_red", Vector3(0, yy, 0), Vector3.UP, 0.293, 0.012, 20, 4)
+	k.cyl(&"paint_yellow", Vector3(0, 0.66, 0), Vector3(0, 0.76, 0), 0.2915, 18, false)
+	k.cyl(&"galv", Vector3(0.14, 0.88, 0.05), Vector3(0.14, 0.9, 0.05), 0.035, 10)
+	k.cyl(&"galv", Vector3(-0.15, 0.88, -0.04), Vector3(-0.15, 0.895, -0.04), 0.022, 8)
 	return k.build_mesh()
 
 
@@ -73,18 +69,23 @@ func interact() -> void:
 		Game.player.call(&"pick_up", self)
 
 
-## Held in the host's hand: frozen, no collision, drawn on the viewmodel layer.
-func carried(holder: Node3D, at: Transform3D) -> void:
+## The tentacles have it: frozen, out of the way of everything.
+func grabbed() -> void:
 	state = "carried"
 	freeze = true
 	collision_layer = 0
 	collision_mask = 0
 	remove_from_group(&"interactable")
-	reparent(holder, false)
-	transform = at
+
+
+## Hauled up in front of the host's view: drawn on the viewmodel layer, pulled into place.
+func carried(holder: Node3D, at: Transform3D) -> void:
+	grabbed()
+	reparent(holder, true)
 	_mesh.layers = 1 << 19
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	FxUtil.snd(["can_pickup", "hit_metal"], global_position, -6.0, 1.3)
+	create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(self, "transform", at, 0.28)
+	FxUtil.snd(["can_pickup", "hit_metal"], global_position, -4.0, 0.7)
 
 
 ## Let go of it at `pos` with `vel` (zero = just set it down).
@@ -114,7 +115,7 @@ func _on_body(body: Node) -> void:
 		var cr := body as Crew
 		var dir := linear_velocity
 		dir.y = 0.0
-		cr.take_hit(35.0, dir.normalized(), thrower as Crew)
+		cr.take_hit(45.0, dir.normalized(), thrower as Crew)
 		if cr.alive:
 			cr.call(&"knock_down", dir.normalized(), 0.8)
 	rupture()
@@ -188,7 +189,7 @@ func explode() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_mesh.visible = false
-	var at := global_position + Vector3(0, 0.3, 0)
+	var at := global_position + Vector3(0, 0.45, 0)
 	var space := get_world_3d().direct_space_state
 	for c in get_tree().get_nodes_in_group(&"crew"):
 		var cr := c as Crew

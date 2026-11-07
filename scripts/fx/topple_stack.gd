@@ -64,13 +64,17 @@ static func stack_mesh(m: MatLib, s: Vector3, sd: int) -> ArrayMesh:
 
 
 func interact() -> void:
-	if fallen or Game.player == null or Game.player.get(&"form") != "host":
+	if Game.player and Game.player.get(&"form") == "host":
+		Game.player.call(&"_tentacle_use", self)
+
+
+## Shoved by the host's tentacles from `from`: it tips over a moment later.
+func push_from(from: Vector3) -> void:
+	if fallen:
 		return
 	fallen = true
 	remove_from_group(&"interactable")
 	remove_from_group(&"push")
-	var from: Vector3 = Game.player.global_position
-	Game.player.call(&"push_anim")
 	await get_tree().create_timer(0.28, false).timeout
 	topple(global_position - from)
 

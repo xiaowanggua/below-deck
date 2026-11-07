@@ -1,14 +1,14 @@
 @tool
 extends ItemType
-## A jerrycan of fuel the host can pick up (E) and throw (primary): it bursts, burns and explodes
+## A red steel fuel drum the host coils its tentacles round (primary / E) and throws: it bursts, burns and explodes
 ## (scripts/fx/gas_can.gd). A physics prop, so it's built as a runtime node, not static geometry.
 
 
 func _init() -> void:
 	id = "gas_can"
-	name = "汽油罐（可投掷）"
+	name = "油桶（可投掷）"
 	cat = "玩法"
-	box = [0.18, 0.5, 0.35]
+	box = [0.6, 0.9, 0.6]
 
 
 func build(b: ShipBuilder, pos: Vector3, yaw: float, _p: Dictionary) -> void:
