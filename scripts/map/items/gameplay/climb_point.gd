@@ -16,6 +16,11 @@ func _init() -> void:
 	handles = [["h", "y"]]
 
 
+## Sits in front of the face it climbs (the face is at z = 0), so it never counts as an overlap.
+func local_box(p: Dictionary) -> AABB:
+	return AABB(Vector3(-0.25, 0.0, 0.02), Vector3(0.5, float(p.get("h", 2.6)), 0.3))
+
+
 func build(b: ShipBuilder, pos: Vector3, yaw: float, p: Dictionary) -> void:
 	var h := float(p.h)
 	var k := b.k

@@ -78,7 +78,7 @@ func strike(power: int, from: Vector3) -> Array:
 			continue
 		var rel := cr.global_position - global_position
 		var depth := -rel.dot(n) * side
-		if depth > 0.0 and depth < 1.2 and absf(rel.dot(global_basis.x)) < width * 0.5 + 0.4 and absf(rel.y) < 1.0:
+		if depth > 0.0 and depth < 1.4 and absf(rel.dot(global_basis.x)) < width * 0.5 + 0.4 and absf(rel.y) < 1.0:
 			cr.kill("stab", -n * side)
 			if Game.director:
 				Game.director.call(&"gore", cr, -n * side)

@@ -5,7 +5,7 @@ extends ItemType
 
 
 func _init() -> void:
-	id = "beam"
+	id = "walk_beam"
 	name = "窄梁（本体高处通道）"
 	cat = "玩法"
 	params = {len = 4.0, h = 2.6, style = "ibeam"}
@@ -17,7 +17,9 @@ func _init() -> void:
 func local_box(p: Dictionary) -> AABB:
 	var l := float(p.get("len", 4.0))
 	var h := float(p.get("h", 2.6))
-	return AABB(Vector3(-l * 0.5, h, -0.15), Vector3(l, 0.26, 0.3))
+	# the ends rest on whatever carries it; only the free span counts for overlaps
+	var span := maxf(l - 0.9, 0.2)
+	return AABB(Vector3(-span * 0.5, h, -0.15), Vector3(span, 0.26, 0.3))
 
 
 func build(b: ShipBuilder, pos: Vector3, yaw: float, p: Dictionary) -> void:

@@ -95,6 +95,8 @@ func topple(dir: Vector3) -> void:
 	_pivot.position = edge
 	_body.position = -edge
 	FxUtil.snd(["creak", "hit_metal"], global_position + Vector3(0, size.y, 0), -2.0, 0.6)
+	# no collision while it swings down, or it would shove the people under it aside first
+	_body.collision_layer = 0
 	var tw := create_tween()
 	tw.tween_method(func(a: float) -> void: _pivot.basis = Basis(axis, a), 0.0, ang * 0.985, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(_landed.bind(edge, ang, axis))
@@ -103,6 +105,7 @@ func topple(dir: Vector3) -> void:
 
 
 func _landed(edge: Vector3, ang: float, axis: Vector3) -> void:
+	_body.collision_layer = 1
 	var fdir := global_basis * (edge.normalized())
 	fdir.y = 0.0
 	fdir = fdir.normalized()

@@ -139,7 +139,7 @@ func _tutorial_tick() -> void:
 		var hatch: Node3D = null
 		for h in get_tree().get_nodes_in_group(&"hands_hatch"):
 			hatch = h as Node3D
-		if hatch and hatch.get(&"state") != "open" and room != "c":
+		if hatch and hatch.get(&"state") != "open" and room in ["a", "b", ""]:
 			_set_objective(_door_mid(hatch), true, true, hatch)
 		elif con and not unlocked.get(cur, false):
 			_set_objective(con.global_position + Vector3(0, 1.3, 0), true, true, con)

@@ -613,7 +613,7 @@ func _monster_tick(_delta: float) -> void:
 	var best := 99.0
 	for c in get_tree().get_nodes_in_group(&"crew"):
 		var cr := c as Crew
-		if not cr.alive or cr.state == Crew.S.HOST:
+		if not cr.alive or cr.state == Crew.S.HOST or absf(cr.global_position.y - global_position.y) > 1.0:
 			continue
 		var torso := cr.global_position + Vector3(0, 0.9, 0)
 		var to := torso - camera.global_position
@@ -1682,7 +1682,7 @@ func _throw() -> void:
 	if not is_instance_valid(c):
 		return
 	var from := camera.global_position + look_dir() * 0.55 + camera.global_basis.x * 0.12 - Vector3(0, 0.1, 0)
-	c.call(&"throw_from", from, look_dir() * 13.0 + Vector3.UP * 2.2 + Vector3(velocity.x, 0, velocity.z), host)
+	c.call(&"throw_from", from, look_dir() * 9.5 + Vector3.UP * 2.0 + Vector3(velocity.x, 0, velocity.z), host)
 	Sfx.play_2d("tentacle_whoosh", -6.0, 0.7)
 	Sfx.play_2d("human_grunt", -10.0, 1.0)
 
@@ -1765,7 +1765,8 @@ func _find_pounce() -> Crew:
 		var a := rad_to_deg(look_dir().angle_to(to))
 		if a > best_a:
 			continue
-		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(camera.global_position, neck, 1)).is_empty():
+		# looked at from a little above the eye, so the edge we crouch on doesn't hide them
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(camera.global_position + Vector3(0, 0.45, 0), neck, 1)).is_empty():
 			continue
 		best = cr
 		best_a = a
