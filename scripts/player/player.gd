@@ -260,6 +260,10 @@ func _ready() -> void:
 
 func _set_form(f: String) -> void:
 	form = f
+	if f != "monster":
+		# the leap preview belongs to the crawling body; don't leave it on the screen
+		pounce_target = null
+		pounce_arc = PackedVector3Array()
 	var cap := _shape.shape as CapsuleShape3D
 	if f == "monster":
 		cap.radius = M_RADIUS
@@ -677,6 +681,8 @@ func possess_block(c: Crew) -> String:
 
 func _start_possess(c: Crew) -> void:
 	_witnesses.clear()
+	pounce_target = null
+	pounce_arc = PackedVector3Array()
 	possess_t = 0.0
 	possess_target = c
 	viewmodel.call(&"possess", 0.0)

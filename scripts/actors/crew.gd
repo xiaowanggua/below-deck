@@ -73,6 +73,8 @@ var suspicion := 0.0
 var host_doubt := 0.0
 var identify := 0.0               ## 0..1 recognising an exposed host (the HUD shows it)
 var _down_t := 0.0                ## knocked flat: seconds left on the deck
+var _rag_down := false            ## ... falling as a physical ragdoll
+var _getting_up := false
 var knows_monster := false
 var hostile_host: Crew = null
 var last_seen := Vector3.ZERO
@@ -917,14 +919,17 @@ func take_hit(dmg: float, dir: Vector3, attacker: Crew) -> bool:
 		if Game.director:
 			Game.director.call(&"gore", self, dir)
 		return true
-	# staggered, bleeding, furious — and shouting for the others
-	body.hit()
+	# bleeding and furious, shouting for the others; a solid blow puts them on the deck
 	_say("human_grunt", -2.0)
+	if dmg >= 35.0:
+		knock_down(dir, 0.9)
+	else:
+		body.hit()
 	if Game.director:
 		Game.director.call(&"wound", self, dir)
 	var to := global_position + dir * 0.7
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.9, 0), to + Vector3(0, 0.9, 0), 1)
-	if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+	if dmg < 35.0 and get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 		create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(self, "global_position", to, 0.18)
 	if attacker:
 		confirm_host(attacker, 0.35)
@@ -938,25 +943,35 @@ func knock_down(dir: Vector3, secs := 1.0) -> void:
 	if not alive or state in [S.HOST, S.STRUGGLE, S.DEAD]:
 		return
 	set_state(S.DOWN)
-	_down_t = secs + 1.1
+	_down_t = secs + 1.0
+	_getting_up = false
 	agent.target_position = global_position
 	velocity = Vector3.ZERO
 	body.set_gun(0.0, false)
 	body.look_at_world(null)
-	body.set_base("dead")
-	body.time_scale(1.7)
 	dir.y = 0.0
-	if dir.length() > 0.05:
-		_slide(dir.normalized(), 1.4, 0.3)
+	# physics takes the body down; if the skeleton can't be made physical, fall back to animation
+	_rag_down = body.start_ragdoll(dir, 2.2)
+	if not _rag_down:
+		body.set_base("dead")
+		body.time_scale(1.7)
+		if dir.length() > 0.05:
+			_slide(dir.normalized(), 1.4, 0.3)
 	_say("human_grunt", 0.0)
 
 
 func _down_tick(delta: float) -> void:
 	_down_t -= delta
-	if _down_t < 1.1 and _down_t + delta >= 1.1:
+	if _rag_down and not _getting_up and _down_t < 0.5:
+		_getting_up = true
+		body.stop_ragdoll()
+		body.set_base("getup")
+	elif not _rag_down and _down_t < 1.1 and _down_t + delta >= 1.1:
 		body.time_scale(1.0)
 		body.set_base("getup")
 	if _down_t <= 0.0:
+		_rag_down = false
+		_getting_up = false
 		body.set_base("loco")
 		var h: Crew = Game.player.get(&"host") if Game.player else null
 		if hostile_host and hostile_host == h:
@@ -991,10 +1006,12 @@ func kill_backstab(dir: Vector3) -> void:
 	tw.tween_callback(func() -> void:
 		body.set_struggle(0.0)
 		body.time_scale(1.4)
-		body.set_base("dead")
 		if Game.director:
 			Game.director.call(&"gore", self, dir))
 	tw.tween_property(self, "global_position", p0 + dir * 0.55, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		if not body.start_ragdoll(dir, 0.8):
+			body.set_base("dead"))
 
 
 ## Shout for help: everyone in earshot turns on the host and closes in.
@@ -1029,7 +1046,6 @@ func kill(cause := "", knock := Vector3.ZERO) -> void:
 	body.set_struggle(0.0)
 	body.look_at_world(null)
 	body.set_gun(0.0, false)
-	body.set_base("dead")
 	add_to_group(&"corpse")
 	_say("human_death", -4.0)
 	Sfx.play_at("body_fall", global_position + Vector3(0, 0.3, 0), -4.0)
@@ -1037,17 +1053,29 @@ func kill(cause := "", knock := Vector3.ZERO) -> void:
 		Game.director.call(&"noise", global_position, 5.0, "body_fall", self)
 	died.emit(self)
 	set_physics_process(false)
+	# the body drops as a physical ragdoll; with no usable skeleton, the old animation fall
+	var away := knock if knock.length() > 0.01 else -global_basis.z
+	var speed := 2.4
 	match cause:
-		"explosion":
-			_blast(knock)
-		"shot":
-			body.time_scale(1.5)
-			_fling(knock, 1.8, 0.2)
-		"crush":
-			body.time_scale(2.6)
-		_:
-			if knock != Vector3.ZERO:
-				_fling(knock)
+		"explosion": speed = 6.0
+		"shot": speed = 3.4
+		"crush": speed = 1.0
+		"stab": speed = 1.4
+		"host": speed = 0.8
+		"backstab": speed = 0.0          # settle after the scripted lift, in kill_backstab
+	if cause == "backstab" or not body.start_ragdoll(away, speed):
+		body.set_base("dead")
+		match cause:
+			"explosion":
+				_blast(knock)
+			"shot":
+				body.time_scale(1.5)
+				_fling(knock, 1.8, 0.2)
+			"crush":
+				body.time_scale(2.6)
+			_:
+				if knock != Vector3.ZERO:
+					_fling(knock)
 
 
 ## Thrown by a blast: up and out in an arc, tumbling, and down hard.

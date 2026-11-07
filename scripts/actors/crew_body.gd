@@ -36,6 +36,9 @@ var _work_node: AnimationNodeAnimation
 var _flash: OmniLight3D
 var _flash_t := 0.0
 var _view_layer := 1
+var ragdoll := false                ## the skeleton is driven by physics (until get-up, or for good)
+var _sim: PhysicalBoneSimulator3D
+var _pbs := {}                      ## bone name -> PhysicalBone3D
 
 
 static func library() -> AnimationLibrary:
@@ -283,11 +286,13 @@ func _make_pistol() -> Node3D:
 # ------------------------------------------------------------------ control
 
 func set_speed(v: float) -> void:
+	if ragdoll:
+		return
 	tree.set("parameters/loco/blend_position", v)
 
 
 func set_base(state: String) -> void:
-	if state == _base:
+	if ragdoll or state == _base:
 		return
 	_base = state
 	tree.set("parameters/base/transition_request", state)
@@ -298,6 +303,8 @@ func set_work_anim(anim: String) -> void:
 
 
 func set_gun(amount: float, aim: bool) -> void:
+	if ragdoll:
+		return
 	tree.set("parameters/gun/blend_amount", amount)
 	var u := "aim" if aim else "low"
 	if u != _upper:
@@ -526,3 +533,131 @@ func _process(delta: float) -> void:
 			_flash.light_energy = 0.0
 			if _flare:
 				_flare.visible = false
+
+
+# ------------------------------------------------------------------ ragdoll
+
+## The bones that get a physics body, with the bone the segment runs towards, the capsule radius
+## (metres), extra length past the child joint (hands, feet, head) and the body's mass.
+const RAG := [
+	["pelvis", "spine_01", 0.115, 0.0, 12.0],
+	["spine_01", "spine_02", 0.11, 0.0, 8.0],
+	["spine_02", "spine_03", 0.11, 0.0, 8.0],
+	["spine_03", "neck_01", 0.095, 0.0, 6.0],
+	["neck_01", "head", 0.05, 0.0, 1.2],
+	["head", "", 0.085, 0.16, 5.0],
+	["clavicle_l", "upperarm_l", 0.045, 0.0, 1.0],
+	["upperarm_l", "lowerarm_l", 0.05, 0.0, 2.4],
+	["lowerarm_l", "hand_l", 0.042, 0.0, 1.5],
+	["hand_l", "", 0.034, 0.1, 0.5],
+	["clavicle_r", "upperarm_r", 0.045, 0.0, 1.0],
+	["upperarm_r", "lowerarm_r", 0.05, 0.0, 2.4],
+	["lowerarm_r", "hand_r", 0.042, 0.0, 1.5],
+	["hand_r", "", 0.034, 0.1, 0.5],
+	["thigh_l", "calf_l", 0.075, 0.0, 8.0],
+	["calf_l", "foot_l", 0.06, 0.0, 3.5],
+	["foot_l", "ball_l", 0.048, 0.08, 1.2],
+	["thigh_r", "calf_r", 0.075, 0.0, 8.0],
+	["calf_r", "foot_r", 0.06, 0.0, 3.5],
+	["foot_r", "ball_r", 0.048, 0.08, 1.2],
+]
+
+
+## Turns the skeleton physical: every listed bone becomes a capsule, pinned to its parent bone.
+## Returns false when this skeleton doesn't have the crew bones (the caller keeps the old
+## animation-based fall).
+func _ensure_sim() -> bool:
+	if _sim != null:
+		return not _pbs.is_empty()
+	_sim = PhysicalBoneSimulator3D.new()
+	_sim.name = "Ragdoll"
+	skel.add_child(_sim)
+	var s := model.scale.x if model.scale.x > 0.01 else 1.0
+	for row: Array in RAG:
+		var bone_name: String = row[0]
+		var bi := skel.find_bone(bone_name)
+		if bi < 0:
+			continue
+		var r: float = row[2] / s
+		var seg: Vector3
+		var tail := String(row[1])
+		if tail != "" and skel.find_bone(tail) >= 0:
+			seg = skel.get_bone_global_pose(bi).affine_inverse() * skel.get_bone_global_pose(skel.find_bone(tail)).origin
+		elif bi > 0:
+			# no child to aim at: run on past the joint the way the parent came in
+			var pi := skel.get_bone_parent(bi)
+			var dir := skel.get_bone_global_pose(pi).origin - skel.get_bone_global_pose(bi).origin
+			seg = dir.normalized() * 0.0
+			seg = (skel.get_bone_global_pose(bi).basis.inverse() * dir.normalized()) * float(row[3]) / s
+		else:
+			continue
+		var extra: float = row[3] / s
+		if seg.length() < 0.001:
+			continue
+		if extra > 0.0:
+			seg += seg.normalized() * extra
+		var pb := PhysicalBone3D.new()
+		pb.name = "PB_%s" % bone_name
+		pb.bone_name = skel.get_bone_name(bi)
+		pb.joint_type = PhysicalBone3D.JOINT_TYPE_NONE if bone_name == "pelvis" else PhysicalBone3D.JOINT_TYPE_PIN
+		pb.mass = float(row[4])
+		pb.friction = 0.9
+		pb.bounce = 0.0
+		pb.linear_damp = 0.25
+		pb.angular_damp = 0.7
+		pb.collision_layer = 0
+		pb.collision_mask = 1
+		_sim.add_child(pb)
+		var cap := CapsuleShape3D.new()
+		cap.radius = r
+		cap.height = seg.length() + r * 1.6
+		var cs := CollisionShape3D.new()
+		cs.shape = cap
+		var y := seg.normalized()
+		var helper := Vector3.RIGHT if absf(y.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
+		var x := y.cross(helper).normalized()
+		cs.transform = Transform3D(Basis(x, y, x.cross(y)), seg * 0.5)
+		pb.add_child(cs)
+		_pbs[bone_name] = pb
+	return _pbs.size() >= 6
+
+
+## Drop the body: the animation stops, the bones take over, and `dir` (away from the blow) with
+## `speed` in m/s throws it. Returns false if the skeleton couldn't be made physical.
+func start_ragdoll(dir: Vector3, speed := 2.0) -> bool:
+	if ragdoll:
+		return true
+	if not _ensure_sim():
+		return false
+	tree.active = false
+	if mods:
+		mods.active = false          # head-look / tremor edits would fight the physics pose
+	_sim.physical_bones_start_simulation()
+	ragdoll = true
+	var d := dir
+	d.y = 0.0
+	d = d.normalized() if d.length() > 0.01 else -global_basis.z
+	var up := clampf(speed * 0.12, 0.0, 0.8)
+	for bn: String in ["spine_03", "pelvis", "head", "thigh_l", "thigh_r"]:
+		var pb: PhysicalBone3D = _pbs.get(bn)
+		if pb == null:
+			continue
+		var m := pb.mass
+		var k := 0.55 if bn == "head" else 1.0
+		var imp := d * speed * m * 0.45 * k + Vector3(0, speed * m * 0.09, 0)
+		pb.apply_central_impulse(imp)
+		# a little spin where it was struck
+		pb.apply_impulse(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.08 / maxf(model.scale.x, 0.01), Vector3(randf_range(-1, 1), up, randf_range(-1, 1)) * m * speed * 0.12 * k)
+	return true
+
+
+## Back to the animation (getting up): the bones stop and the pose snaps home.
+func stop_ragdoll() -> void:
+	if not ragdoll:
+		return
+	ragdoll = false
+	if _sim:
+		_sim.physical_bones_stop_simulation()
+	tree.active = true
+	if mods:
+		mods.active = true

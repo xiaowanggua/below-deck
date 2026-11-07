@@ -491,19 +491,21 @@ func _draw_reticle(p: Node, c: Vector2) -> void:
 				if not Game.touch:
 					_key(c + Vector2(64, 0), "E", a)
 			"pickup":
-				_jerrycan(c + Vector2(36, 0), 9.0, Color(COL, 0.85 * a))
+				_jerrycan(c + Vector2(34, 0), 9.0, Color(COL, 0.85 * a))
 				if not Game.touch:
-					_mouse_glyph(c + Vector2(60, 0), a)
-					_key(c + Vector2(92, 0), "E", a)
+					# the mouse glyph carries a spinning ring 16 px to its right: keep clear of it
+					_mouse_glyph(c + Vector2(56, 0), a)
+					_key(c + Vector2(98, 0), "E", a)
 			"throw":
 				_jerrycan(c + Vector2(29, 2), 7.5, Color(COL, 0.85 * a))
 				_arc_arrow(c + Vector2(44, -3), a)
 				if not Game.touch:
 					_mouse_glyph(c + Vector2(66, 0), a)
 			"push":
-				_push_box(c + Vector2(35, 1), a)
+				_push_box(c + Vector2(32, 1), a)
 				if not Game.touch:
-					_key(c + Vector2(64, 0), "E", a)
+					_mouse_glyph(c + Vector2(56, 0), a)
+					_key(c + Vector2(98, 0), "E", a)
 			"plank":
 				_plank(c + Vector2(36, 0), a)
 				if not Game.touch:
@@ -572,7 +574,7 @@ func _draw_charge(p: Node, c: Vector2, k: float) -> void:
 ## Who the leap is aimed at, and the arc it will travel along.
 func _draw_pounce(p: Node) -> void:
 	var cam := get_viewport().get_camera_3d()
-	if cam == null:
+	if cam == null or String(p.get(&"form")) != "monster":
 		return
 	var tgt: Variant = _pv(p, &"pounce_target", null)
 	if is_instance_valid(tgt) and tgt is Crew and (tgt as Crew).alive:
