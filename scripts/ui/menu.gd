@@ -33,6 +33,7 @@ func _ready() -> void:
 	_title.variation_embolden = 0.35
 	var bold := SystemFont.new()
 	bold.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "SimHei", "sans-serif"])
+	bold.fallbacks = [CjkFont.simplified()]
 	bold.font_weight = 700
 	bold.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	_cjk_bold = FontVariation.new()
@@ -40,6 +41,7 @@ func _ready() -> void:
 	_cjk_bold.variation_embolden = 0.55
 	_cjk = SystemFont.new()
 	_cjk.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "SimHei", "sans-serif"])
+	_cjk.fallbacks = [CjkFont.simplified()]
 	_cjk.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 
 

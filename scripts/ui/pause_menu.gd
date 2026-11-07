@@ -23,6 +23,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_cjk = SystemFont.new()
 	_cjk.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "SimHei", "sans-serif"])
+	_cjk.fallbacks = [CjkFont.simplified()]
 	_cjk.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 
 

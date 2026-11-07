@@ -184,7 +184,7 @@ func _run() -> void:
 	_heal()
 	var c4: Crew = null
 	for c: Crew in _crew():
-		if _in_room(c, -54.0, -52.0):
+		if c.home.z > -54.0 and c.home.z < -52.0:
 			c4 = c
 	_reset(c4)
 	await _put(Vector3(-1.0, -29.95, -55.6), Vector3(-1.0, -29.0, -53.0))

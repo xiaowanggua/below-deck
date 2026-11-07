@@ -63,6 +63,7 @@ func _ready() -> void:
 	font = load("res://assets/fonts/ShareTechMono-Regular.ttf")
 	var sf := SystemFont.new()
 	sf.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "SimHei", "sans-serif"])
+	sf.fallbacks = [CjkFont.simplified()]
 	sf.font_weight = 500
 	sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	_cjk = sf

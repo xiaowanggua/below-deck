@@ -26,6 +26,7 @@ static func fonts() -> void:
 		return
 	var sf := SystemFont.new()
 	sf.font_names = PackedStringArray(["PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", "sans-serif"])
+	sf.fallbacks = [CjkFont.simplified()]
 	sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	ui_font = sf
 	var mono := FontFile.new()
