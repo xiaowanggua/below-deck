@@ -111,6 +111,29 @@ Kenney files retain their original Ogg Vorbis format from the pack archives.
 | `sfx/vent_hatch.mp3` | [ductlocked.wav](https://freesound.org/people/j1987/sounds/178837/) | j1987 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 1.70s |
 | `sfx/wave_slam_01.mp3` | [Water Splash Free](https://freesound.org/people/AardsReal/sounds/842165/) | AardsReal | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 2.46s |
 | `sfx/wave_slam_02.mp3` | [Ocean Wave](https://freesound.org/people/qubodup/sounds/442944/) | qubodup | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 7.56s |
+| `sfx/explosion_01.ogg` | [Propane Explosion Designed](https://freesound.org/people/modusmogulus/sounds/734100/) | modusmogulus | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 2.80s |
+| `sfx/explosion_02.ogg` | [Explosion in a can](https://freesound.org/people/SamsterBirdies/sounds/587887/) | SamsterBirdies | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 2.50s |
+| `sfx/explosion_03.ogg` | [Bang/Explosion Metallic](https://freesound.org/people/Werra/sounds/244394/) | Werra | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 2.47s |
+| `sfx/fire_loop.ogg` | [Fire_Loop.wav](https://freesound.org/people/ReadeOnly/sounds/186924/) | ReadeOnly | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 6.50s |
+| `sfx/fuel_ignite.ogg` | [Fire Burst Flash](https://freesound.org/people/Za-Games/sounds/539972/) | Za-Games | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.74s |
+| `sfx/liquid_spill.ogg` | [Beer can crush.wav](https://freesound.org/people/DMDoom/sounds/445240/) + [Water Pour Small Pan](https://freesound.org/people/Rudmer_Rotteveel/sounds/699581/) | DMDoom; Rudmer_Rotteveel | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 1.00s |
+| `sfx/can_pickup.ogg` | [Paint can shake](https://freesound.org/people/elliott.klein/sounds/194914/) | elliott.klein | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 1.00s |
+| `sfx/wood_hit_01.ogg` | [Wood Cracking - Ship Damage Taken Game SFX Alternate 2 of 2](https://freesound.org/people/el_boss/sounds/853277/) | el_boss | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.50s |
+| `sfx/wood_hit_02.ogg` | [Wood Crack 4](https://freesound.org/people/utsuru/sounds/183451/) | utsuru | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.65s |
+| `sfx/wood_break_01.ogg` | [crate_break4](https://freesound.org/people/K-Forces/sounds/856631/) | K-Forces | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.95s |
+| `sfx/wood_break_02.ogg` | [Wooden Structure Breaking](https://freesound.org/people/modusmogulus/sounds/794523/) | modusmogulus | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.85s |
+| `sfx/wood_break_03.ogg` | [wooden-crate-break2.wav](https://freesound.org/people/DeltaCode/sounds/667652/) | DeltaCode | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 1.10s |
+| `sfx/crate_crash_01.ogg` | [Wood Crash.mp3](https://freesound.org/people/benjaminpotter/sounds/343164/) | benjaminpotter | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 2.20s |
+| `sfx/crate_crash_02.ogg` | [R25-09-Big Sustained Crash - Wood and Metal.wav](https://freesound.org/people/craigsmith/sounds/487130/) | craigsmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 2.20s |
+| `sfx/stab_flesh_01.ogg` | [Sword stab 4](https://freesound.org/people/ihitokage/sounds/395365/) | ihitokage | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.52s |
+| `sfx/stab_flesh_02.ogg` | [Large Swede Stab with Whoosh.wav](https://freesound.org/people/minituffy/sounds/385966/) | minituffy | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.45s |
+| `sfx/stab_flesh_03.ogg` | [Knife Stabs into Chicken Breasts #1](https://freesound.org/people/CHallSmith/sounds/870738/) | CHallSmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.48s |
+| `sfx/spear_whoosh_01.ogg` | [Fast whoosh, bamboo swoosh through air, version 1](https://freesound.org/people/zapsplat.com/sounds/719636/) | zapsplat.com | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.28s |
+| `sfx/spear_whoosh_02.ogg` | [Fast whoosh, bamboo swoosh through air, version 2](https://freesound.org/people/zapsplat.com/sounds/719637/) | zapsplat.com | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.27s |
+| `sfx/claw_scrape_01.ogg` | [Metal Scratching](https://freesound.org/people/BenjaminNelan/sounds/410361/) | BenjaminNelan | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.28s |
+| `sfx/claw_scrape_02.ogg` | [scratching metal with fingernails 03](https://freesound.org/people/rubberduck9999/sounds/672953/) | rubberduck9999 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.55s |
+| `sfx/claw_scrape_03.ogg` | [metal plate scratch](https://freesound.org/people/Ridderick/sounds/707639/) | Ridderick | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.55s |
+| `sfx/push_strain.ogg` | [Grunting effort pushing something.wav](https://freesound.org/people/DeqstersLab/sounds/680135/) | DeqstersLab | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 0.44s |
 
 ## Fonts
 
