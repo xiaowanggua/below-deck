@@ -667,7 +667,7 @@ func _run() -> void:
 			break
 	var n3: Vector3 = mo.n
 	var mp: Vector3 = mo.pos
-	e.rig.eye = mp + n3 * 3.0 + Vector3(0, 1.4, 0)
+	e.rig.eye = mp + n3 * 1.8 + Vector3(0, 1.4, 0)      # stay in the alley along the wall (containers beyond)
 	e.rig.yaw = rad_to_deg(atan2(n3.x, n3.z))
 	e.rig.pitch = -20.0
 	e.rig.set_mode("3d")
