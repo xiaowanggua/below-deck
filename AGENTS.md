@@ -9,16 +9,19 @@
 
 ## 游戏是什么
 
-* **流程**：标题页 → 教学关（训练甲板，三个房间：移动、绕背寄生、宿主攻击与控制台开门）→
-  黑场进入货舱 → 机舱。货舱和机舱是正式战役（`campaign`）；生活区、驾驶台、`agent_test`
-  是可选/演示区域。
-* **两种形态**：本体（寄生虫）能爬管道、从背后寄生人类，但没有手，开不了门/控制台；
-  宿主形态能开门、操作控制台、用 E 使用交互设施（开关、阀门、警铃、对讲机…），攻击会暴露。
+* **流程**：标题页 → 教学关（训练甲板：飞扑、攀爬、飞扑寄生、背刺、触手穿刺、木板墙、
+  汽油罐、推倒货堆、冲刺、控制台、主动脱离）→ 黑场进入货舱 → 机舱。货舱和机舱是正式战役
+  （`campaign`）；生活区、驾驶台、`agent_test` 是可选/演示区域。
+* **两种形态**：本体（寄生虫）能爬管道和攀爬点、飞扑（高处对准船员 = 飞扑寄生）、从背后寄生
+  人类，但没有手，开不了门/控制台；宿主形态能开门、操作控制台、用 E 使用交互设施（开关、阀门、
+  警铃、对讲机…），还能 E 捡起汽油罐（左键投掷）、推倒货堆，攻击会暴露。
 * **目标**：货舱→机舱，穿过各区的门（控制台解锁下一区入口），抵达机舱终点即胜利；船员挡路
   但不要求清场。
 * **风格**：单一冷白灯光（`ShipBuilder.LIGHT_COL`），少反光、偏哑光；不要红/绿/黄/蓝场景灯。
-* **操作**：WASD 移动、Shift 冲刺（约 7 秒体力）、E 交互/寄生、左键横扫、右键扑击；没有跳跃。
-  手机有浮动摇杆和触屏按钮。
+* **操作**：WASD 移动、Shift 冲刺（约 7 秒体力）、空格（宿主冲刺攻击 / 本体飞扑）、左键（宿主
+  横扫，背后自动背刺，拿着汽油罐时投掷；本体长按寄生）、右键（宿主蓄力触手穿刺）、X 长按
+  （主动脱离宿主）、E（交互；本体还能进出管道、在攀爬点上下，宿主还能捡汽油罐、推货堆）；
+  没有跳跃。手机有浮动摇杆和触屏按钮。
 
 ## 目录
 
@@ -64,7 +67,10 @@ godot --path . res://tools/item_gallery.tscn -- --cat=交互 --out=/tmp/g.png  #
 ```
 
 用户测试时常在做别的事：`--qa=` 运行和 `--freemouse` 不锁鼠标（`--shots=` 本来就不锁）；要开窗口的
-截图/测试用 `open -g -W -n -a <Godot.app> --args --path . --log-file /tmp/x.log -- …` 在后台启动，不抢焦点。
+截图/测试直接运行 Godot 可执行文件（`"$GODOT" --path . -- …`，不需要画面时一律 `--headless`）；
+**不要**用 `open -a <Godot.app>` 走 Steam 的 app 快捷方式启动。
+地图 JSON 被脚本改过后，用 `godot --headless --path . -s res://tools/reformat_map.gd -- maps/zones/<id>.json`
+重新按编辑器格式保存（diff 友好）。
 参考资料（动画手感、灯光氛围）在 `docs/research/`。
 
 ## 测试策略（重要）
@@ -88,7 +94,7 @@ godot --path . res://tools/item_gallery.tscn -- --cat=交互 --out=/tmp/g.png  #
 * 网格字符：`#` 实心、`C` 走廊、`X` 大厅、`K` 大空间、`.` 格栅步道、`O` 挑空、`v` 爬行管道、
   `@` 管道口；小写字母 = 房间（`rooms["层:字母"] = {type}`）。
 * `doors` / `windows` / `stairs` / `mouths` / `console` / `entry` / `exit` / `spawn` / `crew` / `items`。
-  门现在用 `style`（plain/watertight/frame）、`state`、`needs_hands`、`lamp` 等独立字段；
+  门现在用 `style`（plain/watertight/frame/planks，planks = 宿主可打破的木板墙）、`state`、`needs_hands`、`lamp` 等独立字段；
   控制台 `zone.console.opens` 列出它打开的门（`"next_entry"` = 下一区入口）。
 * 区域连接靠位置：`ship.json` 的 zones 顺序 + `row0` 首尾相接，`entry` 是共用墙上的门；
   训练关用 `exit` 标记切换（`to/form/reset/after_unlock`）。

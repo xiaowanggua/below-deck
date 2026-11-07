@@ -2,13 +2,16 @@ extends Node
 ## End-to-end gameplay test: godot --path . -- --playtest  (add --headless for CI)
 ## Drives the real player through the design's loop and prints PASS/FAIL per step.
 ##
-## Rules this follows: a stolen body is a disguise, not a two-hit resource. Every sweep costs
-## 10 % of the body's health (never enough to kill it), the first strike breaks the disguise,
-## and the body is only lost when it is shot dead. Crew take two sweeps to go down.
+## Rules this follows: a stolen body is a disguise, not a two-hit resource. Swinging never costs
+## the body health, the first strike breaks the disguise, and the body is only lost when it is
+## shot dead. Two sweeps put any crew member down (damage = max(60, max_hp/2 + 0.5)); a strike
+## from behind (2 m, within ±60° of their back) is a backstab and kills outright.
 
 var p: CharacterBody3D
 var d: Director
 var results := []
+var swing_hp0 := 0.0              ## host health either side of the last _swipe_at() strike
+var swing_hp1 := 0.0
 
 
 func _ready() -> void:
@@ -50,7 +53,7 @@ func _check(name: String, cond: bool, info := "") -> void:
 
 
 ## The nearest living crewman to `pos` (a possessed body is not a target), optionally capped by
-## max health so a two-sweep kill is actually a two-sweep kill (a bosun takes three).
+## max health so a tougher neighbour doesn't get picked instead of the intended two-sweep target.
 func _crew_near(pos: Vector3, r := 1.5, max_hp := 999.0) -> Crew:
 	var best: Crew = null
 	var bd := r
@@ -86,21 +89,30 @@ func _shot(name: String) -> void:
 		Game.save_screenshot("pt_" + name)
 
 
-## One full sweep aimed at `target`. The strike lands ~0.28 s after the release, so the player is
-## re-anchored right then: a crewman that backs away (combat keeps its distance) is still inside
-## the arc, which is the difference between "the swing missed" and "the rules are wrong".
+## One full sweep aimed at `target` from the front (from behind it would be a backstab). The
+## strike lands ~0.28 s after the release, so the player is re-anchored right then: a crewman
+## that backs away (combat keeps its distance) is still inside the arc, which is the difference
+## between "the swing missed" and "the rules are wrong". Host health either side of the strike is
+## kept in swing_hp0/swing_hp1 so the test can show that swinging doesn't cost the body health.
 func _swipe_at(target: Crew, shot := "") -> void:
-	var st := target.global_position + target.forward() * -1.2
+	var st := target.global_position + target.forward() * 1.2
 	p.call(&"teleport", st, _face(st, target.global_position), 0.0)
-	await _wait(0.3)
+	await _wait(0.15)
 	Input.action_press("primary")
-	await _wait(0.4)
-	st = target.global_position + target.forward() * -1.2
+	swing_hp0 = float(p.get(&"host_hp"))
+	await _wait(0.35)
+	st = target.global_position + target.forward() * 1.2
 	p.call(&"teleport", st, _face(st, target.global_position), 0.0)
 	_shot(shot)
 	Input.action_release("primary")
-	await _wait(0.95)
-	print("  sweep %s hp=%.0f/%.0f" % [target.model_id, target.hp, target.max_hp])
+	# re-anchor again just before the hit lands: combat keeps its distance, and this is what
+	# turns "the rules are wrong" into "the swing missed"
+	await _wait(0.12)
+	st = target.global_position + target.forward() * 1.2
+	p.call(&"teleport", st, _face(st, target.global_position), 0.0)
+	await _wait(0.38)
+	swing_hp1 = float(p.get(&"host_hp"))
+	print("  sweep %s hp=%.0f/%.0f host=%.0f" % [target.model_id, target.hp, target.max_hp, swing_hp1])
 
 
 ## A hold spot no crew member can see and nobody stands near: used for the swing-cost check so
@@ -149,8 +161,8 @@ func _run() -> void:
 		await _wait(2.0)
 		var door: Node3D = d.call(&"_bulkhead", 1)
 		_check("F bulkhead open", door != null and float(door.get(&"target")) > 5.0, "door=%s" % door)
-	# C: a swing costs a tenth of the body even when it hits nothing (a miss is no longer free),
-	# and the first swing tears the disguise: the pistol drops.
+	# C: a swing costs the body nothing, even when it hits nothing, and the first swing tears the
+	# disguise: the pistol drops.
 	var quiet := _quiet_spot()
 	p.call(&"teleport", quiet, 0.0, 0.0)
 	await _wait(0.4)
@@ -158,10 +170,11 @@ func _run() -> void:
 	await _press("primary", 0.6, 0.45, "whiff")
 	await _wait(1.0)
 	var hp1: float = float(p.get(&"host_hp"))
-	_check("C a whiff costs a tenth of the body", is_equal_approx(hp1, hp0 - 15.0), "%.0f -> %.0f" % [hp0, hp1])
+	_check("C a whiff costs nothing", is_equal_approx(hp1, hp0), "%.0f -> %.0f" % [hp0, hp1])
 	_check("C the first swing breaks the disguise", bool(p.call(&"host_flawed")) and eng.body.holster_empty)
 	_check("C the body survives its own swings", bool(p.get(&"alive")) and hp1 >= 1.0)
-	# B: one sweep only wounds a crewman; the second puts him down.
+	# B: from the front, one sweep only wounds a crewman; the second puts him down. The body is
+	# not charged for either swing (the first one is measured before anyone has had time to shoot).
 	var off := _crew_near(Vector3(8.6, -4.5, -56.6), 3.5, 120.0)
 	if off == null:
 		off = _crew_near(Vector3(8.6, -4.5, -56.6), 12.0, 120.0)
@@ -169,11 +182,12 @@ func _run() -> void:
 	if off:
 		await _swipe_at(off, "aim")
 		_check("B one sweep only wounds", off.alive and off.hp < off.max_hp, "hp=%.0f/%.0f" % [off.hp, off.max_hp])
+		_check("B the body is unhurt by its own swings", swing_hp1 >= swing_hp0 - 0.01,
+			"hp=%.0f -> %.0f" % [swing_hp0, swing_hp1])
 		_shot("wound")
 		await _swipe_at(off, "kill")
 		_check("B two sweeps kill", not off.alive)
 		_shot("sweep")
-		_check("B the body pays for both", float(p.get(&"host_hp")) <= 105.01, "hp=%.0f" % float(p.get(&"host_hp")))
 	# walk into zone 1 and let the door seal behind
 	var sp1: Transform3D = d.call(&"spawn_point", 1)
 	p.call(&"teleport", sp1.origin + Vector3(0, 0, 1.5), 180.0, 0.0)
@@ -183,6 +197,25 @@ func _run() -> void:
 	await _wait(3.0)
 	_check("G zone 0 unloaded", not d.ship.zones.has(0))
 	_check("G unplayed zones stay unloaded", not d.ship.zones.has(2) and not d.ship._building.has(2))
+	# J: a strike from behind (inside 2 m, within ±60° of the back) is a backstab and kills in one
+	# blow. The engineer in the purifier room is alone behind a wall, so nobody sees it happen.
+	var bs := _crew_near(Vector3(-11.0, -9.0, -45.0), 6.0, 120.0)
+	_check("J backstab target exists", bs != null)
+	if bs:
+		# it may still be walking back to its post: re-anchor behind it until the hint agrees
+		var lined_up := false
+		for i in 3:
+			var bpos := bs.global_position - bs.forward() * 1.2
+			p.call(&"teleport", bpos, _face(bpos, bs.global_position), 0.0)
+			await _wait(0.15)
+			if p.get(&"hint") == "backstab":
+				lined_up = true
+				break
+		_check("J hint shows backstab", lined_up, "hint=%s" % p.get(&"hint"))
+		if lined_up:
+			await _press("primary", 0.3)
+			await _wait(0.6)
+			_check("J one blow from behind kills", not bs.alive, "hp=%.0f/%.0f" % [bs.hp, bs.max_hp])
 	# D: two sweeps drop a zone-1 crewman; the body is only lost when it is shot dead.
 	var mech := _crew_near(Vector3(-8.0, -9.0, -31.0), 4.0, 120.0)
 	if mech == null:
