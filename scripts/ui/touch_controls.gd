@@ -13,13 +13,15 @@ extends Control
 ##
 ##   left half   : touch, the stick appears there; drag to move (no dead stick sitting on screen)
 ##   right half  : drag to look
-##   bottom right: hold the big key (aim / take), release to commit; facing a door, duct or
-##                 console it works it instead, and holding fills the ring
-##   small keys  : run (a toggle, so the right thumb stays free to look), lunge (host only,
-##                 dims until stamina allows it)
+##   bottom right: hold the big key (aim / take), release to commit; facing a door, duct,
+##                 console, climb, pickup or push it works it instead, and holding fills the ring
+##   small keys  : run (a toggle, so the right thumb stays free to look), dash (both forms: the
+##                 host's lunge or the parasite's leap, dims until stamina allows it), and, as a
+##                 host, charge and detach (hold them; their rings show the progress)
 ##   top-left    : pause
 
 const COL := Color(0.86, 0.88, 0.84)
+const RED := Color(0.86, 0.12, 0.08)
 const FLESH := Color(0.62, 0.12, 0.1)
 const DEADZONE := 0.14
 const POSSESS_TIME := 1.5          ## mirrors Player.POSSESS_TIME, for the take ring
@@ -38,8 +40,12 @@ var _btn_c := Vector2.ZERO
 var _btn_r := 70.0
 var _sprint_c := Vector2.ZERO
 var _dash_c := Vector2.ZERO
+var _charge_c := Vector2.ZERO
+var _detach_c := Vector2.ZERO
 var _small_r := 40.0
 var _dash_a := 0.0
+var _charge_a := 0.0
+var _detach_a := 0.0
 var _pause_c := Vector2.ZERO
 var _pause_r := 20.0
 var _knob := Vector2.ZERO
@@ -47,6 +53,8 @@ var _stick_id := -1
 var _btn_id := -1
 var _sprint_id := -1
 var _dash_id := -1
+var _charge_id := -1
+var _detach_id := -1
 var _look_id := -1
 var _btn_action: StringName = &""
 var _sprint_on := false
@@ -61,6 +69,14 @@ func _ready() -> void:
 		# arrive as an emulated mouse (menus still get the real one)
 		Input.emulate_mouse_from_touch = false
 	_sync_size()
+
+
+## New gameplay fields arrive piecemeal; never assume one exists yet.
+func _pv(o: Object, n: StringName, def: Variant) -> Variant:
+	if o == null or not is_instance_valid(o):
+		return def
+	var v: Variant = o.get(n)
+	return def if v == null else v
 
 
 ## A Control under a CanvasLayer is not resized for us when the layer is built in code, so take
@@ -89,6 +105,10 @@ func _layout() -> void:
 	_btn_c = Vector2(sz.x - _btn_r - m, sz.y - _btn_r - m)
 	_sprint_c = _btn_c + Vector2(-(_btn_r + _small_r + gap), -_small_r * 0.25)
 	_dash_c = _btn_c + Vector2(-_small_r * 0.45, -(_btn_r + _small_r + gap))
+	# host-only holds: charge on the upper-left diagonal, detach straight above the dash
+	var ring := _btn_r + _small_r + gap
+	_charge_c = _btn_c + Vector2(-ring * 0.7071, -ring * 0.7071)
+	_detach_c = _dash_c + Vector2(0, -(_small_r * 2.0 + gap * 0.6))
 	_pause_r = clampf(s * 0.030, 15.0, 24.0)
 	_pause_c = Vector2(_pause_r * 2.4, _pause_r * 2.4)
 
@@ -108,6 +128,14 @@ func sprint_pos() -> Vector2:
 
 func dash_pos() -> Vector2:
 	return _dash_c
+
+
+func charge_pos() -> Vector2:
+	return _charge_c
+
+
+func detach_pos() -> Vector2:
+	return _detach_c
 
 
 func pause_pos() -> Vector2:
@@ -178,6 +206,14 @@ func _touch(id: int, pos: Vector2, down: bool) -> void:
 			_dash_id = id
 			Game.player.call(&"touch_press", &"dash")
 			return
+		if _charge_a > 0.5 and _charge_id < 0 and _in(pos, _charge_c, _small_r * 1.35):
+			_charge_id = id
+			Game.player.call(&"touch_press", &"charge")
+			return
+		if _detach_a > 0.5 and _detach_id < 0 and _in(pos, _detach_c, _small_r * 1.35):
+			_detach_id = id
+			Game.player.call(&"touch_press", &"detach")
+			return
 		if _sprint_id < 0 and _in(pos, _sprint_c, _small_r * 1.35):
 			_sprint_id = id
 			_toggle_sprint()
@@ -212,6 +248,12 @@ func _touch(id: int, pos: Vector2, down: bool) -> void:
 	elif id == _dash_id:
 		_dash_id = -1
 		Game.player.call(&"touch_release", &"dash")
+	elif id == _charge_id:
+		_charge_id = -1
+		Game.player.call(&"touch_release", &"charge")
+	elif id == _detach_id:
+		_detach_id = -1
+		Game.player.call(&"touch_release", &"detach")
 	elif id == _look_id:
 		_look_id = -1
 
@@ -245,10 +287,16 @@ func release_all() -> void:
 			Game.player.call(&"touch_release", &"sprint")
 		if _dash_id >= 0:
 			Game.player.call(&"touch_release", &"dash")
+		if _charge_id >= 0:
+			Game.player.call(&"touch_release", &"charge")
+		if _detach_id >= 0:
+			Game.player.call(&"touch_release", &"detach")
 		Game.player.call(&"touch_stick", Vector2.ZERO)
 	_btn_id = -1
 	_sprint_id = -1
 	_dash_id = -1
+	_charge_id = -1
+	_detach_id = -1
 	_btn_action = &""
 
 
@@ -268,17 +316,18 @@ func _do_pause() -> void:
 		main.call(&"toggle_pause")
 
 
-## What the one button means right now. Doors, ducts and consoles come first: standing at one
-## and pressing should work it, not swing at it.
+## What the one button means right now. Doors, ducts, consoles, ladders and pickups come first:
+## standing at one and pressing should work it, not swing at it.
 func _context_action() -> StringName:
 	var p := Game.player
 	if p == null:
 		return &""
 	var hint := String(p.get(&"hint"))
 	if String(p.get(&"form")) == "host":
-		return &"interact" if hint in ["door", "console", "vent", "under_fire"] else &"primary"
+		return &"interact" if hint in ["door", "console", "vent", "under_fire",
+			"climb", "climb_down", "pickup", "push"] else &"primary"
 	# the parasite only works plain doors and ducts; a watertight hatch needs hands
-	return &"interact" if hint in ["door", "vent"] else &"primary"
+	return &"interact" if hint in ["door", "vent", "climb", "climb_down"] else &"primary"
 
 
 func _in(pos: Vector2, c: Vector2, r: float) -> bool:
@@ -292,13 +341,17 @@ func _process(delta: float) -> void:
 	_sync_size()
 	if Game.director and String(Game.director.get(&"state")) != "fail":
 		_restarting = false
-	if not is_visible_in_tree() and (_stick_id >= 0 or _btn_id >= 0 or _sprint_id >= 0 or _dash_id >= 0 or _look_id >= 0):
+	if not is_visible_in_tree() and (_stick_id >= 0 or _btn_id >= 0 or _sprint_id >= 0 or _dash_id >= 0 \
+			or _charge_id >= 0 or _detach_id >= 0 or _look_id >= 0):
 		release_all()
 	var want := 1.0 if _shown() else 0.0
 	_a = move_toward(_a, want, delta * 6.0)
 	_stick_a = move_toward(_stick_a, 1.0 if _stick_id >= 0 else 0.0, delta * (16.0 if _stick_id >= 0 else 7.0))
 	var host := _shown() and Game.player != null and String(Game.player.get(&"form")) == "host"
-	_dash_a = move_toward(_dash_a, 1.0 if host else 0.0, delta * 8.0)
+	# the dash key belongs to both bodies: the host lunges, the parasite leaps
+	_dash_a = move_toward(_dash_a, 1.0 if _shown() else 0.0, delta * 8.0)
+	_charge_a = move_toward(_charge_a, 1.0 if host else 0.0, delta * 8.0)
+	_detach_a = move_toward(_detach_a, 1.0 if host else 0.0, delta * 8.0)
 	if _sprint_on and not _shown():
 		_sprint_on = false        # dying or pausing drops the run; the body was cleared anyway
 	queue_redraw()
@@ -315,9 +368,13 @@ func _draw() -> void:
 	if _a <= 0.02:
 		return
 	_draw_stick(_a)
-	_draw_small(_sprint_c, _a, _sprint_on or _sprint_id >= 0, false)
+	_draw_small(_sprint_c, _a, _sprint_on or _sprint_id >= 0, &"sprint")
 	if _dash_a > 0.02:
-		_draw_small(_dash_c, _a * _dash_a, _dash_id >= 0, true)
+		_draw_small(_dash_c, _a * _dash_a, _dash_id >= 0, &"dash")
+	if _charge_a > 0.02:
+		_draw_small(_charge_c, _a * _charge_a, _charge_id >= 0, &"charge")
+	if _detach_a > 0.02:
+		_draw_small(_detach_c, _a * _detach_a, _detach_id >= 0, &"detach")
 	_draw_button(_a)
 	_draw_pause(_a)
 
@@ -347,33 +404,61 @@ func _draw_stick(a: float) -> void:
 	draw_circle(kn, 1.8, Color(COL, 0.7 * k))
 
 
-func _draw_small(c: Vector2, a: float, held: bool, lunge: bool) -> void:
+func _draw_small(c: Vector2, a: float, held: bool, kind: StringName) -> void:
 	var r := _small_r * (0.94 if held else 1.0)
 	var ready := true
 	var p := Game.player
+	var host := p != null and String(p.get(&"form")) == "host"
 	if p:
-		if lunge:
-			ready = float(p.get(&"stamina")) >= float(p.get(&"DASH_COST"))
-		else:
+		if kind == &"dash":
+			var cost: float = float(_pv(p, &"DASH_COST" if host else &"LEAP_COST",
+				_pv(p, &"DASH_COST", 0.45)))
+			ready = float(p.get(&"stamina")) >= cost
+		elif kind == &"sprint":
 			ready = not bool(p.get(&"exhausted"))
 	var col := Color(COL, (0.90 if ready else 0.26) * a)
 	draw_circle(c, r + 2.0, Color(0, 0, 0, 0.16 * a))
 	draw_circle(c, r, Color(COL, (0.11 if held else 0.05) * a))
 	_ring(c, r, 1.6, Color(COL, (0.58 if held else 0.28) * a))
-	if lunge:
-		# two chevrons: the pounce
-		for i in 2:
-			var x0 := c.x - r * 0.20 + i * r * 0.36
-			draw_polyline(PackedVector2Array([
-				Vector2(x0 - r * 0.13, c.y - r * 0.32), Vector2(x0 + r * 0.16, c.y), Vector2(x0 - r * 0.13, c.y + r * 0.32),
-			]), col, 2.0, true)
-	else:
-		# a runner leaning into it: head, torso, both legs, the far arm
-		draw_circle(c + Vector2(r * 0.20, -r * 0.44), r * 0.17, col)
-		draw_line(c + Vector2(r * 0.14, -r * 0.24), c + Vector2(-r * 0.06, r * 0.12), col, 2.2, true)
-		draw_line(c + Vector2(-r * 0.06, r * 0.12), c + Vector2(-r * 0.32, r * 0.34), col, 2.2, true)
-		draw_line(c + Vector2(-r * 0.06, r * 0.12), c + Vector2(r * 0.26, r * 0.34), col, 2.2, true)
-		draw_line(c + Vector2(r * 0.08, -r * 0.14), c + Vector2(-r * 0.30, -r * 0.26), col, 2.0, true)
+	match kind:
+		&"dash":
+			# two chevrons: the leap
+			for i in 2:
+				var x0 := c.x - r * 0.20 + i * r * 0.36
+				draw_polyline(PackedVector2Array([
+					Vector2(x0 - r * 0.13, c.y - r * 0.32), Vector2(x0 + r * 0.16, c.y), Vector2(x0 - r * 0.13, c.y + r * 0.32),
+				]), col, 2.0, true)
+		&"charge":
+			# a dot with rays: hold to wind something up
+			_ring(c, r * 0.30, 1.8, col, 0, TAU, 16)
+			for i in 4:
+				var ang := -PI * 0.5 + TAU * i / 4.0
+				var d := Vector2(cos(ang), sin(ang))
+				draw_line(c + d * r * 0.45, c + d * r * 0.68, col, 2.0, true)
+		&"detach":
+			var s := r * 0.34
+			draw_line(c + Vector2(-s, -s), c + Vector2(s, s), col, 2.4, true)
+			draw_line(c + Vector2(-s, s), c + Vector2(s, -s), col, 2.4, true)
+		_:
+			# a runner leaning into it: head, torso, both legs, the far arm
+			draw_circle(c + Vector2(r * 0.20, -r * 0.44), r * 0.17, col)
+			draw_line(c + Vector2(r * 0.14, -r * 0.24), c + Vector2(-r * 0.06, r * 0.12), col, 2.2, true)
+			draw_line(c + Vector2(-r * 0.06, r * 0.12), c + Vector2(-r * 0.32, r * 0.34), col, 2.2, true)
+			draw_line(c + Vector2(-r * 0.06, r * 0.12), c + Vector2(r * 0.26, r * 0.34), col, 2.2, true)
+			draw_line(c + Vector2(r * 0.08, -r * 0.14), c + Vector2(-r * 0.30, -r * 0.26), col, 2.0, true)
+	# hold keys show how far the hold has got
+	if p:
+		var k := -1.0
+		if kind == &"charge":
+			k = float(_pv(p, &"charge_k", -1.0))
+		elif kind == &"detach":
+			k = float(_pv(p, &"detach_k", -1.0))
+		if k >= 0.0:
+			var full := k >= 0.999
+			var pulse := 0.5 + 0.5 * sin(_t * 10.0)
+			var ring_col: Color = RED if full else FLESH.lerp(COL, 0.35)
+			_ring(c, r - 2.0, 2.6, Color(ring_col, ((0.55 + 0.45 * pulse) if full else 0.9) * a),
+				-PI * 0.5, -PI * 0.5 + TAU * clampf(k, 0.0, 1.0), 32)
 
 
 func _draw_button(a: float) -> void:
