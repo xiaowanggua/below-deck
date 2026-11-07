@@ -52,16 +52,23 @@ var _sway_v := Vector3.ZERO         ## its velocity (second-order spring)
 var _trail: Array[PackedVector3Array] = []   ## the lash on the last few frames (newest first)
 var wear := 0.0
 var _style := "sweep"
+var _leap := 0.0
+var _leap_target := 0.0
+var _shot_end := Vector3.ZERO        ## world point the spear flies to
+var _push := -1.0
+var _throw := -1.0
+var _carry := false
 const ARM_MODEL := "res://assets/models/host_arm.glb"
 # the model's own frame: elbow -> fingertips, and the way the palm faces (right hand)
 const ARM_AXIS := Vector3(-0.054, 0.300, 0.952)
 const ARM_PALM := Vector3(0.99, 0.02, -0.13)
 const ARM_HALF := 0.27
 const TRAIL_FRAMES := 3
-## Rest pose of the right arm in camera space (the left is mirrored). The hands sit in the lower
-## corners, well inside the frame: at 74 degrees the wrist is about three quarters of the way down.
-const ELBOW := Vector3(0.27, -0.375, 0.05)
-const WRIST := Vector3(0.19, -0.222, -0.35)
+## Rest pose of the right arm in camera space (the left is mirrored). The hands sit out in the
+## lower corners, towards the screen edges, leaving the middle of the view clear.
+const ELBOW := Vector3(0.33, -0.385, 0.05)
+const WRIST := Vector3(0.255, -0.24, -0.35)
+const SHOT_TEAR_K := 0.56           ## Player.SHOT_TEAR / SHOT_TOTAL
 
 
 func _ready() -> void:
@@ -196,6 +203,48 @@ func recover(k: float, side: int) -> void:
 	_side = side
 
 
+## Parasite mid-leap: the tendrils reach out ahead.
+func leap(v: float) -> void:
+	_leap_target = v
+
+
+## RMB held: the striking arm cocks back and the tentacle coils into a spear (k 0..1).
+func charge(k: float, side: int) -> void:
+	_phase = "charge"
+	_k = k
+	_side = side
+	_aim_target = 1.0
+
+
+## The spear flies to `end` (world), holds, and the arm tears off at SHOT_TEAR_K.
+func shot(k: float, side: int, end: Vector3) -> void:
+	_phase = "shot"
+	_k = k
+	_side = side
+	_shot_end = end
+	_aim_target = 1.0
+
+
+## Backstab: thrust in, lift, rip out.
+func stab(k: float, side: int) -> void:
+	_phase = "stab"
+	_k = k
+	_side = side
+	_aim_target = 0.6
+
+
+func push() -> void:
+	_push = 0.0
+
+
+func throw() -> void:
+	_throw = 0.0
+
+
+func carry(on: bool) -> void:
+	_carry = on
+
+
 func consume(side: int) -> void:
 	_gone[side] = true
 
@@ -220,6 +269,15 @@ func _process(delta: float) -> void:
 	_aim = move_toward(_aim, _aim_target, delta * 5.0)
 	_dead = move_toward(_dead, 1.0 if _dying else 0.0, delta * 0.8)
 	_sprint = move_toward(_sprint, 1.0 if _fast and _phase == "" and _aim < 0.05 else 0.0, delta * 4.0)
+	_leap = move_toward(_leap, _leap_target, delta * 6.0)
+	if _push >= 0.0:
+		_push += delta
+		if _push > 0.6:
+			_push = -1.0
+	if _throw >= 0.0:
+		_throw += delta
+		if _throw > 0.4:
+			_throw = -1.0
 	_inertia(delta)
 	for im in [_im_flesh, _im_sleeve, _im_skin, _im_smear]:
 		(im as ImmediateMesh).clear_surfaces()
@@ -233,6 +291,8 @@ func _process(delta: float) -> void:
 		for side in 2:
 			if not _gone[side]:
 				lashing = _arm(side) or lashing
+			else:
+				_stump(side)
 	if not lashing:
 		_trail.clear()
 	_smear()
@@ -277,13 +337,15 @@ func _inertia(delta: float) -> void:
 		_sway_v += ((want - _sway) * w * w - _sway_v * 2.0 * z * w) * h
 		_sway += _sway_v * h
 	_sway = _sway.clamp(Vector3(-0.045, -0.035, -0.045), Vector3(0.045, 0.035, 0.045))
-	position = Vector3(_sway.x, _sway.y, 0.0)
-	rotation = Vector3(0.0, 0.0, _sway.z)
+	# running: the whole rig bounces and rolls with the stride
+	var run := _sprint if form == "host" else 0.0
+	position = Vector3(_sway.x + sin(_bob) * 0.012 * run, _sway.y - absf(sin(_bob)) * 0.02 * run, 0.0)
+	rotation = Vector3(0.0, 0.0, _sway.z + sin(_bob) * 0.03 * run)
 
 
 func _tendrils() -> void:
 	var gait := clampf(_speed / 3.0, 0.0, 1.0)
-	var lunge := clampf(_possess, 0.0, 1.0) if _possess >= 0.0 else 0.0
+	var lunge := maxf(clampf(_possess, 0.0, 1.0) if _possess >= 0.0 else 0.0, _leap * 0.7)
 	var appear := clampf(_detach * 2.0 - 0.4, 0.0, 1.0) if _detach >= 0.0 else 1.0
 	for i in 3:
 		var sx: float = [-0.11, 0.015, 0.12][i]
@@ -324,7 +386,27 @@ func _strike_pose(sgn: float, raise: float) -> Array:
 			cock = Vector3(sgn * 0.04, 0.15, 0.06)
 			thru = Vector3(-sgn * 0.03, -0.13, -0.12)
 	var w := cock * 0.7 * raise
+	var ck := Vector3(sgn * 0.05, 0.04, 0.17)
+	var fire := Vector3(-sgn * 0.05, 0.05, -0.2)
+	var thrust := Vector3(-sgn * 0.09, -0.04, -0.3)
 	match _phase:
+		"charge":
+			w = ck * _ease_out(minf(_k * 1.5, 1.0))
+		"shot":
+			if _k < 0.1:
+				w = ck.lerp(fire, _ease_out(_k / 0.1))
+			elif _k < SHOT_TEAR_K:
+				w = fire
+			else:
+				w = fire.lerp(Vector3(sgn * 0.05, -0.12, 0.05), smoothstep(SHOT_TEAR_K, 1.0, _k))
+		"stab":
+			var c0 := Vector3(sgn * 0.02, 0.06, 0.12)
+			if _k < 0.15:
+				w = c0.lerp(thrust, _ease_out(_k / 0.15))
+			elif _k < 0.65:
+				w = thrust + Vector3(0, 0.09 * smoothstep(0.15, 0.4, _k), 0)
+			else:
+				w = (thrust + Vector3(0, 0.09, 0)).lerp(Vector3.ZERO, smoothstep(0.65, 1.0, _k))
 		"windup":
 			w = (cock * 0.7).lerp(cock, _ease_out(_k))
 		"sweep":
@@ -342,8 +424,18 @@ func _arm(side: int) -> bool:
 	var ph := _bob + side * PI
 	var breathe := sin(_t * 1.6 + side * 0.7) * 0.004 * (1.0 - walk)
 	var sway := Vector3(sin(ph) * 0.014 * walk, absf(cos(_bob)) * 0.012 * walk + breathe, 0)
-	# running: the arms pump fore and aft, a little lower and wider
-	sway += Vector3(sgn * 0.02, -0.035 + sin(ph) * 0.02, -sin(ph) * 0.07) * _sprint
+	# running: the arms pump fore and aft, swing across and bounce, a little lower and wider
+	sway += Vector3(sgn * 0.03 + sin(ph) * 0.025, -0.04 + sin(ph * 2.0) * 0.025, -sin(ph) * 0.08) * _sprint
+	# shoving with both hands; the throwing arm winds back and lets go
+	if _push >= 0.0:
+		var pk := sin(clampf(_push / 0.55, 0.0, 1.0) * PI)
+		sway += Vector3(-sgn * 0.07, 0.1, -0.24) * pk
+	if _throw >= 0.0 and side == 0:
+		var tk := _throw / 0.35
+		sway += Vector3(0, 0.12, 0.16) * sin(clampf(tk / 0.35, 0.0, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.35, 0.6, tk)) \
+			+ Vector3(-0.05, 0.06, -0.3) * sin(clampf((tk - 0.35) / 0.65, 0.0, 1.0) * PI)
+	if _carry and side == 0:
+		sway += Vector3(0, -0.03, -0.04)
 	var busy := _aim > 0.01 or _phase != ""
 	var active := side == _side and busy
 	var raise := _aim if active else 0.0
@@ -366,6 +458,9 @@ func _arm(side: int) -> bool:
 		"windup": split = _k if active else 0.0
 		"sweep": split = 1.0 if active else 0.0
 		"recover": split = (1.0 - _k) if active else 0.0
+		"charge": split = _k if active else 0.0
+		"shot": split = 1.0 if active else 0.0
+		"stab": split = (1.0 if _k > 0.04 and _k < 0.8 else 0.0) if active else 0.0
 	var fwd := (wrist - elbow).normalized()
 	if side < _arms.size():
 		_place_arm(side, elbow, wrist, sgn, split)
@@ -426,6 +521,16 @@ func _place_arm(side: int, elbow: Vector3, wrist: Vector3, sgn: float, split: fl
 ## The striking tentacle: grows from the wrist and coils back behind the shoulder on the wind-up,
 ## lashes across (its tip trailing, then snapping past), overshoots, and reels back in coiling.
 func _tentacle(base: Vector3, fwd: Vector3, sgn: float, split: float) -> void:
+	match _phase:
+		"charge":
+			_spear_coil(base, fwd)
+			return
+		"shot":
+			_spear(base)
+			return
+		"stab":
+			_stab_lash(base, fwd)
+			return
 	var axis := Vector3.UP
 	var a0 := 75.0 * sgn            # cocked: behind the striking shoulder
 	var a1 := -60.0 * sgn           # where the strike ends
@@ -564,3 +669,92 @@ static func tube(im: ImmediateMesh, pts: PackedVector3Array, radii: PackedFloat3
 				im.surface_set_normal((q[1] as PackedVector3Array)[q[2]])
 				im.surface_set_uv(Vector2(q[3], q[4]))
 				im.surface_add_vertex((q[0] as PackedVector3Array)[q[2]])
+
+
+## The spear forming: a tentacle wound round the wrist tightens and straightens forward; armed, it
+## trembles and its barbs flare.
+func _spear_coil(base: Vector3, fwd: Vector3) -> void:
+	var side := fwd.cross(Vector3.UP).normalized()
+	var up := side.cross(fwd).normalized()
+	var length := lerpf(0.06, 0.34, _k)
+	var shake := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * (0.003 if _k >= 1.0 else 0.0)
+	var pts := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	for s in 18:
+		var u := s / 17.0
+		var coil := (1.0 - _k * 0.85) * 0.05 * u
+		var ang := u * 9.0 + _t * 6.0
+		pts.append(base + fwd * (length * u) + (side * cos(ang) + up * sin(ang)) * coil + shake * u)
+		radii.append(lerpf(0.05, 0.008, pow(u, 0.6)) * (0.8 + 0.3 * _k))
+	tube(_im_flesh, pts, radii, 9)
+	if _k >= 1.0:
+		var tip := pts[pts.size() - 1]
+		for i in 3:
+			var a := TAU * i / 3.0 + _t * 2.0
+			var d := (side * cos(a) + up * sin(a)) * 0.03 - fwd * 0.04
+			tube(_im_flesh, PackedVector3Array([tip - fwd * 0.03, tip - fwd * 0.03 + d]), PackedFloat32Array([0.01, 0.002]), 5)
+
+
+## The shot: the spear whips straight out to the target point and stays taut until the arm tears.
+func _spear(base: Vector3) -> void:
+	if _k >= SHOT_TEAR_K:
+		return
+	var end := to_local(_shot_end)
+	var tip := base.lerp(end, _ease_out(clampf(_k / 0.1, 0.0, 1.0)))
+	var dirv := tip - base
+	var side := dirv.cross(Vector3.UP).normalized() if dirv.length() > 0.01 else Vector3.RIGHT
+	var pts := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	for s in 16:
+		var u := s / 15.0
+		var wob := sin(u * 9.0 - _t * 30.0) * 0.012 * (1.0 - u) * (1.0 if _k < 0.25 else 0.3)
+		pts.append(base.lerp(tip, u) + side * wob)
+		radii.append(lerpf(0.05, 0.012, pow(u, 0.5)))
+	tube(_im_flesh, pts, radii, 9)
+	_trail.push_front(pts)
+	if _trail.size() > TRAIL_FRAMES:
+		_trail.resize(TRAIL_FRAMES)
+
+
+## Backstab: the tentacle bursts straight out of the wrist into the back in front of us, barbs open
+## inside, and it's ripped back out.
+func _stab_lash(base: Vector3, fwd: Vector3) -> void:
+	var ext := _ease_out(clampf((_k - 0.04) / 0.1, 0.0, 1.0)) * (1.0 - smoothstep(0.65, 0.8, _k))
+	var length := 0.75 * ext
+	if length < 0.01:
+		return
+	var pts := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	for s in 14:
+		var u := s / 13.0
+		pts.append(base + fwd * length * u + Vector3(0, sin(u * PI) * 0.02, 0))
+		radii.append(lerpf(0.06, 0.02, u))
+	tube(_im_flesh, pts, radii, 9)
+	var tip := pts[pts.size() - 1]
+	var side := fwd.cross(Vector3.UP).normalized()
+	var up := side.cross(fwd).normalized()
+	for i in 3:
+		var a := TAU * i / 3.0
+		var d := (side * cos(a) + up * sin(a)) * 0.07 * smoothstep(0.15, 0.3, _k)
+		tube(_im_flesh, PackedVector3Array([tip - fwd * 0.05, tip + d - fwd * 0.1]), PackedFloat32Array([0.016, 0.003]), 5)
+
+
+## A torn-off arm: a ragged stump at the elbow; right after the shot, the severed spear end
+## whipping away after its target.
+func _stump(side: int) -> void:
+	var sgn := 1.0 if side == 0 else -1.0
+	var mir := Vector3(sgn, 1, 1)
+	var elbow := ELBOW * mir + Vector3(0, -0.07, 0.05)
+	var fwd := (WRIST * mir - ELBOW * mir).normalized()
+	var throb := 1.0 + sin(_t * 7.0 + side) * 0.08
+	tube(_im_flesh, PackedVector3Array([elbow - fwd * 0.04, elbow, elbow + fwd * 0.07]), PackedFloat32Array([0.06, 0.058 * throb, 0.035]), 9)
+	for i in 3:
+		var a := TAU * i / 3.0 + side
+		var d := Vector3(cos(a) * 0.03, sin(a) * 0.03, 0)
+		var w := sin(_t * 5.0 + i) * 0.01
+		tube(_im_flesh, PackedVector3Array([elbow + fwd * 0.06, elbow + fwd * 0.1 + d, elbow + fwd * 0.13 + d * 1.6 + Vector3(w, 0, 0)]), PackedFloat32Array([0.012, 0.008, 0.003]), 5)
+	if _phase == "shot" and side == _side and _k >= SHOT_TEAR_K and _k < 0.9:
+		var f := smoothstep(SHOT_TEAR_K, 0.9, _k)
+		var end := to_local(_shot_end)
+		var start := (WRIST * mir).lerp(end, f)
+		tube(_im_flesh, PackedVector3Array([start, start.lerp(end, 0.5), end]), PackedFloat32Array([0.035 * (1.0 - f), 0.025 * (1.0 - f), 0.01]), 7)

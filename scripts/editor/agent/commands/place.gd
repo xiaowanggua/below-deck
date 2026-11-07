@@ -4,13 +4,13 @@ extends AgentCommand
 
 func _init() -> void:
 	id = "place"
-	description = "放一扇门 / 窗 / 楼梯 / 控制台 / 区域入口 / 终点 / 船员（一步撤销）。cell 是 [列, 行]（行是层内行号），dir 是 [x, y] 方向；门会自动把 cell 放到房间那一侧。门可带 style（plain/watertight/frame）、state、needs_hands、lamp、w/h/sill/leaf/frame/window/open_angle/hinge/auto_close；窗带 kind（rect/porthole）、w/h/sill/r；楼梯带 len/w/step/rails；终点带 to/form/reset/after_unlock；船员带 model/anim/yaw/off/patrol/role/seat/stats。放好后用 ctrl 系命令或 exec 设控制台联动。"
+	description = "放一扇门 / 窗 / 楼梯 / 控制台 / 区域入口 / 终点 / 船员（一步撤销）。cell 是 [列, 行]（行是层内行号），dir 是 [x, y] 方向；门会自动把 cell 放到房间那一侧。门可带 style（plain/watertight/frame/planks=可打破木板墙）、state、needs_hands、lamp、w/h/sill/leaf/frame/window/open_angle/hinge/auto_close；窗带 kind（rect/porthole）、w/h/sill/r；楼梯带 len/w/step/rails；终点带 to/form/reset/after_unlock；船员带 model/anim/yaw/off/patrol/role/seat/stats。放好后用 ctrl 系命令或 exec 设控制台联动。"
 	params = {
 		"kind": {"type": "string", "enum": ["door", "window", "stairs", "console", "entry", "exit", "crew"]},
 		"layer": {"type": "integer"},
 		"cell": {"type": "array", "items": {"type": "integer"}, "description": "[列, 行]"},
 		"dir": {"type": "array", "items": {"type": "integer"}, "description": "[x, y]：门/窗/控制台/入口/终点/楼梯 的朝向"},
-		"style": {"type": "string", "enum": ["plain", "watertight", "frame"]},
+		"style": {"type": "string", "enum": ["plain", "watertight", "frame", "planks"]},
 		"state": {"type": "string", "enum": ["open", "closed", "ajar", "locked"]},
 		"needs_hands": {"type": "boolean"},
 		"lamp": {"type": "string", "enum": ["", "on", "dying"]},

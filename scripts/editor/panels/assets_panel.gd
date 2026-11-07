@@ -46,6 +46,7 @@ func build() -> void:
 		[{kind = "door", style = "watertight", needs_hands = true}, "水密门（需宿主）", "door:hands", "door"],
 		[{kind = "door", style = "watertight", state = "open"}, "水密门（常开）", "door:open", "door"],
 		[{kind = "door", style = "frame"}, "门框", "door:frame", "door"],
+		[{kind = "door", style = "planks", w = 1.4}, "木板墙（宿主可打破）", "door:planks", "door"],
 		[{kind = "door", style = "watertight", state = "locked", lamp = "dying"}, "水密门（锁着）", "door:locked", "door"],
 		[{kind = "window", window_kind = "rect"}, "方窗", "window", "window"],
 		[{kind = "window", window_kind = "porthole"}, "舷窗", "window:porthole", "window"],

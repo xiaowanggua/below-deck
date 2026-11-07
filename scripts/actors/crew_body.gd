@@ -152,9 +152,10 @@ func _build_tree() -> void:
 	bt.add_node("dead", _anim("Death01"))
 	bt.add_node("struggle", _anim("Struggle_Loop"))
 	bt.add_node("search", _anim("Idle_Loop"))
+	bt.add_node("getup", _anim("LayToIdle"))
 	var base := AnimationNodeTransition.new()
 	base.xfade_time = 0.35
-	for n in ["loco", "work", "crouch", "dead", "struggle", "search"]:
+	for n in ["loco", "work", "crouch", "dead", "struggle", "search", "getup"]:
 		base.add_input(n)
 	bt.add_node("base", base)
 	for i in base.get_input_count():

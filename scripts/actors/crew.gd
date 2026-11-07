@@ -7,7 +7,7 @@ extends CharacterBody3D
 ## 70 % on a host) with a reload after each. A possessed crew member keeps its body here
 ## (state HOST) and is driven by the player.
 
-enum S { WORK, PATROL, RETURN, SUSPICIOUS, INVESTIGATE, ALERT, SEARCH, COMBAT, CHECK_VENT, WARY, STRUGGLE, DEAD, HOST, WANDER }
+enum S { WORK, PATROL, RETURN, SUSPICIOUS, INVESTIGATE, ALERT, SEARCH, COMBAT, CHECK_VENT, WARY, STRUGGLE, DEAD, HOST, WANDER, DOWN }
 
 const WALK := 1.35
 const BRISK := 2.1
@@ -28,6 +28,10 @@ const HIT_HOST := 0.7
 const XRAY_RANGE := 15.0         ## the parasite senses the living through walls this close
 const MAX_HP := 100.0
 const HELP_RANGE := 16.0         ## a crewmate under attack calls in everyone this close
+const IDENT_RANGE := 6.0         ## an exposed host is recognised this close ...
+const IDENT_TIME := 2.0          ## ... after about this long in view (faster up close)
+const HIGH_ABOVE := 0.4          ## the parasite this far above their eyes: they don't look up
+const HIGH_RANGE := 2.5          ## ... and only spot it this close, in front
 
 ## How each kind of crew member fights. hp; burst [min, max] rounds; gap between rounds; aim
 ## [min, max] s before a burst; reload s; hit chance multiplier; damage multiplier (bullets);
@@ -67,6 +71,8 @@ var _help_t := -100.0
 var confirm := 0.0
 var suspicion := 0.0
 var host_doubt := 0.0
+var identify := 0.0               ## 0..1 recognising an exposed host (the HUD shows it)
+var _down_t := 0.0                ## knocked flat: seconds left on the deck
 var knows_monster := false
 var hostile_host: Crew = null
 var last_seen := Vector3.ZERO
@@ -206,7 +212,7 @@ func los(from: Vector3, to: Vector3) -> bool:
 
 ## Can this crew member see world point p (cone + range + line of sight)?
 func sees(p: Vector3, max_range: float, cone_cos := VIEW_COS, near_any := 0.0) -> bool:
-	if not alive or state in [S.STRUGGLE, S.HOST]:
+	if not alive or state in [S.STRUGGLE, S.HOST, S.DOWN]:
 		return false
 	var e := eye()
 	var to := p - e
@@ -261,6 +267,9 @@ func _short_of_goal() -> bool:
 func _physics_process(delta: float) -> void:
 	if state == S.HOST or state == S.DEAD:
 		return
+	if state == S.DOWN:
+		_down_tick(delta)
+		return
 	var active: bool = Game.director == null or bool(Game.director.call(&"crew_active", self))
 	state_t += delta
 	if active:
@@ -291,7 +300,12 @@ func _perceive(dt: float) -> void:
 		var rate := 0.0
 		var c := forward().dot(Vector3(to.x, 0, to.z).normalized())
 		var flat := Vector2(to.x, to.z).length()
-		if d < MONSTER_RANGE and c > VIEW_COS and los(e, mp):
+		if to.y > HIGH_ABOVE:
+			# up on a container / beam: nobody looks up unless it's right over them, in front
+			if flat < HIGH_RANGE and c > SIDE_COS and los(e, mp):
+				monster_seen = true
+				rate = 1.6
+		elif d < MONSTER_RANGE and c > VIEW_COS and los(e, mp):
 			monster_seen = true
 			var centre := clampf((c - VIEW_COS) / (1.0 - VIEW_COS), 0.0, 1.0)
 			rate = lerpf(0.9, 1.3, centre) * lerpf(3.0, 1.1, d / MONSTER_RANGE)
@@ -343,6 +357,9 @@ func _perceive(dt: float) -> void:
 						_combat(h)
 			else:
 				host_doubt = maxf(host_doubt - dt * 0.05, 0.0)
+				_identify(dt, p, h, hp)
+	else:
+		identify = 0.0
 	# ---- corpses
 	if is_calm() or state == S.ALERT:
 		for c in get_tree().get_nodes_in_group(&"corpse"):
@@ -360,6 +377,9 @@ func _perceive(dt: float) -> void:
 func confirm_monster(at: Vector3) -> void:
 	if state in [S.DEAD, S.HOST]:
 		return
+	if state == S.DOWN:
+		knows_monster = true
+		return
 	knows_monster = true
 	confirm = 1.0
 	last_seen = at
@@ -369,9 +389,33 @@ func confirm_monster(at: Vector3) -> void:
 	_combat(Game.player)
 
 
+## An exposed host in view: a bar fills (faster the closer it is); full = they know, shoot and
+## shout. Out of sight it slowly drains.
+func _identify(dt: float, p: Node3D, h: Crew, hp: Vector3) -> void:
+	if not bool(p.get(&"exposed")) or state in [S.COMBAT, S.STRUGGLE]:
+		identify = maxf(identify - dt * 0.25, 0.0)
+		return
+	var d := global_position.distance_to(h.global_position)
+	if d < IDENT_RANGE and sees(hp, IDENT_RANGE, SIDE_COS, 1.2):
+		identify = minf(identify + dt / IDENT_TIME * lerpf(2.2, 0.8, d / IDENT_RANGE), 1.0)
+		if is_calm() and identify > 0.25 and state != S.SUSPICIOUS:
+			_suspicious(h.global_position)
+		if state == S.SUSPICIOUS:
+			interest = h.global_position + Vector3(0, 1.5, 0)
+			state_t = minf(state_t, 1.0)
+		if identify >= 1.0:
+			confirm_host(h, 0.45)
+			call_help(h)
+	else:
+		identify = maxf(identify - dt * 0.25, 0.0)
+
+
 ## Saw the host do something only the parasite does: this host is an enemy now.
 func confirm_host(h: Crew, prep := READY_TIME) -> void:
 	if state in [S.DEAD, S.HOST, S.STRUGGLE]:
+		return
+	if state == S.DOWN:
+		hostile_host = h
 		return
 	hostile_host = h
 	last_seen = h.global_position + Vector3(0, 1.3, 0)
@@ -447,7 +491,7 @@ func _search(center: Vector3) -> void:
 
 ## Noise heard (Director routes it). kind: crawl, struggle, gunshot, impact, mutation, body_fall, vent, drop
 func hear(pos: Vector3, kind: String) -> void:
-	if state in [S.DEAD, S.STRUGGLE, S.HOST, S.COMBAT]:
+	if state in [S.DEAD, S.STRUGGLE, S.HOST, S.COMBAT, S.DOWN]:
 		return
 	if kind == "gunshot":
 		if state != S.ALERT:
@@ -473,7 +517,7 @@ func hear(pos: Vector3, kind: String) -> void:
 
 ## Saw the parasite slip into a duct.
 func saw_vent(v: Node3D) -> void:
-	if state in [S.DEAD, S.STRUGGLE, S.HOST]:
+	if state in [S.DEAD, S.STRUGGLE, S.HOST, S.DOWN]:
 		return
 	_vent = v
 	knows_monster = true
@@ -878,6 +922,71 @@ func take_hit(dmg: float, dir: Vector3, attacker: Crew) -> bool:
 	return false
 
 
+## Bowled over (dash strike, a can, the edge of a falling stack): flat on the deck for `secs`, then
+## back up and straight back into the fight.
+func knock_down(dir: Vector3, secs := 1.0) -> void:
+	if not alive or state in [S.HOST, S.STRUGGLE, S.DEAD]:
+		return
+	set_state(S.DOWN)
+	_down_t = secs + 1.1
+	agent.target_position = global_position
+	velocity = Vector3.ZERO
+	body.set_gun(0.0, false)
+	body.look_at_world(null)
+	body.set_base("dead")
+	body.time_scale(1.7)
+	dir.y = 0.0
+	if dir.length() > 0.05:
+		_slide(dir.normalized(), 1.4, 0.3)
+	_say("human_grunt", 0.0)
+
+
+func _down_tick(delta: float) -> void:
+	_down_t -= delta
+	if _down_t < 1.1 and _down_t + delta >= 1.1:
+		body.time_scale(1.0)
+		body.set_base("getup")
+	if _down_t <= 0.0:
+		body.set_base("loco")
+		var h: Crew = Game.player.get(&"host") if Game.player else null
+		if hostile_host and hostile_host == h:
+			set_state(S.ALERT)
+			confirm_host(h, 0.3)
+		else:
+			set_state(S.ALERT)
+			_alert(global_position)
+
+
+## Slide along the deck, stopping short of walls.
+func _slide(dir: Vector3, dist: float, secs: float) -> void:
+	var from := global_position + Vector3(0, 0.9, 0)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * (dist + 0.4), 1))
+	if hit:
+		dist = maxf(from.distance_to(hit.position) - 0.45, 0.0)
+	create_tween().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT).tween_property(self, "global_position", global_position + dir * dist, secs)
+
+
+## Run through from behind: lifted on the tentacle, a last spasm, dropped face down.
+func kill_backstab(dir: Vector3) -> void:
+	if not alive:
+		return
+	var p0 := global_position
+	kill("backstab")
+	body.set_base("struggle")
+	body.set_struggle(1.0)
+	_say("human_death", -2.0)
+	var tw := create_tween()
+	tw.tween_property(self, "global_position", p0 + Vector3(0, 0.24, 0) + dir * 0.08, 0.12).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.4)
+	tw.tween_callback(func() -> void:
+		body.set_struggle(0.0)
+		body.time_scale(1.4)
+		body.set_base("dead")
+		if Game.director:
+			Game.director.call(&"gore", self, dir))
+	tw.tween_property(self, "global_position", p0 + dir * 0.55, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
 ## Shout for help: everyone in earshot turns on the host and closes in.
 func call_help(h: Crew) -> void:
 	var now := Time.get_ticks_msec() * 0.001
@@ -918,21 +1027,51 @@ func kill(cause := "", knock := Vector3.ZERO) -> void:
 		Game.director.call(&"noise", global_position, 5.0, "body_fall", self)
 	died.emit(self)
 	set_physics_process(false)
-	if knock != Vector3.ZERO:
-		_fling(knock)
+	match cause:
+		"explosion":
+			_blast(knock)
+		"shot":
+			body.time_scale(1.5)
+			_fling(knock, 1.8, 0.2)
+		"crush":
+			body.time_scale(2.6)
+		_:
+			if knock != Vector3.ZERO:
+				_fling(knock)
+
+
+## Thrown by a blast: up and out in an arc, tumbling, and down hard.
+func _blast(dir: Vector3) -> void:
+	body.time_scale(1.8)
+	var from := global_position + Vector3(0, 0.9, 0)
+	var dist := randf_range(2.0, 3.4)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * (dist + 0.4), 1))
+	if hit:
+		dist = maxf(from.distance_to(hit.position) - 0.45, 0.0)
+	var p0 := global_position
+	var p1 := p0 + dir * dist
+	var up := randf_range(0.7, 1.2)
+	var tilt := randf_range(0.5, 1.1)
+	_yaw = atan2(dir.x, dir.z)
+	rotation.y = _yaw
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void:
+		global_position = p0.lerp(p1, k) + Vector3(0, up * 4.0 * k * (1.0 - k), 0)
+		body.rotation.x = -tilt * sin(k * PI), 0.0, 1.0, 0.55)
+	tw.tween_callback(func() -> void: body.rotation.x = 0.0)
 
 
 ## Thrown back by the blow: slide the body away (stopping short of walls) while it falls.
-func _fling(dir: Vector3) -> void:
+func _fling(dir: Vector3, far := 1.6, secs := 0.35) -> void:
 	var from := global_position + Vector3(0, 0.9, 0)
-	var dist := randf_range(1.0, 1.6)
+	var dist := randf_range(far * 0.65, far)
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * (dist + 0.4), 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit:
 		dist = maxf(from.distance_to(hit.position) - 0.45, 0.0)
 	var to := global_position + dir * dist
 	var tw := create_tween().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "global_position", to, 0.35)
+	tw.tween_property(self, "global_position", to, secs)
 	_yaw = atan2(dir.x, dir.z)
 	rotation.y = _yaw
 

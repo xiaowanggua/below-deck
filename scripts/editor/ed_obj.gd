@@ -8,7 +8,7 @@ const S := ZoneDefs.S
 const T := ZoneDefs.T
 const KIND_NAMES := {item = "物件", crew = "船员", door = "门", window = "窗", stairs = "楼梯", console = "控制台",
 	entry = "区域入口", spawn = "出生点", exit = "出口", room = "房间", cell = "格子"}
-const DOOR_STYLES := {plain = "普通门", watertight = "水密门", frame = "门框"}
+const DOOR_STYLES := {plain = "普通门", watertight = "水密门", frame = "门框", planks = "木板墙（可打破）"}
 ## Chinese labels for the crew models and animations the game ships with; any other model file in
 ## assets/characters/crew_*.glb or animation in the library shows up under its own name.
 const MODEL_NAMES := {deckhand = "水手", engineer = "轮机员", bosun = "水手长", officer = "大副", sailor_f = "女水手", cook = "厨师"}

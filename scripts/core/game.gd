@@ -61,7 +61,7 @@ func _setup_input() -> void:
 		&"sprint": [KEY_SHIFT], &"cancel": [KEY_Q], &"restart": [KEY_R],
 		&"interact": [KEY_E], &"toggle_hud": [KEY_H],
 		&"fullscreen": [KEY_F11], &"screenshot": [KEY_F12], &"quality": [KEY_F9],
-		&"letterbox": [KEY_L],
+		&"letterbox": [KEY_L], &"dash": [KEY_SPACE], &"detach": [KEY_X],
 	}
 	for action in keys:
 		if InputMap.has_action(action):
@@ -71,7 +71,7 @@ func _setup_input() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = k
 			InputMap.action_add_event(action, ev)
-	for pair: Array in [[&"primary", MOUSE_BUTTON_LEFT], [&"dash", MOUSE_BUTTON_RIGHT]]:
+	for pair: Array in [[&"primary", MOUSE_BUTTON_LEFT], [&"charge", MOUSE_BUTTON_RIGHT]]:
 		if not InputMap.has_action(pair[0]):
 			InputMap.add_action(pair[0])
 		var mb := InputEventMouseButton.new()

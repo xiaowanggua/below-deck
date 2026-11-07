@@ -24,7 +24,9 @@ var zone_root: Node3D
 var spawn := Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 10.0))
 var shadow_budget := 0
 var async_build := false               ## yield a frame between chunks (streaming)
-var zones := {}                        ## zi -> {root, layout, nav, crew_spots}
+var zones := {}                        ## zi -> {root, layout, nav, faces, extra}
+var cur_zone := -1                     ## the zone being built (runtime props remember it)
+var _nav_extra := {}                   ## owner -> nav faces of a movable blocker, while a zone builds
 var _building := {}
 
 const MODEL_FRONT_YAW := -90.0
@@ -93,6 +95,8 @@ func build_zone(zi: int) -> void:
 	_set_roots(root)
 	rng.seed = 7741 + zi * 101
 	k.nav_faces = PackedVector3Array()
+	_nav_extra = {}
+	cur_zone = zi
 	shadow_budget = 0
 	var lay := ShipLayout.new(self, zi)
 	await lay.build()
@@ -102,8 +106,9 @@ func build_zone(zi: int) -> void:
 	var nav := NavigationRegion3D.new()
 	nav.name = "Nav"
 	root.add_child(nav)
-	_bake_nav(nav, k.nav_faces)
-	zones[zi] = {root = root, layout = lay, nav = nav}
+	zones[zi] = {root = root, layout = lay, nav = nav, faces = k.nav_faces, extra = _nav_extra}
+	_nav_extra = {}
+	_bake_nav(nav, _zone_faces(zi))
 	_building.erase(zi)
 	print("Zone %d (%s) built in %d ms: %d tris so far, %d lights (%d shadowed; walls: %d shadowed, %d shortened)" % [
 		zi, ZoneDefs.zone(zi).get("id", ""), Time.get_ticks_msec() - t0, k.tri_count, root.get_node("Lights").get_child_count(), shadow_budget, guarded.shadowed, guarded.shortened])
@@ -130,6 +135,41 @@ func unload_zone(zi: int) -> void:
 
 func zone_ready(zi: int) -> bool:
 	return zones.has(zi) and (zones[zi].nav as NavigationRegion3D).navigation_mesh != null and bool((zones[zi].nav as NavigationRegion3D).get_meta(&"baked", false))
+
+
+## A movable blocker (plank wall, push-over stack) registers its navmesh faces here while the zone
+## builds; nav_set() swaps them at run time (broken = no faces) and re-bakes the zone in the
+## background, so the crew can walk through a smashed wall and around a fallen stack.
+func nav_extra(owner: Object, faces: PackedVector3Array) -> void:
+	_nav_extra[owner] = faces
+
+
+func nav_set(zi: int, owner: Object, faces: PackedVector3Array) -> void:
+	if not zones.has(zi):
+		return
+	var ex: Dictionary = zones[zi].extra
+	if faces.is_empty():
+		ex.erase(owner)
+	else:
+		ex[owner] = faces
+	_bake_nav(zones[zi].nav, _zone_faces(zi))
+
+
+## Navmesh faces of a solid box (world space when nothing is pushed on the kit).
+func nav_box_faces(center: Vector3, size: Vector3, basis := Basis.IDENTITY) -> PackedVector3Array:
+	var n0 := k.nav_faces.size()
+	k.nav_box(center, size, basis)
+	var f := k.nav_faces.slice(n0)
+	k.nav_faces.resize(n0)
+	return f
+
+
+func _zone_faces(zi: int) -> PackedVector3Array:
+	var f: PackedVector3Array = (zones[zi].faces as PackedVector3Array).duplicate()
+	var ex: Dictionary = zones[zi].extra
+	for o in ex:
+		f.append_array(ex[o])
+	return f
 
 
 func _bake_nav(region: NavigationRegion3D, faces: PackedVector3Array) -> void:
@@ -288,6 +328,26 @@ func plain_door(pos: Vector3, n: Vector3, o := {}) -> Node3D:
 	door.set(&"mats", mats)
 	dyn_root.add_child(door)
 	return door
+
+
+## A doorway boarded up with nailed planks: blocks the way (and the crew's navmesh) until the host
+## smashes it (scripts/fx/plank_wall.gd).
+func plank_wall(pos: Vector3, n: Vector3, o := {}) -> Node3D:
+	var w: float = o.get("w", 1.2)
+	var h: float = o.get("h", 2.0)
+	var bs := facing(n)
+	var pw: Node3D = preload("res://scripts/fx/plank_wall.gd").new()
+	pw.name = "Planks_%d" % dyn_root.get_child_count()
+	pw.position = pos
+	pw.basis = bs
+	pw.set(&"width", w)
+	pw.set(&"height", h)
+	pw.set(&"mats", mats)
+	pw.set(&"zone", cur_zone)
+	pw.set(&"seed_v", hash(Vector3i(roundi(pos.x * 10.0), roundi(pos.y * 10.0), roundi(pos.z * 10.0))))
+	dyn_root.add_child(pw)
+	nav_extra(pw, nav_box_faces(pos + Vector3(0, h * 0.5, 0), Vector3(w + 0.1, h, 0.5), bs))
+	return pw
 
 
 ## Plain cabin doorway frame (no watertight ring) with a light wooden/steel leaf.

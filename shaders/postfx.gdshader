@@ -112,12 +112,15 @@ void fragment() {
 		float rr = length(ca * vec2(0.85, 1.0));
 		vec2 dir = normalize(ca + 1e-4);
 		float veins = vnoise(dir * 4.0 + rr * 6.0 + TIME * 0.05) * 0.6 + vnoise(dir * 11.0 - rr * 14.0) * 0.4;
-		float reach = 0.62 - low * 0.22 - pulse * 0.04 * low;
-		float m = smoothstep(reach, reach + 0.22, rr + (veins - 0.5) * 0.16);
+		float reach = 0.56 - low * 0.3 - pulse * 0.07 * (0.4 + low);
+		float m = smoothstep(reach, reach + 0.24, rr + (veins - 0.5) * 0.18);
 		float gl = dot(col, vec3(0.2126, 0.7152, 0.0722));
-		col = mix(col, vec3(gl), low * 0.45);
-		col = mix(col, col * vec3(0.5, 0.1, 0.08), m * (0.4 + 0.35 * low));
-		col = mix(col, vec3(0.08, 0.0, 0.0), m * m * low * 0.55);
+		col = mix(col, vec3(gl), low * 0.7);
+		col = mix(col, col * vec3(0.55, 0.08, 0.06), m * (0.55 + 0.4 * low));
+		col = mix(col, vec3(0.1, 0.0, 0.0), m * m * low * 0.75);
+		// every beat the whole frame dims and flushes red
+		col *= 1.0 - pulse * 0.2 * low;
+		col = mix(col, col * vec3(1.3, 0.55, 0.5), pulse * 0.35 * low);
 	}
 	if (blood > 0.0) {
 		vec2 bm = blood_mask(uv, aspect, blood, blood_seed);

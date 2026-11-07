@@ -734,6 +734,10 @@ func _doors() -> void:
 			if style == "frame":
 				o.no_leaf = true
 				b.ship_door(dr.pos, dr.n, o)
+			elif style == "planks":
+				o.w = float(dr.get("w", 1.4))
+				o.h = float(dr.get("h", 2.0))
+				door = b.plank_wall(dr.pos, dr.n, o)
 			elif style == "watertight":
 				door = b.ship_door(dr.pos, dr.n, o)
 			else:
