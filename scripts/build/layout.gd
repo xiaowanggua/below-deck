@@ -410,13 +410,30 @@ func _slabs(l: int) -> void:
 				continue
 			var cy: float = e.ceil
 			var cmat: StringName = &"ceiling_hold" if lower else &"ceiling_paint"
-			k.aabb(cmat, Vector3(x0, cy, z0), Vector3(x1, cy + CEIL, z1), false)
+			# the plate's top sits inside the slab above; where the next cell has no plate (a void, a
+			# walkway, a wall) pull that side in 4 mm, or its edge face z-fights the slab's edge face
+			# Between two plates the edge faces are buried: leave them out (they'd only z-fight).
+			var g := 0.004
+			var nx0 := _has_ceil(l, c + Vector2i(-1, 0))
+			var nx1 := _has_ceil(l, c + Vector2i(1, 0))
+			var nz0 := _has_ceil(l, c + Vector2i(0, -1))
+			var nz1 := _has_ceil(l, c + Vector2i(0, 1))
+			var skip := (Kit.FACE_NX if nx0 else 0) | (Kit.FACE_PX if nx1 else 0) | (Kit.FACE_NZ if nz0 else 0) | (Kit.FACE_PZ if nz1 else 0)
+			k.aabb(cmat, Vector3(x0 + (0.0 if nx0 else g), cy, z0 + (0.0 if nz0 else g)), Vector3(x1 - (0.0 if nx1 else g), cy + CEIL, z1 - (0.0 if nz1 else g)), false, 1.0, skip)
 			# roof slab where nothing (in any zone) is built on top
 			var top_y: float = cy + CEIL
 			var ny := top_y + 0.24 if e.top else float(L[l + 1].y)
 			if e.top or not ZoneDefs.walkable(above):
 				if not ZoneDefs.foreign(zi, ny if not e.top else top_y + 0.24, i, int(Z.row0) + j) and not _deck_above(top_y, i, j):
 					k.aabb(&"roof", Vector3(x0, top_y, z0), Vector3(x1, top_y + 0.24, z1), true)
+
+
+## Does cell c on layer l get a deckhead plate (see _slabs)?
+func _has_ceil(l: int, c: Vector2i) -> bool:
+	if not ZoneDefs.walkable(ch(l, c)):
+		return false
+	var above := ch(l + 1, c) if not L[l].top else "#"
+	return above != "O" and above != "."
 
 
 ## The hold roof is the exterior main deck, which the exterior builds.
@@ -606,7 +623,8 @@ func _rail(l: int, c: Vector2i, t: String, n: Vector2i, _u: String) -> void:
 	var base := p + d3 * (S * 0.5 - 0.08)
 	b.railing(PackedVector3Array([base - side * S * 0.5, base + side * S * 0.5]), 1.05, &"paint_yellow", 1.0, true)
 	# edge girder below the walkway
-	k.box(&"frame_paint", p + d3 * (S * 0.5 - 0.06) + Vector3(0, -0.2, 0), (Vector3(S, 0.36, 0.12) if d.y != 0 else Vector3(0.12, 0.36, S)), Basis.IDENTITY, true)
+	# set 6 mm back from the slab edge: flush, the two faces would z-fight
+	k.box(&"frame_paint", p + d3 * (S * 0.5 - 0.066) + Vector3(0, -0.2, 0), (Vector3(S, 0.36, 0.12) if d.y != 0 else Vector3(0.12, 0.36, S)), Basis.IDENTITY, true)
 
 
 # ------------------------------------------------------------------ ducts

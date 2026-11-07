@@ -17,6 +17,6 @@ func build(b: ShipBuilder, pos: Vector3, yaw: float, p: Dictionary) -> void:
 	var k := b.k
 	k.push_at(pos, yaw)
 	k.push_tint(col(p.color))
-	k.box(&"plastic", Vector3(0, 0.0015, 0), Vector3(p.w, 0.003, p.d), Basis.IDENTITY, false)
+	k.box(&"plastic", Vector3(0, 0.003, 0), Vector3(p.w, 0.003, p.d), Basis.IDENTITY, false)
 	k.pop_tint()
 	k.pop()

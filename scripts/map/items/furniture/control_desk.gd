@@ -26,7 +26,7 @@ func build(b: ShipBuilder, pos: Vector3, yaw: float, p: Dictionary) -> void:
 	k.box(&"paint_grey", Vector3(0, h * 0.5, 0), Vector3(w, h, d), Basis.IDENTITY, true)
 	k.box(&"paint_black", Vector3(0, h + 0.012, 0), Vector3(w - 0.04, 0.024, d - 0.04), Basis.IDENTITY, false)
 	for sx: float in [-1.0, 1.0]:
-		k.box(&"galv", Vector3(sx * (w * 0.5 - 0.015), h * 0.5, 0), Vector3(0.03, h, d), Basis.IDENTITY, false)
+		k.box(&"galv", Vector3(sx * (w * 0.5 - 0.013), h * 0.5, 0), Vector3(0.034, h + 0.006, d + 0.006), Basis.IDENTITY, false)   # stands proud of the carcass
 	# front seams, handles and vent strip
 	k.box(&"paint_black", Vector3(0, h * 0.42, d * 0.5 + 0.002), Vector3(0.012, h * 0.6, 0.006), Basis.IDENTITY, false)
 	for sx2: float in [-0.28, 0.28]:

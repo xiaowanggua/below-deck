@@ -58,7 +58,7 @@ static func can_mesh(m: MatLib) -> ArrayMesh:
 	k.cyl(&"paint_red", Vector3(0, 0, 0), Vector3(0, 0.88, 0), 0.29, 18, true)
 	for yy: float in [0.3, 0.58]:
 		k.torus(&"paint_red", Vector3(0, yy, 0), Vector3.UP, 0.293, 0.012, 20, 4)
-	k.cyl(&"paint_yellow", Vector3(0, 0.66, 0), Vector3(0, 0.76, 0), 0.2915, 18, false)
+	k.cyl(&"paint_yellow", Vector3(0, 0.66, 0), Vector3(0, 0.76, 0), 0.297, 18, false)
 	k.cyl(&"galv", Vector3(0.14, 0.88, 0.05), Vector3(0.14, 0.9, 0.05), 0.035, 10)
 	k.cyl(&"galv", Vector3(-0.15, 0.88, -0.04), Vector3(-0.15, 0.895, -0.04), 0.022, 8)
 	return k.build_mesh()
